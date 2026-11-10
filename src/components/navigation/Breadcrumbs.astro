@@ -1,0 +1,33 @@
+---
+import Icon from '@/components/ui/Icon.astro';
+
+export interface Crumb { name: string; href: string }
+interface Props { items: Crumb[]; tone?: 'light' | 'dark' }
+const { items, tone = 'light' } = Astro.props;
+---
+<nav class:list={['crumbs', `crumbs--${tone}`]} aria-label="Ви тут">
+  <ol role="list">
+    {items.map((c, i) => (
+      <li>
+        {i < items.length - 1 ? (
+          <>
+            <a href={c.href}>{c.name}</a>
+            <Icon name="chevron-right" size={14} />
+          </>
+        ) : (
+          <span aria-current="page">{c.name}</span>
+        )}
+      </li>
+    ))}
+  </ol>
+</nav>
+
+<style>
+  .crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; font-size: var(--fs-xs); }
+  .crumbs li { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--text-subtle); }
+  .crumbs a { color: var(--text-muted); text-decoration: none; padding-block: 0.4rem; }
+  .crumbs a:hover { color: var(--pine); text-decoration: underline; }
+  .crumbs [aria-current] { color: var(--text); max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crumbs--dark li, .crumbs--dark a { color: var(--on-dark-muted); }
+  .crumbs--dark [aria-current] { color: var(--on-dark); }
+</style>

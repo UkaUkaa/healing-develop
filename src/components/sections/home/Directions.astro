@@ -1,0 +1,89 @@
+---
+/** Category index: four directions as an editorial table of contents, not a grid of identical cards. */
+import Icon from '@/components/ui/Icon.astro';
+import { CATEGORIES, servicesIn, serviceUrl } from '@/data/services';
+
+const cats = CATEGORIES.filter((c) => c.id !== 'support');
+const icons = { diagnostics: 'scan', surgery: 'scalpel', specialists: 'stethoscope', kids: 'child' } as const;
+---
+<section class="section dirs" aria-labelledby="dirs-title">
+  <div class="container">
+    <div class="section-head section-head--split">
+      <div>
+        <p class="eyebrow">01 · Напрями</p>
+        <h2 id="dirs-title">Що можна зробити в центрі</h2>
+      </div>
+      <p class="lead">
+        Від обстеження до операції — без пошуку інших клінік. Оберіть напрям або скористайтеся пошуком
+        у <a href="/services/">каталозі послуг</a>.
+      </p>
+    </div>
+
+    <ol role="list" class="dirs__list">
+      {cats.map((cat, i) => (
+        <li class="dirs__row" data-reveal>
+          <div class="dirs__head">
+            <span class="dirs__num tabular">0{i + 1}</span>
+            <span class="dirs__icon"><Icon name={icons[cat.id as keyof typeof icons]} size={22} /></span>
+            <h3 class="dirs__title"><a href={`/services/#${cat.id}`}>{cat.title}</a></h3>
+            <p class="dirs__desc">{cat.description}</p>
+          </div>
+          <ul role="list" class="dirs__services">
+            {servicesIn(cat.id).map((s) => (
+              <li>
+                <a href={serviceUrl(s.slug)} class:list={['dirs__svc', s.featured && 'dirs__svc--key']}>
+                  {s.menuTitle ?? s.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>
+
+<style>
+  .dirs__list { border-top: 1px solid var(--ink); }
+  .dirs__row {
+    display: grid;
+    gap: var(--s-4);
+    padding-block: var(--s-6);
+    border-bottom: 1px solid var(--line);
+  }
+  @media (min-width: 64rem) {
+    .dirs__row { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s-8); padding-block: var(--s-7); }
+  }
+  .dirs__head { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 0 var(--s-3); align-content: start; }
+  .dirs__num { font-size: var(--fs-xs); color: var(--text-subtle); }
+  .dirs__icon {
+    display: grid; place-items: center;
+    width: 2.6rem; height: 2.6rem;
+    border-radius: 50%;
+    background: var(--sage-100);
+    color: var(--pine);
+  }
+  .dirs__title { font-size: var(--fs-h3); }
+  @media (min-width: 64rem) {
+    .dirs__title { font-size: 2rem; }
+  }
+  .dirs__title a { text-decoration: none; color: inherit; }
+  .dirs__title a:hover { color: var(--pine-500); }
+  .dirs__desc { grid-column: 1 / -1; margin-top: var(--s-3); color: var(--text-muted); max-width: 44ch; }
+  .dirs__services { display: flex; flex-wrap: wrap; gap: var(--s-2); align-content: start; }
+  .dirs__svc {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-pill);
+    background: var(--paper);
+    font-size: var(--fs-small);
+    color: var(--ink);
+    text-decoration: none;
+    transition: background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast);
+  }
+  .dirs__svc--key { border-color: var(--pine-500); font-weight: 600; }
+  .dirs__svc:hover { background: var(--ink); border-color: var(--ink); color: var(--white); }
+</style>

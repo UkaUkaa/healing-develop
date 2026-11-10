@@ -1,0 +1,82 @@
+---
+import Icon from '@/components/ui/Icon.astro';
+import DoctorCard from '@/components/cards/DoctorCard.astro';
+import { getDoctor, getDoctors } from '@/lib/content';
+import { FEATURED_DOCTORS } from '@/data/doctors';
+
+const doctors = FEATURED_DOCTORS.map((s) => getDoctor(s)).filter((d) => d !== undefined);
+const total = getDoctors().length;
+---
+<section class="section team" aria-labelledby="team-title">
+  <div class="container">
+    <div class="section-head section-head--split">
+      <div>
+        <p class="eyebrow">04 · Лікарі</p>
+        <h2 id="team-title">Лікарі, яких ви побачите на прийомі</h2>
+      </div>
+      <div class="team__aside">
+        <p class="lead">У центрі працюють лікарі з багаторічним досвідом; більшість — члени всеукраїнських та міжнародних асоціацій. На сайті — профілі всіх {total} спеціалістів.</p>
+        <a href="/doctors/" class="link-arrow">Усі лікарі та пошук за спеціальністю <Icon name="arrow-right" /></a>
+      </div>
+    </div>
+  </div>
+  <div class="team__scroller" tabindex="0" role="region" aria-label="Лікарі центру — гортайте горизонтально">
+    <ul role="list" class="team__track">
+      {doctors.map((d) => (
+        <li class="team__item"><DoctorCard doctor={d} sizes="(min-width: 64rem) 20rem, 60vw" /></li>
+      ))}
+      <li class="team__item team__item--all">
+        <a href="/doctors/" class="team__all">
+          <span class="team__all-n tabular">{total}</span>
+          <span>лікарів у каталозі</span>
+          <span class="team__all-go"><Icon name="arrow-right" size={20} /></span>
+        </a>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<style>
+  .team__aside { display: grid; gap: var(--s-4); justify-items: start; }
+  .team__scroller {
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: max(var(--gutter), calc((100vw - var(--container)) / 2));
+    padding-bottom: var(--s-4);
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+  .team__scroller:focus-visible { outline-offset: -2px; }
+  .team__track {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: clamp(14rem, 62vw, 20rem);
+    gap: clamp(1rem, 2vw, 1.75rem);
+    padding-inline: max(var(--gutter), calc((100vw - var(--container)) / 2));
+    width: max-content;
+  }
+  .team__item { scroll-snap-align: start; }
+  .team__all {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: var(--s-2);
+    height: 100%;
+    min-height: 18rem;
+    aspect-ratio: 4 / 5;
+    padding: var(--s-5);
+    border-radius: var(--r-sm);
+    background: var(--pine);
+    color: var(--on-dark);
+    text-decoration: none;
+  }
+  .team__all-n { font-family: var(--font-serif); font-size: 4rem; line-height: 1; color: var(--white); }
+  .team__all-go {
+    display: grid; place-items: center;
+    width: 3rem; height: 3rem; margin-top: var(--s-4);
+    border-radius: 50%;
+    background: var(--white); color: var(--ink);
+    transition: transform var(--t-fast) var(--ease);
+  }
+  .team__all:hover .team__all-go { transform: translateX(5px); }
+</style>

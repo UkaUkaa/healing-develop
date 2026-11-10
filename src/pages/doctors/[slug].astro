@@ -1,0 +1,218 @@
+---
+import { Image } from 'astro:assets';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Breadcrumbs from '@/components/navigation/Breadcrumbs.astro';
+import Icon from '@/components/ui/Icon.astro';
+import BookButton from '@/components/ui/BookButton.astro';
+import Blocks from '@/components/ui/Blocks.astro';
+import Faq from '@/components/ui/Faq.astro';
+import PriceList from '@/components/ui/PriceList.astro';
+import DoctorCard from '@/components/cards/DoctorCard.astro';
+import ContentSections from '@/components/sections/ContentSections.astro';
+import { getDoctors, doctorUrl, prettySpecialty, truncate, type Doctor } from '@/lib/content';
+import { groupSections } from '@/lib/sections';
+import { serviceBySlug, serviceUrl, categoryById } from '@/data/services';
+import { PHONES } from '@/data/site';
+import { physicianSchema } from '@/lib/schema';
+
+export function getStaticPaths() {
+  return getDoctors().map((doctor) => ({ params: { slug: doctor.slug }, props: { doctor } }));
+}
+interface Props { doctor: Doctor }
+const { doctor: d } = Astro.props;
+const site = Astro.site!;
+
+const services = d.services.map((s) => serviceBySlug(s)).filter((s) => s !== undefined);
+const groups = groupSections(d.sections);
+// The first paragraph is shown as the lead; avoid printing it twice.
+const intro = d.intro.filter((b) => !(b.t === 'p' && b.x === d.summary));
+const priceCount = d.prices.reduce((n, g) => n + g.items.length, 0);
+const colleagues = getDoctors().filter((x) => x.group === d.group && x.slug !== d.slug).slice(0, 4);
+const initials = d.name.split(' ').slice(0, 2).map((p) => p[0]).join('');
+
+const crumbs = [
+  { name: 'Головна', href: '/' },
+  { name: 'Лікарі', href: '/doctors/' },
+  { name: d.name, href: doctorUrl(d.slug) },
+];
+const description = truncate(d.summary || `${d.name} — ${d.specialty.toLowerCase()} медичного центру «ХІЛІНГ» у Житомирі.`, 158);
+---
+<BaseLayout
+  title={`${d.name} — ${prettySpecialty(d.specialty).toLowerCase()}`}
+  description={description}
+  image={d.image}
+  imageAlt={d.name}
+  type="profile"
+  breadcrumbs={crumbs}
+  jsonLd={[physicianSchema(site, { name: d.name, specialty: d.specialty, url: doctorUrl(d.slug), image: d.image?.src, description })]}
+>
+  <div class="container doc">
+    <Breadcrumbs items={crumbs} />
+
+    <div class="doc__grid">
+      <aside class="doc__side">
+        <div class="doc__photo">
+          {d.image ? (
+            <Image src={d.image} alt={`${d.name}, ${d.specialty.toLowerCase()}`} widths={[360, 520, 720]} sizes="(min-width: 64rem) 24rem, 100vw" loading="eager" fetchpriority="high" />
+          ) : (
+            <span class="doc__mono" aria-hidden="true">{initials}</span>
+          )}
+        </div>
+        <div class="doc__card">
+          <dl class="doc__facts">
+            <div><dt>Спеціальність</dt><dd>{prettySpecialty(d.specialty)}</dd></div>
+            {d.experience && <div><dt>Досвід</dt><dd>{d.experience.label}</dd></div>}
+            <div><dt>Напрям</dt><dd><a href={`/doctors/?group=${d.group}`}>{d.groupTitle}</a></dd></div>
+          </dl>
+          <BookButton doctor={d.slug} label="Записатися до лікаря" icon block source="doctor-card" />
+          <a href={PHONES.main.href} class="doc__phone"><Icon name="phone" size={16} /> <span class="tabular">{PHONES.main.display}</span></a>
+        </div>
+      </aside>
+
+      <article class="doc__main">
+        <p class="eyebrow">{prettySpecialty(d.specialty)}</p>
+        <h1 class="doc__name">{d.name}</h1>
+        {d.summary && <p class="lead doc__lead">{d.summary}</p>}
+
+        {services.length > 0 && (
+          <div class="doc__services">
+            <p class="doc__services-k">Напрями, у яких приймає</p>
+            <ul role="list">
+              {services.map((s) => (
+                <li>
+                  <a href={serviceUrl(s.slug)}>
+                    <span>{s.title}</span>
+                    <small>{categoryById(s.category).title}</small>
+                    <Icon name="arrow-right" size={16} />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {intro.length > 0 && <div class="prose doc__intro"><Blocks blocks={intro} /></div>}
+
+        <div class="doc__sections">
+          <ContentSections groups={groups} imageDir="doctors" />
+        </div>
+
+        {priceCount > 0 && (
+          <section class="doc__block" aria-labelledby="doc-prices">
+            <h2 id="doc-prices" class="doc__block-t">Вартість</h2>
+            <PriceList groups={d.prices} note={d.priceNote} sourceUrl={d.source} />
+          </section>
+        )}
+
+        {d.faq.length > 0 && (
+          <section class="doc__block" aria-labelledby="doc-faq">
+            <h2 id="doc-faq" class="doc__block-t">Питання</h2>
+            <Faq items={d.faq} />
+          </section>
+        )}
+
+        {!d.summary && !groups.length && (
+          <p class="doc__empty">Детальна біографія лікаря готується. Щоб дізнатися більше або записатися, зателефонуйте:
+            <a href={PHONES.main.href} class="tabular">{PHONES.main.display}</a>.</p>
+        )}
+
+        <div class="doc__cta on-dark">
+          <div>
+            <p class="doc__cta-t">Записатися до лікаря: {d.shortName}</p>
+            <p class="doc__cta-d">Адміністратор зателефонує, узгодить дату й адресу прийому.</p>
+          </div>
+          <BookButton doctor={d.slug} label="Записатися" icon source="doctor-bottom" />
+        </div>
+      </article>
+    </div>
+  </div>
+
+  {colleagues.length > 0 && (
+    <section class="section section--paper" aria-labelledby="colleagues">
+      <div class="container">
+        <div class="section-head section-head--split">
+          <h2 id="colleagues">Інші лікарі напряму «{d.groupTitle}»</h2>
+          <a href={`/doctors/?group=${d.group}`} class="link-arrow">Усі лікарі напряму <Icon name="arrow-right" /></a>
+        </div>
+        <ul role="list" class="doc__colleagues">
+          {colleagues.map((c) => <li><DoctorCard doctor={c} sizes="(min-width: 64rem) 18rem, 45vw" /></li>)}
+        </ul>
+      </div>
+    </section>
+  )}
+</BaseLayout>
+
+<style>
+  .doc { padding-block: var(--s-5) var(--section-sm); }
+  .doc__grid { display: grid; gap: var(--s-7); margin-top: var(--s-6); }
+  @media (min-width: 64rem) {
+    .doc__grid { grid-template-columns: 22rem minmax(0, 1fr); gap: var(--s-9); align-items: start; }
+    .doc__side { position: sticky; top: calc(var(--header-h) + var(--s-5)); }
+  }
+  @media (max-width: 63.99rem) {
+    .doc__side { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--s-4); align-items: start; }
+  }
+  @media (max-width: 30rem) {
+    .doc__side { grid-template-columns: 1fr; }
+    .doc__photo { max-width: 18rem; }
+  }
+  .doc__photo { position: relative; aspect-ratio: 4 / 5; border-radius: var(--r-sm); overflow: hidden; background: linear-gradient(180deg, #e9ece9, #dfe4e0); }
+  .doc__photo :global(img) { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; }
+  .doc__mono { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-serif); font-size: 4rem; color: var(--pine-500); background: var(--sage-100); }
+  .doc__card { display: grid; gap: var(--s-4); margin-top: var(--s-4); }
+  @media (max-width: 63.99rem) {
+    .doc__card { margin-top: 0; }
+  }
+  .doc__facts { border-top: 1px solid var(--ink); }
+  .doc__facts div { display: grid; gap: 0.1rem; padding: 0.7rem 0; border-bottom: 1px solid var(--line); }
+  .doc__facts dt { font-size: var(--fs-xs); color: var(--text-subtle); }
+  .doc__facts dd { font-weight: 600; color: var(--ink); font-size: var(--fs-small); }
+  .doc__facts a { color: var(--pine); }
+  .doc__phone { display: inline-flex; justify-content: center; align-items: center; gap: 0.4rem; font-weight: 600; color: var(--ink); text-decoration: none; font-size: var(--fs-small); }
+
+  .doc__name { margin-top: var(--s-3); }
+  .doc__lead { margin-top: var(--s-5); max-width: 60ch; color: var(--text); }
+  .doc__services { margin-top: var(--s-6); }
+  .doc__services-k { font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--pine-500); margin-bottom: var(--s-2); }
+  .doc__services ul { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .doc__services a {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding: 0.55rem 0.95rem;
+    border-radius: var(--r-pill);
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
+    text-decoration: none;
+    color: var(--ink);
+    font-weight: 500;
+    font-size: var(--fs-small);
+  }
+  .doc__services small { color: var(--text-subtle); font-weight: 400; }
+  .doc__services a :global(svg) { align-self: center; color: var(--text-subtle); }
+  .doc__services a:hover { border-color: var(--ink); }
+  .doc__intro { margin-top: var(--s-6); }
+  .doc__sections { margin-top: var(--s-7); }
+  .doc__block { padding-block: var(--s-7); border-top: 1px solid var(--line); }
+  .doc__block-t { font-size: var(--fs-h3); margin-bottom: var(--s-5); }
+  .doc__empty { margin-top: var(--s-6); color: var(--text-muted); }
+  .doc__empty a { color: var(--ink); font-weight: 600; }
+  .doc__cta {
+    display: grid;
+    gap: var(--s-4);
+    align-items: center;
+    margin-top: var(--s-7);
+    padding: var(--s-6);
+    border-radius: var(--r-md);
+    background: var(--ink);
+  }
+  @media (min-width: 48rem) {
+    .doc__cta { grid-template-columns: 1fr auto; }
+  }
+  .doc__cta-t { font-family: var(--font-serif); font-size: 1.5rem; color: var(--white); }
+  .doc__cta-d { margin-top: 0.3rem; color: var(--on-dark-muted); font-size: var(--fs-small); }
+  .doc__colleagues { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-6) var(--s-4); }
+  @media (min-width: 64rem) {
+    .doc__colleagues { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-5); }
+  }
+</style>

@@ -1,0 +1,41 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Hero from '@/components/sections/home/Hero.astro';
+import FactsStrip from '@/components/sections/home/FactsStrip.astro';
+import Directions from '@/components/sections/home/Directions.astro';
+import Diagnostics from '@/components/sections/home/Diagnostics.astro';
+import SymptomGuide from '@/components/sections/SymptomGuide.astro';
+import DoctorsStrip from '@/components/sections/home/DoctorsStrip.astro';
+import AboutTeaser from '@/components/sections/home/AboutTeaser.astro';
+import KidsBand from '@/components/sections/home/KidsBand.astro';
+import HowItWorks from '@/components/sections/home/HowItWorks.astro';
+import Reviews from '@/components/sections/home/Reviews.astro';
+import NewsTeaser from '@/components/sections/home/NewsTeaser.astro';
+import BookingSection from '@/components/sections/BookingSection.astro';
+import { organizationSchema } from '@/lib/schema';
+
+const site = Astro.site!;
+---
+<BaseLayout
+  title="Медичний центр «ХІЛІНГ»"
+  fullTitle="Медичний центр «ХІЛІНГ» у Житомирі — МРТ 3 Тесла, лікарі, хірургія, педіатрія"
+  description="Багатопрофільний медичний центр у Житомирі для дорослих і дітей: МРТ 3 Тесла та 1,5 Тесла, УЗД, рентген, нейрохірургія, ортопедія, неврологія, педіатрія. Дві адреси, запис онлайн і за телефоном."
+  jsonLd={[organizationSchema(site)]}
+>
+  <Hero />
+  <FactsStrip />
+  <Directions />
+  <Diagnostics />
+  <section class="section section--sm" aria-label="Підбір спеціаліста">
+    <div class="container">
+      <SymptomGuide id="guide" eyebrow="03 · Орієнтир" />
+    </div>
+  </section>
+  <DoctorsStrip />
+  <AboutTeaser />
+  <KidsBand />
+  <HowItWorks />
+  <Reviews />
+  <NewsTeaser />
+  <BookingSection />
+</BaseLayout>

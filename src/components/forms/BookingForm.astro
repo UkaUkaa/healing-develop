@@ -1,0 +1,174 @@
+---
+/**
+ * Booking form. Pure HTML first (works as a normal form), enhanced by src/scripts/booking.ts:
+ * phone mask, validation, doctor filtering by service, demo/real submission via a single adapter.
+ */
+import Icon from '@/components/ui/Icon.astro';
+import { CATEGORIES, servicesIn } from '@/data/services';
+import { getDoctors } from '@/lib/content';
+import { PHONES } from '@/data/site';
+
+interface Props {
+  /** Unique prefix — several forms can live on one page. */
+  id: string;
+  service?: string;
+  doctor?: string;
+  compact?: boolean;
+}
+const { id, service, doctor, compact = false } = Astro.props;
+const doctors = getDoctors();
+const f = (name: string) => `${id}-${name}`;
+/** Real endpoint (PHP/CRM) if configured; empty = demo mode. */
+const endpoint = import.meta.env.PUBLIC_BOOKING_ENDPOINT || '';
+---
+<form
+  class:list={['booking', { 'booking--compact': compact }]}
+  action={endpoint || '/appointment/'}
+  method="post"
+  novalidate
+  data-booking-form
+  data-preset-service={service}
+  data-preset-doctor={doctor}
+  aria-label="Форма запису на прийом"
+>
+  <div class="booking__fields" data-booking-fields>
+    <div class="booking__row">
+      <div class="field" data-field="name">
+        <label class="field__label" for={f('name')}>Ваше ім’я<span class="req" aria-hidden="true">*</span></label>
+        <input class="input" id={f('name')} name="name" type="text" autocomplete="name" required minlength="2" maxlength="60" aria-describedby={f('name-err')} />
+        <p class="field__error" id={f('name-err')} data-error hidden></p>
+      </div>
+      <div class="field" data-field="phone">
+        <label class="field__label" for={f('phone')}>Телефон<span class="req" aria-hidden="true">*</span></label>
+        <input class="input tabular" id={f('phone')} name="phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="+38 (0__) ___-__-__" aria-describedby={`${f('phone-hint')} ${f('phone-err')}`} data-phone-mask />
+        <p class="field__hint" id={f('phone-hint')}>Адміністратор зателефонує, щоб узгодити час.</p>
+        <p class="field__error" id={f('phone-err')} data-error hidden></p>
+      </div>
+    </div>
+
+    <div class="booking__row">
+      <div class="field" data-field="service">
+        <label class="field__label" for={f('service')}>Напрям або послуга<span class="req" aria-hidden="true">*</span></label>
+        <select class="select" id={f('service')} name="service" required aria-describedby={f('service-err')} data-service-select>
+          <option value="">Оберіть зі списку</option>
+          <option value="unsure">Не знаю — допоможіть обрати</option>
+          {CATEGORIES.map((cat) => (
+            <optgroup label={cat.title}>
+              {servicesIn(cat.id).map((s) => <option value={s.slug} selected={s.slug === service}>{s.title}</option>)}
+            </optgroup>
+          ))}
+        </select>
+        <p class="field__error" id={f('service-err')} data-error hidden></p>
+      </div>
+      <div class="field" data-field="doctor">
+        <label class="field__label" for={f('doctor')}>Лікар <span class="opt">— за бажанням</span></label>
+        <select class="select" id={f('doctor')} name="doctor" data-doctor-select>
+          <option value="">Будь-який лікар</option>
+          {doctors.filter((d) => d.slug === doctor).map((d) => (
+            <option value={d.slug} data-services={d.services.join(' ')} selected>{d.name} — {d.specialty.toLowerCase()}</option>
+          ))}
+        </select>
+      </div>
+    </div>
+
+    <div class="booking__comment" data-comment>
+      <button type="button" class="booking__comment-toggle" aria-expanded="false" aria-controls={f('comment-wrap')} data-comment-toggle>
+        <Icon name="plus" size={16} /> Додати коментар
+      </button>
+      <div class="field" id={f('comment-wrap')} data-comment-field>
+        <label class="field__label" for={f('comment')}>Коментар <span class="opt">— за бажанням</span></label>
+        <textarea class="textarea" id={f('comment')} name="comment" maxlength="500" rows="3" placeholder="Зручний час для дзвінка, адреса центру, наявне направлення…"></textarea>
+        <p class="field__hint">Будь ласка, не описуйте тут діагнози чи результати обстежень — лікар уточнить усе на прийомі.</p>
+      </div>
+    </div>
+
+    <div class="field" data-field="consent">
+      <label class="check">
+        <input type="checkbox" name="consent" required aria-describedby={f('consent-err')} />
+        <span>Погоджуюся на обробку персональних даних відповідно до <a href="/privacy/">політики конфіденційності</a>.</span>
+      </label>
+      <p class="field__error" id={f('consent-err')} data-error hidden></p>
+    </div>
+
+    <div class="booking__submit">
+      <button type="submit" class="btn btn--signal btn--block" data-submit>
+        <span data-submit-label>Надіслати заявку</span>
+        <span class="booking__spinner" aria-hidden="true"></span>
+      </button>
+      <p class="booking__alt">або телефонуйте <a href={PHONES.main.href} class="tabular">{PHONES.main.display}</a></p>
+    </div>
+    <p class="booking__status visually-hidden" role="status" aria-live="polite" data-status></p>
+  </div>
+
+  <div class="booking__success" data-booking-success hidden tabindex="-1">
+    <span class="booking__success-icon"><Icon name="check" size={28} strokeWidth={2} /></span>
+    <h3 class="booking__success-title" data-success-title>Форма заповнена правильно</h3>
+    <p class="booking__success-text">
+      <strong>Це демонстраційна версія сайту — заявку нікуди не надіслано і дані не збережено.</strong>
+      На робочому сайті цей запит отримає адміністратор центру та зателефонує вам, щоб узгодити час візиту.
+    </p>
+    <dl class="booking__summary" data-success-summary></dl>
+    <p class="booking__success-text">Щоб записатися зараз, зателефонуйте: <a href={PHONES.main.href} class="tabular">{PHONES.main.display}</a></p>
+    <button type="button" class="btn btn--ghost btn--sm" data-booking-reset>Заповнити ще раз</button>
+  </div>
+</form>
+
+<style>
+  .booking { display: block; }
+  .booking__fields { display: grid; gap: var(--s-5); }
+  .booking__row { display: grid; gap: var(--s-5); }
+  @media (min-width: 40rem) {
+    .booking:not(.booking--compact) .booking__row { grid-template-columns: 1fr 1fr; }
+  }
+  .booking__comment-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+    font-size: var(--fs-small);
+    font-weight: 600;
+    color: var(--pine);
+  }
+  .booking__comment-toggle:hover { text-decoration: underline; }
+  :global(.js) .booking__comment:not(.is-open) [data-comment-field] { display: none; }
+  :global(html:not(.js)) .booking__comment-toggle { display: none; }
+  .booking__comment.is-open .booking__comment-toggle { display: none; }
+  .booking__submit { display: grid; gap: var(--s-3); }
+  .booking__alt { font-size: var(--fs-small); color: var(--text-muted); text-align: center; }
+  .booking__alt a { color: var(--ink); font-weight: 600; }
+  .booking__spinner {
+    display: none;
+    width: 1.1rem; height: 1.1rem;
+    border: 2px solid rgba(15, 42, 25, 0.25);
+    border-top-color: var(--on-signal);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  [aria-busy='true'] .booking__spinner { display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .booking__spinner { animation-duration: 2s; } }
+
+  .booking__success { display: grid; gap: var(--s-4); justify-items: start; outline: none; }
+  .booking__success-icon {
+    display: grid; place-items: center;
+    width: 3.5rem; height: 3.5rem;
+    border-radius: 50%;
+    background: var(--sage-100); color: var(--pine);
+  }
+  .booking__success-title { font-size: var(--fs-h3); }
+  .booking__success-text { color: var(--text-muted); font-size: var(--fs-small); max-width: 52ch; }
+  .booking__success-text strong { color: var(--ink); font-weight: 600; display: block; margin-bottom: 0.3rem; }
+  .booking__success-text a { color: var(--ink); font-weight: 600; }
+  .booking__summary {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.4rem var(--s-4);
+    width: 100%;
+    padding: var(--s-4);
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--r-md);
+    font-size: var(--fs-small);
+  }
+  .booking__summary :global(dt) { color: var(--text-subtle); }
+  .booking__summary :global(dd) { color: var(--ink); font-weight: 500; }
+</style>

@@ -1,0 +1,65 @@
+---
+/**
+ * Click-to-load map: no third-party requests or cookies until the visitor asks for the map.
+ */
+import Icon from './Icon.astro';
+import { mapsDirections, mapsEmbed } from '@/data/site';
+
+interface Props { query: string; title: string }
+const { query, title } = Astro.props;
+---
+<div class="map" data-map={mapsEmbed(query)} data-title={title}>
+  <div class="map__placeholder">
+    <svg class="map__grid" viewBox="0 0 400 250" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+      <path d="M0 60 Q120 40 200 90 T400 70 M0 170 Q140 150 230 190 T400 160 M90 0 Q110 120 70 250 M280 0 Q250 130 310 250" fill="none" stroke="currentColor" stroke-width="10" opacity=".55" />
+      <path d="M0 120 H400 M180 0 V250" fill="none" stroke="currentColor" stroke-width="3" opacity=".35" />
+    </svg>
+    <span class="map__pin"><Icon name="pin" size={26} /></span>
+    <div class="map__actions">
+      <button type="button" class="btn btn--light btn--sm" data-map-load>
+        <Icon name="globe" size={16} /> Показати карту
+      </button>
+      <a class="btn btn--ghost btn--sm map__route" href={mapsDirections(query)} target="_blank" rel="noopener">
+        <Icon name="route" size={16} /> Маршрут
+      </a>
+    </div>
+    <p class="map__note">Карта Google завантажиться після натискання</p>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-map]').forEach((box) => {
+    box.querySelector('[data-map-load]')?.addEventListener('click', () => {
+      const iframe = document.createElement('iframe');
+      iframe.src = box.dataset.map!;
+      iframe.title = `Карта: ${box.dataset.title}`;
+      iframe.loading = 'lazy';
+      iframe.referrerPolicy = 'no-referrer-when-downgrade';
+      iframe.className = 'map__frame';
+      box.replaceChildren(iframe);
+      iframe.focus();
+    });
+  });
+</script>
+
+<style>
+  .map { position: relative; aspect-ratio: 16 / 10; border-radius: var(--r-md); overflow: hidden; background: var(--sage-100); }
+  .map :global(.map__frame) { width: 100%; height: 100%; border: 0; display: block; }
+  .map__placeholder { position: absolute; inset: 0; display: grid; place-items: center; color: var(--sage-300); }
+  .map__grid { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .map__pin {
+    position: absolute;
+    top: 38%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: grid; place-items: center;
+    width: 3.5rem; height: 3.5rem;
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--moss);
+    box-shadow: 0 0 0 10px rgba(93, 187, 91, 0.2);
+  }
+  .map__actions { position: absolute; bottom: 2.75rem; display: flex; gap: var(--s-2); }
+  .map__route { background: var(--paper); }
+  .map__note { position: absolute; bottom: 0.9rem; font-size: var(--fs-xs); color: var(--text-muted); }
+</style>

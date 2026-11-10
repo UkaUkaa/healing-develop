@@ -1,0 +1,38 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Icon from '@/components/ui/Icon.astro';
+import SiteSearch from '@/components/ui/SiteSearch.astro';
+import { PHONES } from '@/data/site';
+
+const links = [
+  { href: '/services/', t: 'Послуги та напрями' },
+  { href: '/doctors/', t: 'Лікарі' },
+  { href: '/contacts/', t: 'Контакти та адреси' },
+  { href: '/appointment/', t: 'Запис на прийом' },
+];
+---
+<BaseLayout title="Сторінку не знайдено" description="Сторінку не знайдено. Скористайтеся пошуком або перейдіть до розділів сайту." noindex>
+  <section class="container nf">
+    <p class="nf__code tabular" aria-hidden="true">404</p>
+    <h1>Такої сторінки немає</h1>
+    <p class="lead nf__lead">Можливо, адреса змінилася після оновлення сайту. Знайдіть лікаря чи послугу через пошук або перейдіть до потрібного розділу.</p>
+    <div class="nf__search"><SiteSearch id="nf-search" /></div>
+    <ul role="list" class="nf__links">
+      {links.map((l) => <li><a href={l.href}>{l.t} <Icon name="arrow-right" size={18} /></a></li>)}
+    </ul>
+    <p class="nf__call">Або зателефонуйте: <a href={PHONES.main.href} class="tabular">{PHONES.main.display}</a></p>
+  </section>
+</BaseLayout>
+
+<style>
+  .nf { padding-block: var(--section); max-width: calc(48rem + 2 * var(--gutter)); }
+  .nf__code { font-family: var(--font-serif); font-size: clamp(5rem, 3rem + 10vw, 10rem); line-height: 0.9; color: var(--sage-300); }
+  .nf h1 { margin-top: var(--s-4); }
+  .nf__lead { margin-top: var(--s-4); }
+  .nf__search { margin-top: var(--s-6); }
+  .nf__links { margin-top: var(--s-6); border-top: 1px solid var(--line); }
+  .nf__links a { display: flex; justify-content: space-between; align-items: center; min-height: 3.5rem; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; font-weight: 500; }
+  .nf__links a:hover { color: var(--pine); }
+  .nf__call { margin-top: var(--s-5); color: var(--text-muted); }
+  .nf__call a { color: var(--ink); font-weight: 600; }
+</style>

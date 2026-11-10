@@ -1,0 +1,73 @@
+---
+import Icon from '@/components/ui/Icon.astro';
+import BookingForm from './BookingForm.astro';
+import { getDoctors } from '@/lib/content';
+---
+<template id="doctor-options">
+  {getDoctors().map((d) => <option value={d.slug} data-services={d.services.join(' ')}>{d.name} — {d.specialty.toLowerCase()}</option>)}
+</template>
+
+<dialog class="booking-dialog" id="booking-dialog" aria-labelledby="dlg-title" data-booking-dialog>
+  <div class="booking-dialog__inner">
+    <header class="booking-dialog__head">
+      <div>
+        <p class="eyebrow">Запис на прийом</p>
+        <h2 class="booking-dialog__title" id="dlg-title">Залиште контакти — ми передзвонимо</h2>
+        <p class="booking-dialog__context" data-booking-context hidden></p>
+      </div>
+      <button type="button" class="booking-dialog__close" data-dialog-close aria-label="Закрити форму запису">
+        <Icon name="close" size={22} />
+      </button>
+    </header>
+    <BookingForm id="dlg" />
+  </div>
+</dialog>
+
+<style>
+  .booking-dialog {
+    width: min(42rem, 100%);
+    max-height: min(92dvh, 56rem);
+    margin: auto;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-lg);
+    background: var(--paper);
+    color: var(--text);
+    box-shadow: var(--shadow-dialog);
+    overscroll-behavior: contain;
+  }
+  .booking-dialog[open] { animation: dlg-in var(--t-med) var(--ease-out); }
+  @keyframes dlg-in { from { opacity: 0; transform: translateY(14px) scale(0.985); } }
+  .booking-dialog::backdrop { background: rgba(17, 41, 27, 0.55); backdrop-filter: blur(3px); }
+  @media (max-width: 39.99rem) {
+    .booking-dialog {
+      width: 100%;
+      max-width: 100%;
+      max-height: 94dvh;
+      margin: auto 0 0;
+      border-radius: var(--r-lg) var(--r-lg) 0 0;
+    }
+    .booking-dialog[open] { animation-name: sheet-in; }
+    @keyframes sheet-in { from { transform: translateY(40px); opacity: 0; } }
+  }
+  .booking-dialog__inner { padding: var(--s-6) clamp(1.25rem, 4vw, 2.5rem) clamp(1.5rem, 4vw, 2.5rem); }
+  .booking-dialog__head { display: flex; justify-content: space-between; gap: var(--s-4); align-items: flex-start; margin-bottom: var(--s-6); }
+  .booking-dialog__title { font-size: clamp(1.45rem, 1.2rem + 1vw, 2rem); margin-top: var(--s-2); }
+  .booking-dialog__context {
+    margin-top: var(--s-3);
+    display: inline-flex;
+    padding: 0.35rem 0.8rem;
+    background: var(--sage-100);
+    border-radius: var(--r-pill);
+    font-size: var(--fs-small);
+    color: var(--pine);
+    font-weight: 500;
+  }
+  .booking-dialog__close {
+    display: grid; place-items: center; flex: none;
+    width: 2.75rem; height: 2.75rem;
+    border-radius: 50%;
+    border: 1px solid var(--line-strong);
+  }
+  .booking-dialog__close:hover { background: var(--sage-100); }
+</style>

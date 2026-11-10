@@ -1,0 +1,96 @@
+---
+import '@/styles/fonts.css';
+import '@/styles/global.css';
+import serifCyr from '@fontsource-variable/source-serif-4/files/source-serif-4-cyrillic-wght-normal.woff2?url';
+import sansCyr from '@fontsource-variable/onest/files/onest-cyrillic-wght-normal.woff2?url';
+
+import type { ImageMetadata } from 'astro';
+import { getImage as optimize } from 'astro:assets';
+import Header from '@/components/layout/Header.astro';
+import Footer from '@/components/layout/Footer.astro';
+import MobileBar from '@/components/layout/MobileBar.astro';
+import BookingDialog from '@/components/forms/BookingDialog.astro';
+import { INDEXING, SITE } from '@/data/site';
+import { breadcrumbSchema, type JsonLd } from '@/lib/schema';
+import type { Crumb } from '@/components/navigation/Breadcrumbs.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  /** Full <title> override (home page). */
+  fullTitle?: string;
+  image?: ImageMetadata;
+  imageAlt?: string;
+  type?: 'website' | 'article' | 'profile';
+  breadcrumbs?: Crumb[];
+  jsonLd?: JsonLd[];
+  /** Force noindex for utility pages regardless of the global switch. */
+  noindex?: boolean;
+}
+
+const { title, description, fullTitle, image, imageAlt, type = 'website', breadcrumbs, jsonLd = [], noindex = false } = Astro.props;
+
+const site = Astro.site ?? new URL('https://healing.zt.ua');
+const canonical = new URL(Astro.url.pathname, site).href;
+const pageTitle = fullTitle ?? `${title} — медичний центр «ХІЛІНГ»`;
+const robots = INDEXING && !noindex ? 'index, follow, max-image-preview:large' : 'noindex, nofollow';
+
+let ogImage = new URL('/og-default.jpg', site).href;
+if (image) {
+  const og = await optimize({ src: image, width: 1200, height: 630, fit: 'cover', format: 'jpg', quality: 80 });
+  ogImage = new URL(og.src, site).href;
+}
+
+const schemas = [...jsonLd];
+if (breadcrumbs?.length) schemas.push(breadcrumbSchema(site, breadcrumbs));
+---
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta name="robots" content={robots} />
+    <meta name="theme-color" content="#f4f0e8" />
+    <link rel="preload" href={serifCyr} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={sansCyr} as="font" type="font/woff2" crossorigin />
+    <meta name="format-detection" content="telephone=no" />
+
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    {INDEXING && <link rel="sitemap" href="/sitemap-index.xml" />}
+
+    <meta property="og:type" content={type} />
+    <meta property="og:locale" content={SITE.locale} />
+    <meta property="og:site_name" content={SITE.legalName} />
+    <meta property="og:title" content={fullTitle ?? title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    {imageAlt && <meta property="og:image:alt" content={imageAlt} />}
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <script is:inline>document.documentElement.classList.add('js');</script>
+    {schemas.map((s) => <script type="application/ld+json" set:html={JSON.stringify(s)} />)}
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Перейти до змісту</a>
+    <Header />
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+    <Footer />
+    <MobileBar />
+    <BookingDialog />
+    <script>
+      import '@/scripts/main';
+    </script>
+  </body>
+</html>

@@ -1,0 +1,54 @@
+---
+/** Four verifiable facts from the source — no invented statistics. */
+const facts = [
+  { k: '3 Тесла', t: 'МРТ SIEMENS MAGNETOM Verio', href: '/services/mrt-3t/' },
+  { k: '24/7', t: 'Чуднівське шосе, 1 — цілодобово, без вихідних', href: '/contacts/' },
+  { k: 'Стаціонар', t: 'Власні операційні та стаціонар для планового й післяопераційного лікування', href: '/about/' },
+  { k: 'UA + EU', t: 'Перевезення лежачих пацієнтів по Україні та за кордон', href: '/services/medical-transport/' },
+];
+---
+<section class="facts" aria-label="Ключові факти">
+  <div class="container">
+    <ul role="list" class="facts__list">
+      {facts.map((f, i) => (
+        <li class="facts__item" data-reveal style={`--reveal-i:${i}`}>
+          <a href={f.href} class="facts__link">
+            <span class="facts__k">{f.k}</span>
+            <span class="facts__t">{f.t}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .facts { border-block: 1px solid var(--line); background: var(--paper); }
+  .facts__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (min-width: 64rem) {
+    .facts__list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  .facts__item { border-left: 1px solid var(--line); }
+  .facts__item:nth-child(odd) { border-left: 0; }
+  .facts__item:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  @media (min-width: 64rem) {
+    .facts__item:nth-child(odd) { border-left: 1px solid var(--line); }
+    .facts__item:first-child { border-left: 0; }
+    .facts__item:nth-child(n + 3) { border-top: 0; }
+  }
+  .facts__link {
+    display: grid;
+    gap: var(--s-2);
+    height: 100%;
+    padding: var(--s-5) var(--s-4);
+    text-decoration: none;
+    color: inherit;
+    transition: background-color var(--t-fast);
+  }
+  @media (min-width: 64rem) {
+    .facts__link { padding: var(--s-6) var(--s-5); }
+  }
+  .facts__link:hover { background: var(--sage-50); }
+  .facts__k { font-family: var(--font-serif); font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.5rem); line-height: 1; color: var(--ink); }
+  .facts__t { font-size: var(--fs-small); color: var(--text-muted); line-height: 1.45; max-width: 26ch; }
+</style>

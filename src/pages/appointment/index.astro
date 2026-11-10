@@ -1,0 +1,57 @@
+---
+/** Standalone booking page: no-JS fallback for every "Записатися" link and a shareable URL (?service=…&doctor=…). */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Breadcrumbs from '@/components/navigation/Breadcrumbs.astro';
+import Icon from '@/components/ui/Icon.astro';
+import BookingForm from '@/components/forms/BookingForm.astro';
+import { LOCATIONS, PHONES } from '@/data/site';
+
+const crumbs = [
+  { name: 'Головна', href: '/' },
+  { name: 'Запис на прийом', href: '/appointment/' },
+];
+---
+<BaseLayout
+  title="Запис на прийом"
+  description="Онлайн-запис до лікаря або на обстеження в медичному центрі «ХІЛІНГ» у Житомирі. Адміністратор зателефонує та допоможе обрати зручний час."
+  breadcrumbs={crumbs}
+  noindex
+>
+  <div class="container ap">
+    <Breadcrumbs items={crumbs} />
+    <div class="ap__grid">
+      <div class="ap__intro">
+        <h1>Запис на прийом</h1>
+        <p class="lead">Залиште заявку — адміністратор зателефонує одразу після її отримання та допоможе обрати лікаря, адресу і зручний час.</p>
+        <ul role="list" class="ap__phones">
+          <li><a href={PHONES.main.href} class="tabular"><Icon name="phone" size={18} /> {PHONES.main.display}</a></li>
+          <li><a href={PHONES.second.href} class="tabular"><Icon name="phone" size={18} /> {PHONES.second.display}</a></li>
+        </ul>
+        <ul role="list" class="ap__locs">
+          {LOCATIONS.map((l) => (
+            <li><Icon name="pin" size={16} /> {l.postalLocality}, {l.street}{l.hours && <span> — {l.hours.toLowerCase()}</span>}</li>
+          ))}
+        </ul>
+      </div>
+      <div class="ap__form" data-inline-booking>
+        <BookingForm id="ap" />
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .ap { padding-block: var(--s-5) var(--section); }
+  .ap__grid { display: grid; gap: var(--s-7); margin-top: var(--s-6); }
+  @media (min-width: 64rem) {
+    .ap__grid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s-9); align-items: start; }
+    .ap__intro { position: sticky; top: calc(var(--header-h) + var(--s-6)); }
+  }
+  .ap__intro .lead { margin-top: var(--s-4); }
+  .ap__phones { display: grid; gap: var(--s-2); margin-top: var(--s-6); }
+  .ap__phones a { display: inline-flex; align-items: center; gap: var(--s-2); font-size: 1.25rem; font-weight: 600; color: var(--ink); text-decoration: none; min-height: 2.75rem; }
+  .ap__locs { display: grid; gap: var(--s-2); margin-top: var(--s-5); font-size: var(--fs-small); color: var(--text-muted); }
+  .ap__locs li { display: flex; gap: var(--s-2); align-items: flex-start; }
+  .ap__locs :global(svg) { flex: none; margin-top: 0.25rem; }
+  .ap__form { padding: clamp(1.25rem, 3vw, 2.5rem); border-radius: var(--r-lg); background: var(--paper); border: 1px solid var(--line); }
+</style>

@@ -1,0 +1,34 @@
+---
+import Icon from '@/components/ui/Icon.astro';
+import BookButton from '@/components/ui/BookButton.astro';
+import { PHONES } from '@/data/site';
+---
+<div class="mobile-bar" data-mobile-bar>
+  <a class="btn btn--ghost mobile-bar__call" href={PHONES.main.href}>
+    <Icon name="phone" size={18} /> Зателефонувати
+  </a>
+  <BookButton icon source="mobile-bar" class="mobile-bar__book" />
+</div>
+
+<style>
+  .mobile-bar {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s-2);
+    padding: var(--s-2) var(--s-3) calc(var(--s-2) + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--paper) 94%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid var(--line);
+    transition: transform var(--t-med) var(--ease);
+  }
+  .mobile-bar.is-hidden { transform: translateY(110%); }
+  .mobile-bar :global(.btn) { min-height: 3.25rem; padding-inline: 0.75rem; }
+  .mobile-bar__call { background: var(--white); }
+  @media (min-width: 64rem) {
+    .mobile-bar { display: none; }
+  }
+</style>

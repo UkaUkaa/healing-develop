@@ -1,0 +1,61 @@
+---
+/**
+ * Reviews. The source has no on-site testimonials — it links to Google reviews for each address.
+ * We do the same instead of inventing quotes or ratings.
+ */
+import Icon from '@/components/ui/Icon.astro';
+import { LOCATIONS } from '@/data/site';
+---
+<section class="section--sm reviews" aria-labelledby="reviews-title">
+  <div class="container reviews__inner">
+    <div>
+      <p class="eyebrow">07 · Відгуки</p>
+      <h2 id="reviews-title" class="reviews__title">Відгуки пацієнтів — у Google Картах</h2>
+      <p class="reviews__lead">Враження пацієнтів зібрані окремо для кожної адреси. Якщо ви вже були в центрі, залиште свій відгук — він допоможе іншим зробити вибір.</p>
+    </div>
+    <ul role="list" class="reviews__links">
+      {LOCATIONS.map((l) => (
+        <li>
+          <a href={l.reviewUrl} target="_blank" rel="noopener">
+            <span class="reviews__ico" aria-hidden="true"><Icon name="message" size={20} /></span>
+            <span class="reviews__addr">{l.street}</span>
+            <span class="reviews__go">Відкрити відгуки в Google <Icon name="external" size={16} /></span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .reviews { border-block: 1px solid var(--line); }
+  .reviews__inner { display: grid; gap: var(--s-6); align-items: center; }
+  @media (min-width: 64rem) {
+    .reviews__inner { grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: var(--s-8); }
+  }
+  .reviews__title { margin-top: var(--s-3); font-size: var(--fs-h3); max-width: 24ch; }
+  @media (min-width: 64rem) {
+    .reviews__title { font-size: 2.1rem; }
+  }
+  .reviews__lead { margin-top: var(--s-4); color: var(--text-muted); max-width: 52ch; }
+  .reviews__links { display: grid; gap: var(--s-3); }
+  @media (min-width: 40rem) {
+    .reviews__links { grid-template-columns: 1fr 1fr; }
+  }
+  .reviews__links a {
+    display: grid;
+    gap: var(--s-2);
+    height: 100%;
+    padding: var(--s-5);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md);
+    background: var(--paper);
+    text-decoration: none;
+    color: var(--ink);
+    transition: border-color var(--t-fast), transform var(--t-fast) var(--ease);
+  }
+  .reviews__links a:hover { border-color: var(--ink); transform: translateY(-2px); }
+  .reviews__ico { color: var(--pine-500); }
+  .reviews__addr { font-family: var(--font-serif); font-size: 1.3rem; }
+  .reviews__go { display: inline-flex; align-items: center; gap: 0.4rem; font-size: var(--fs-small); font-weight: 600; color: var(--pine); }
+</style>

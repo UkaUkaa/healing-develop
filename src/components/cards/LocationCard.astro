@@ -1,0 +1,73 @@
+---
+import Icon from '@/components/ui/Icon.astro';
+import { mapsDirections, type Location } from '@/data/site';
+import { serviceBySlug, serviceUrl } from '@/data/services';
+
+interface Props { location: Location; index: number; showServices?: boolean; headingLevel?: 'h2' | 'h3' }
+const { location: l, index, showServices = true, headingLevel = 'h3' } = Astro.props;
+const H = headingLevel;
+const services = l.confirmedServices.map((s) => serviceBySlug(s)).filter((s) => s !== undefined);
+---
+<article class="loc" id={`loc-${l.id}`}>
+  <p class="loc__n tabular">Адреса {index}</p>
+  <H class="loc__title" id={`loc-h-${l.id}`}>{l.street}</H>
+  <p class="loc__city">{l.postalLocality}</p>
+
+  <dl class="loc__meta">
+    <div>
+      <dt><Icon name="clock" size={18} /><span class="visually-hidden">Графік</span></dt>
+      <dd>{l.hours ?? 'Графік уточнюйте за телефоном'}</dd>
+    </div>
+    {l.phones.map((p) => (
+      <div>
+        <dt><Icon name="phone" size={18} /><span class="visually-hidden">Телефон</span></dt>
+        <dd><a href={p.href} class="tabular">{p.display}</a>{p.note && <span class="loc__note"> — {p.note}</span>}</dd>
+      </div>
+    ))}
+  </dl>
+
+  {showServices && services.length > 0 && (
+    <div class="loc__svc">
+      <p class="loc__svc-k">За цією адресою, за даними сайту центру:</p>
+      <ul role="list">
+        {services.map((s) => <li><a href={serviceUrl(s.slug)}>{s.menuTitle ?? s.title}</a></li>)}
+      </ul>
+    </div>
+  )}
+
+  <div class="loc__actions">
+    <a class="btn btn--ghost btn--sm" href={mapsDirections(l.mapQuery)} target="_blank" rel="noopener">
+      <Icon name="route" size={18} /> Маршрут
+    </a>
+    <a class="btn btn--ghost btn--sm" href={l.reviewUrl} target="_blank" rel="noopener">
+      <Icon name="star" size={18} /> Відгуки в Google
+    </a>
+  </div>
+</article>
+
+<style>
+  .loc { display: grid; gap: var(--s-2); align-content: start; padding-top: var(--s-5); border-top: 1px solid var(--ink); }
+  .loc__n { font-size: var(--fs-xs); color: var(--text-subtle); letter-spacing: 0.06em; text-transform: uppercase; }
+  .loc__title { font-size: clamp(1.5rem, 1.25rem + 1vw, 2rem); }
+  .loc__city { color: var(--text-muted); }
+  .loc__meta { display: grid; gap: var(--s-2); margin-top: var(--s-4); }
+  .loc__meta div { display: grid; grid-template-columns: 1.5rem 1fr; gap: var(--s-2); align-items: start; font-size: var(--fs-small); }
+  .loc__meta dt { color: var(--pine-500); padding-top: 0.1rem; }
+  .loc__meta a { color: var(--ink); font-weight: 600; text-decoration: none; }
+  .loc__meta a:hover { text-decoration: underline; }
+  .loc__note { color: var(--text-subtle); }
+  .loc__svc { margin-top: var(--s-4); }
+  .loc__svc-k { font-size: var(--fs-xs); color: var(--text-subtle); margin-bottom: var(--s-2); }
+  .loc__svc ul { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .loc__svc a {
+    display: inline-block;
+    padding: 0.25rem 0.65rem;
+    border-radius: var(--r-pill);
+    background: var(--sage-100);
+    font-size: var(--fs-xs);
+    color: var(--pine);
+    text-decoration: none;
+  }
+  .loc__svc a:hover { background: var(--sage-200); }
+  .loc__actions { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-5); }
+</style>

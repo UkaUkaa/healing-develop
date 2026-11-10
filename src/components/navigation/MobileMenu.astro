@@ -1,0 +1,133 @@
+---
+import Logo from '@/components/ui/Logo.astro';
+import Icon from '@/components/ui/Icon.astro';
+import BookButton from '@/components/ui/BookButton.astro';
+import { CATEGORIES, servicesIn, serviceUrl } from '@/data/services';
+import { MAIN_NAV } from '@/data/navigation';
+import { PHONES, LOCATIONS } from '@/data/site';
+
+const others = MAIN_NAV.filter((n) => !n.mega);
+---
+<dialog id="mobile-menu" class="mm" aria-label="Меню сайту" data-mobile-menu>
+  <div class="mm__head">
+    <a href="/" class="mm__logo" aria-label="ХІЛІНГ — на головну"><Logo /></a>
+    <button type="button" class="mm__close" data-mobile-close aria-label="Закрити меню">
+      <Icon name="close" size={22} />
+    </button>
+  </div>
+
+  <nav class="mm__body" aria-label="Мобільна навігація">
+    <p class="mm__label">Послуги</p>
+    <ul role="list" class="mm__cats">
+      {CATEGORIES.map((cat) => (
+        <li>
+          <details class="mm__cat">
+            <summary>
+              <span>{cat.title}</span>
+              <span class="mm__count tabular">{servicesIn(cat.id).length}</span>
+              <Icon name="chevron-down" size={18} class="mm__chev" />
+            </summary>
+            <ul role="list" class="mm__sub">
+              {servicesIn(cat.id).map((s) => (
+                <li><a href={serviceUrl(s.slug)}>{s.title}</a></li>
+              ))}
+            </ul>
+          </details>
+        </li>
+      ))}
+      <li><a class="mm__all" href="/services/">Усі послуги та пошук <Icon name="arrow-right" size={18} /></a></li>
+    </ul>
+
+    <ul role="list" class="mm__links">
+      {others.map((n) => (
+        <li><a href={n.href}>{n.label}<Icon name="arrow-right" size={18} /></a></li>
+      ))}
+    </ul>
+
+    <div class="mm__contact">
+      <a href={PHONES.main.href} class="mm__phone tabular"><Icon name="phone" size={20} /> {PHONES.main.display}</a>
+      <a href={PHONES.second.href} class="mm__phone mm__phone--2 tabular">{PHONES.second.display}</a>
+      {LOCATIONS.map((l) => (
+        <p class="mm__addr"><Icon name="pin" size={16} /> {l.postalLocality}, {l.street}{l.hours && <span> · {l.hours.toLowerCase()}</span>}</p>
+      ))}
+    </div>
+  </nav>
+
+  <div class="mm__foot">
+    <BookButton block icon source="mobile-menu" />
+  </div>
+</dialog>
+
+<style>
+  .mm {
+    width: 100%;
+    max-width: 30rem;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0 0 0 auto;
+    padding: 0;
+    border: 0;
+    background: var(--bone);
+    color: var(--text);
+    display: none;
+    flex-direction: column;
+  }
+  .mm[open] { display: flex; animation: mm-in var(--t-med) var(--ease-out); }
+  @keyframes mm-in { from { transform: translateX(24px); opacity: 0; } }
+  .mm::backdrop { background: rgba(17, 41, 27, 0.45); }
+  .mm__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: var(--header-h);
+    padding-inline: var(--gutter);
+    border-bottom: 1px solid var(--line);
+    flex: none;
+  }
+  .mm__logo { text-decoration: none; }
+  .mm__close {
+    display: grid; place-items: center;
+    width: 2.75rem; height: 2.75rem;
+    border-radius: 50%;
+    border: 1px solid var(--line-strong);
+  }
+  .mm__body { flex: 1; overflow-y: auto; padding: var(--s-5) var(--gutter) var(--s-6); overscroll-behavior: contain; }
+  .mm__label { font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--pine-500); margin-bottom: var(--s-2); }
+  .mm__cats > li { border-bottom: 1px solid var(--line); }
+  .mm__cat summary {
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+    min-height: 3.5rem;
+    font-family: var(--font-serif);
+    font-size: 1.3rem;
+    color: var(--ink);
+    cursor: pointer;
+    list-style: none;
+  }
+  .mm__cat summary::-webkit-details-marker { display: none; }
+  .mm__count { font-family: var(--font-sans); font-size: var(--fs-xs); color: var(--text-subtle); }
+  :global(.mm__chev) { margin-left: auto; transition: transform var(--t-med) var(--ease); }
+  .mm__cat[open] :global(.mm__chev) { transform: rotate(180deg); }
+  .mm__sub { padding: 0 0 var(--s-4) var(--s-1); display: grid; }
+  .mm__sub a { display: block; padding: 0.6rem 0; color: var(--text-muted); text-decoration: none; }
+  .mm__sub a:active, .mm__sub a:hover { color: var(--pine); }
+  .mm__all, .mm__links a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 3.5rem;
+    color: var(--ink);
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .mm__links { margin-top: var(--s-5); }
+  .mm__links li { border-bottom: 1px solid var(--line); }
+  .mm__links a { font-family: var(--font-serif); font-size: 1.3rem; font-weight: 500; }
+  .mm__contact { margin-top: var(--s-6); display: grid; gap: var(--s-2); }
+  .mm__phone { display: inline-flex; align-items: center; gap: var(--s-2); font-size: 1.2rem; font-weight: 600; color: var(--ink); text-decoration: none; min-height: 2.75rem; }
+  .mm__phone--2 { padding-left: 1.75rem; font-size: 1.05rem; }
+  .mm__addr { display: flex; gap: var(--s-2); font-size: var(--fs-small); color: var(--text-muted); }
+  .mm__addr :global(svg) { flex: none; margin-top: 0.3rem; }
+  .mm__foot { flex: none; padding: var(--s-4) var(--gutter) calc(var(--s-4) + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--paper); }
+</style>

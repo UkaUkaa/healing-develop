@@ -1,0 +1,115 @@
+---
+import Logo from '@/components/ui/Logo.astro';
+import Icon from '@/components/ui/Icon.astro';
+import { CATEGORIES, servicesIn, serviceUrl } from '@/data/services';
+import { FOOTER_LINKS } from '@/data/navigation';
+import { LOCATIONS, PHONES, SITE, mapsDirections } from '@/data/site';
+
+const year = new Date().getFullYear();
+---
+<footer class="site-footer on-dark">
+  <div class="container">
+    <div class="site-footer__top">
+      <div class="site-footer__brand">
+        <Logo variant="light" height={3.6} />
+        <p class="site-footer__claim">{SITE.shortDescription}.</p>
+        <div class="site-footer__phones">
+          <a href={PHONES.main.href} class="tabular">{PHONES.main.display}</a>
+          <a href={PHONES.second.href} class="tabular">{PHONES.second.display}</a>
+          <a href={`mailto:${SITE.emails.main}`}>{SITE.emails.main}</a>
+        </div>
+        <ul role="list" class="site-footer__social">
+          <li><a href={SITE.social[0].href} rel="noopener" target="_blank" aria-label="Instagram (відкриється в новій вкладці)"><Icon name="instagram" size={20} /></a></li>
+          <li><a href={SITE.social[1].href} rel="noopener" target="_blank" aria-label="Facebook (відкриється в новій вкладці)"><Icon name="facebook" size={20} /></a></li>
+          <li><a href={PHONES.viber.href} aria-label="Написати у Viber"><Icon name="message" size={20} /></a></li>
+        </ul>
+      </div>
+
+      <nav class="site-footer__nav" aria-label="Послуги">
+        {CATEGORIES.filter((c) => c.id !== 'support').map((cat) => (
+          <div>
+            <h2 class="site-footer__h">{cat.title}</h2>
+            <ul role="list">
+              {servicesIn(cat.id).slice(0, 8).map((s) => <li><a href={serviceUrl(s.slug)}>{s.menuTitle ?? s.title}</a></li>)}
+              {servicesIn(cat.id).length > 8 && <li><a href={`/services/#${cat.id}`} class="site-footer__more">Ще {servicesIn(cat.id).length - 8} →</a></li>}
+            </ul>
+          </div>
+        ))}
+      </nav>
+    </div>
+
+    <div class="site-footer__mid">
+      {LOCATIONS.map((l) => (
+        <div class="site-footer__loc">
+          <p class="site-footer__h">Адреса</p>
+          <p class="site-footer__addr">{l.postalLocality}, {l.street}</p>
+          {l.hours && <p class="site-footer__hours"><Icon name="clock" size={16} /> {l.hours}</p>}
+          <a class="link-arrow" href={mapsDirections(l.mapQuery)} target="_blank" rel="noopener">Прокласти маршрут <Icon name="arrow-up-right" /></a>
+        </div>
+      ))}
+      <nav aria-label="Розділи сайту">
+        <p class="site-footer__h">Розділи</p>
+        <ul role="list" class="site-footer__links">
+          {FOOTER_LINKS.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
+        </ul>
+      </nav>
+    </div>
+
+    <div class="site-footer__bottom">
+      <p>© {year} {SITE.legalName}. {SITE.license}</p>
+      <p class="site-footer__demo">
+        Демонстраційна версія редизайну. Інформація про лікарів, послуги та ціни — з чинного сайту
+        <a href="https://healing.zt.ua/" rel="noopener" target="_blank">healing.zt.ua</a>.
+      </p>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .site-footer { background: var(--ink); color: var(--on-dark-muted); padding-block: var(--section-sm) var(--s-6); font-size: var(--fs-small); }
+  .site-footer a { color: var(--on-dark); text-decoration: none; }
+  .site-footer a:hover { text-decoration: underline; }
+  .site-footer__top { display: grid; gap: var(--s-7); padding-bottom: var(--s-7); border-bottom: 1px solid var(--line-dark); }
+  @media (min-width: 64rem) {
+    .site-footer__top { grid-template-columns: 20rem minmax(0, 1fr); gap: var(--s-8); }
+  }
+  .site-footer__claim { margin-top: var(--s-4); max-width: 28ch; }
+  .site-footer__phones { display: grid; gap: var(--s-1); margin-top: var(--s-5); }
+  .site-footer__phones a:not(:last-child) { font-size: 1.15rem; font-weight: 600; color: var(--white); }
+  .site-footer__social { display: flex; gap: var(--s-2); margin-top: var(--s-5); }
+  .site-footer__social a {
+    display: grid; place-items: center;
+    width: 2.75rem; height: 2.75rem;
+    border: 1px solid var(--line-dark); border-radius: 50%;
+  }
+  .site-footer__social a:hover { background: rgba(255, 255, 255, 0.08); text-decoration: none; }
+  .site-footer__nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-6) var(--s-5); }
+  @media (min-width: 48rem) {
+    .site-footer__nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  .site-footer__h {
+    font-family: var(--font-sans);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--sage-300);
+    margin-bottom: var(--s-3);
+  }
+  .site-footer__nav ul, .site-footer__links { display: grid; gap: 0.15rem; }
+  .site-footer__nav li a, .site-footer__links a { display: inline-block; padding: 0.3rem 0; }
+  .site-footer__more { color: var(--sage-300) !important; }
+  .site-footer__mid { display: grid; gap: var(--s-6); padding-block: var(--s-7); border-bottom: 1px solid var(--line-dark); }
+  @media (min-width: 48rem) {
+    .site-footer__mid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  .site-footer__addr { font-family: var(--font-serif); font-size: 1.3rem; color: var(--white); line-height: 1.3; }
+  .site-footer__hours { display: flex; align-items: center; gap: 0.4rem; margin-top: var(--s-2); }
+  .site-footer__loc .link-arrow { margin-top: var(--s-4); }
+  .site-footer__bottom { display: grid; gap: var(--s-3); padding-top: var(--s-5); font-size: var(--fs-xs); }
+  @media (min-width: 64rem) {
+    .site-footer__bottom { grid-template-columns: 1fr 1fr; }
+    .site-footer__demo { text-align: right; }
+  }
+  .site-footer__demo a { text-decoration: underline; }
+</style>

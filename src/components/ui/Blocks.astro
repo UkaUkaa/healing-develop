@@ -1,0 +1,52 @@
+---
+/** Renders imported content blocks as semantic HTML. Headings are shifted so the page outline stays valid. */
+import { Image } from 'astro:assets';
+import type { Block } from '@/lib/content';
+import { getImage } from '@/lib/content';
+
+interface Props {
+  blocks: Block[];
+  /** Level for h-blocks inside this fragment (h3 by default under an h2 section). */
+  headingLevel?: 3 | 4;
+  imageDir?: 'services' | 'news' | 'doctors';
+  listStyle?: 'plus' | 'default';
+}
+const { blocks, headingLevel = 3, imageDir = 'services', listStyle = 'plus' } = Astro.props;
+const H = `h${headingLevel}` as 'h3' | 'h4';
+---
+{blocks.map((b) => {
+  if (b.t === 'p') return <p>{b.x}</p>;
+  if (b.t === 'h') return <H class="blocks__h">{b.x}</H>;
+  if (b.t === 'ul') {
+    return b.ordered ? (
+      <ol>{b.items.map((i) => <li>{i}</li>)}</ol>
+    ) : (
+      <ul role="list" class:list={[listStyle === 'plus' && 'plus-list']}>{b.items.map((i) => <li>{i}</li>)}</ul>
+    );
+  }
+  if (b.t === 'img') {
+    const img = getImage(imageDir, b.src);
+    return img ? (
+      <figure class="blocks__fig">
+        <Image src={img} alt={b.alt || ''} widths={[480, 800, 1200]} sizes="(min-width: 64rem) 46rem, 100vw" loading="lazy" decoding="async" />
+      </figure>
+    ) : null;
+  }
+  if (b.t === 'table') {
+    return (
+      <div class="blocks__table" role="region" aria-label="Таблиця" tabindex="0">
+        <table>
+          {b.rows.map((r, i) => <tr>{r.map((c) => (i === 0 ? <th scope="col">{c}</th> : <td>{c}</td>))}</tr>)}
+        </table>
+      </div>
+    );
+  }
+  return null;
+})}
+
+<style>
+  .blocks__fig :global(img) { border-radius: var(--r-sm); width: 100%; height: auto; }
+  .blocks__table { overflow-x: auto; }
+  .blocks__table table { width: 100%; font-size: var(--fs-small); }
+  .blocks__table th, .blocks__table td { text-align: left; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--line); }
+</style>

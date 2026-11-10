@@ -1,0 +1,275 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Breadcrumbs from '@/components/navigation/Breadcrumbs.astro';
+import Icon from '@/components/ui/Icon.astro';
+import SymptomGuide from '@/components/sections/SymptomGuide.astro';
+import { CATEGORIES, SERVICES, servicesIn, serviceUrl } from '@/data/services';
+import { locationById, PHONES } from '@/data/site';
+import { normalize } from '@/lib/search';
+import { doctorsFor } from '@/lib/content';
+
+const crumbs = [
+  { name: 'Головна', href: '/' },
+  { name: 'Послуги', href: '/services/' },
+];
+---
+<BaseLayout
+  title="Послуги та напрями"
+  description={`Усі ${SERVICES.length} напрямів медичного центру «ХІЛІНГ» у Житомирі: діагностика (МРТ, УЗД, рентген), хірургія, консультації спеціалістів, дитячі лікарі, медичне перевезення. Пошук і фільтр за категоріями.`}
+  breadcrumbs={crumbs}
+>
+  <header class="cat-hero">
+    <div class="container">
+      <Breadcrumbs items={crumbs} />
+      <div class="cat-hero__grid">
+        <div>
+          <h1>Послуги та напрями</h1>
+          <p class="lead cat-hero__lead">
+            {SERVICES.length} напрямів — від МРТ і аналізів до операцій на хребті та дитячих спеціалістів.
+            Знайдіть послугу за назвою або оберіть категорію.
+          </p>
+        </div>
+        <a href="#guide" class="cat-hero__guide">
+          <Icon name="stethoscope" size={22} />
+          <span><strong>Не знаєте, що обрати?</strong> Підкажемо напрям за скаргою</span>
+          <Icon name="arrow-right" size={18} />
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <div class="cat-tools" data-catalog-tools>
+    <div class="container cat-tools__inner">
+      <div class="cat-filter">
+        <label for="svc-filter" class="visually-hidden">Пошук послуги</label>
+        <Icon name="search" size={20} />
+        <input id="svc-filter" type="search" placeholder="Назва, симптом або лікар: «коліно», «узд», «кашель»" autocomplete="off" data-catalog-input data-typewriter={JSON.stringify(['кашель', 'біль у спині', 'колоноскопія', 'логопед', 'МРТ', 'варикоз', 'рентген легень'])} data-typewriter-prefix="Знайти послугу: " />
+      </div>
+      <div class="cat-tabs" role="group" aria-label="Категорії">
+        <button type="button" class="cat-tab" aria-pressed="true" data-cat-tab="all">Усі <span class="tabular">{SERVICES.length}</span></button>
+        {CATEGORIES.map((c) => (
+          <button type="button" class="cat-tab" aria-pressed="false" data-cat-tab={c.id}>{c.short} <span class="tabular">{servicesIn(c.id).length}</span></button>
+        ))}
+      </div>
+    </div>
+  </div>
+
+  <div class="container cat-body">
+    <p class="visually-hidden" role="status" aria-live="polite" data-catalog-status></p>
+    {CATEGORIES.map((c, i) => (
+      <section class="cat-section" id={c.id} aria-labelledby={`${c.id}-h`} data-cat-section={c.id}>
+        <div class="cat-section__head">
+          <span class="cat-section__n tabular">0{i + 1}</span>
+          <h2 id={`${c.id}-h`} class="cat-section__title">{c.title}</h2>
+          <p class="cat-section__desc">{c.description}</p>
+        </div>
+        <ul role="list" class="cat-list">
+          {servicesIn(c.id).map((s) => {
+            const docs = doctorsFor(s.doctors);
+            const hay = normalize([s.title, s.menuTitle, s.summary, ...s.keywords, ...docs.map((d) => d.name)].filter(Boolean).join(' '));
+            return (
+              <li data-svc data-q={hay}>
+                <a href={serviceUrl(s.slug)} class="cat-item">
+                  <span class="cat-item__t">{s.title}</span>
+                  <span class="cat-item__d">{s.summary}</span>
+                  <span class="cat-item__meta">
+                    {s.locations.map((l) => <span><Icon name="pin" size={13} /> {locationById(l).street}</span>)}
+                    {docs.length > 0 && <span>{docs.length} {docs.length === 1 ? 'лікар' : docs.length < 5 ? 'лікарі' : 'лікарів'}</span>}
+                  </span>
+                  <span class="cat-item__go" aria-hidden="true"><Icon name="arrow-right" size={18} /></span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    ))}
+
+    <div class="cat-empty" data-catalog-empty hidden>
+      <h2 class="cat-empty__t">Нічого не знайдено</h2>
+      <p>Спробуйте інше слово або скористайтеся підказкою за скаргою нижче. Також можна просто зателефонувати —
+        <a href={PHONES.main.href} class="tabular">{PHONES.main.display}</a>, адміністратор допоможе.</p>
+      <button type="button" class="btn btn--ghost btn--sm" data-catalog-reset>Скинути пошук</button>
+    </div>
+  </div>
+
+  <section class="section section--paper" aria-label="Підбір напряму за скаргою">
+    <div class="container">
+      <SymptomGuide id="guide" />
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  const input = document.querySelector<HTMLInputElement>('[data-catalog-input]')!;
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-cat-tab]')];
+  const sections = [...document.querySelectorAll<HTMLElement>('[data-cat-section]')];
+  const empty = document.querySelector<HTMLElement>('[data-catalog-empty]')!;
+  const status = document.querySelector<HTMLElement>('[data-catalog-status]')!;
+  const norm = (s: string) => s.toLowerCase().replace(/[’'ʼ`]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  let category = 'all';
+
+  function apply() {
+    const words = norm(input.value).split(' ').filter(Boolean);
+    let total = 0;
+    sections.forEach((sec) => {
+      const inCat = category === 'all' || sec.dataset.catSection === category;
+      let shown = 0;
+      sec.querySelectorAll<HTMLElement>('[data-svc]').forEach((li) => {
+        const hay = (li.dataset.q ?? '').split(' ');
+        const match = inCat && words.every((w) => hay.some((h) => h.startsWith(w) || (w.length > 3 && h.includes(w))));
+        li.hidden = !match;
+        if (match) shown++;
+      });
+      sec.hidden = shown === 0;
+      total += shown;
+    });
+    empty.hidden = total > 0;
+    status.textContent = words.length || category !== 'all' ? `Показано напрямів: ${total}` : '';
+  }
+
+  function setCategory(id: string, updateHash = true) {
+    category = tabs.some((t) => t.dataset.catTab === id) ? id : 'all';
+    tabs.forEach((t) => t.setAttribute('aria-pressed', String(t.dataset.catTab === category)));
+    if (updateHash) history.replaceState(null, '', category === 'all' ? location.pathname + location.search : `#${category}`);
+    apply();
+  }
+
+  tabs.forEach((t) => t.addEventListener('click', () => setCategory(t.dataset.catTab!)));
+  input.addEventListener('input', apply);
+  document.querySelector('[data-catalog-reset]')?.addEventListener('click', () => {
+    input.value = '';
+    setCategory('all');
+    input.focus();
+  });
+
+  // Deep links: /services/#kids (mega menu) and /services/?q=… (search without JS)
+  const q = new URLSearchParams(location.search).get('q');
+  if (q) input.value = q;
+  const hash = location.hash.slice(1);
+  if (hash && hash !== 'guide') setCategory(hash, false);
+  else apply();
+  window.addEventListener('hashchange', () => {
+    const h = location.hash.slice(1);
+    if (tabs.some((t) => t.dataset.catTab === h)) setCategory(h, false);
+  });
+</script>
+
+<style>
+  .cat-hero { padding: var(--s-5) 0 var(--s-7); }
+  .cat-hero__grid { display: grid; gap: var(--s-6); margin-top: var(--s-6); align-items: end; }
+  @media (min-width: 64rem) {
+    .cat-hero__grid { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: var(--s-8); }
+  }
+  .cat-hero__lead { margin-top: var(--s-4); }
+  .cat-hero__guide {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: var(--s-3);
+    align-items: center;
+    padding: var(--s-4) var(--s-5);
+    border-radius: var(--r-md);
+    background: var(--ink);
+    color: var(--on-dark-muted);
+    font-size: var(--fs-small);
+    text-decoration: none;
+  }
+  .cat-hero__guide strong { display: block; color: var(--white); font-weight: 600; }
+  .cat-hero__guide :global(svg) { color: var(--sage-300); }
+  .cat-hero__guide:hover :global(svg:last-child) { transform: translateX(4px); transition: transform var(--t-fast); }
+
+  .cat-tools {
+    position: sticky;
+    top: var(--header-h);
+    z-index: 20;
+    background: color-mix(in srgb, var(--bone) 94%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-block: 1px solid var(--line);
+  }
+  .cat-tools__inner { display: grid; gap: var(--s-3); padding-block: var(--s-3); }
+  @media (min-width: 64rem) {
+    .cat-tools__inner { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; gap: var(--s-6); }
+  }
+  .cat-filter { position: relative; display: flex; align-items: center; }
+  .cat-filter :global(svg) { position: absolute; left: 1rem; color: var(--text-subtle); pointer-events: none; }
+  .cat-filter input {
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.6rem 1rem 0.6rem 2.9rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-pill);
+    background: var(--white);
+    font-size: 1rem;
+  }
+  .cat-filter input:focus-visible { outline: none; border-color: var(--pine); box-shadow: 0 0 0 3px var(--sage-200); }
+  .cat-tabs { display: flex; gap: var(--s-2); overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); }
+  .cat-tabs::-webkit-scrollbar { display: none; }
+  @media (min-width: 64rem) {
+    .cat-tabs { margin: 0; padding: 0; justify-content: flex-end; flex-wrap: wrap; }
+  }
+  .cat-tab {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    padding: 0.4rem 1rem;
+    border-radius: var(--r-pill);
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
+    font-size: var(--fs-small);
+    font-weight: 500;
+    color: var(--ink);
+    transition: background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast);
+  }
+  .cat-tab span { font-size: var(--fs-xs); color: var(--text-subtle); }
+  .cat-tab:hover { border-color: var(--ink); }
+  .cat-tab[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--white); }
+  .cat-tab[aria-pressed='true'] span { color: var(--sage-300); }
+
+  .cat-body { padding-block: var(--s-7) var(--section-sm); }
+  .cat-section { display: grid; gap: var(--s-5); padding-block: var(--s-6); border-top: 1px solid var(--ink); scroll-margin-top: calc(var(--header-h) + 8rem); }
+  @media (min-width: 64rem) {
+    .cat-section { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--s-8); padding-block: var(--s-7); }
+    .cat-section__head { position: sticky; top: calc(var(--header-h) + 6rem); align-self: start; }
+  }
+  .cat-section__n { font-size: var(--fs-xs); color: var(--text-subtle); }
+  .cat-section__title { margin-top: var(--s-2); font-size: var(--fs-h2); }
+  .cat-section__desc { margin-top: var(--s-3); color: var(--text-muted); font-size: var(--fs-small); max-width: 36ch; }
+  .cat-list { display: grid; }
+  @media (min-width: 48rem) {
+    .cat-list { grid-template-columns: 1fr 1fr; column-gap: var(--s-6); }
+  }
+  .cat-item {
+    position: relative;
+    display: grid;
+    gap: 0.3rem;
+    height: 100%;
+    padding: var(--s-4) 2.5rem var(--s-4) 0;
+    border-bottom: 1px solid var(--line);
+    text-decoration: none;
+    color: inherit;
+  }
+  .cat-item__t { font-family: var(--font-serif); font-size: 1.3rem; line-height: 1.25; color: var(--ink); }
+  .cat-item__d { font-size: var(--fs-small); color: var(--text-muted); }
+  .cat-item__meta { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin-top: 0.2rem; font-size: var(--fs-xs); color: var(--text-subtle); }
+  .cat-item__meta span { display: inline-flex; align-items: center; gap: 0.25rem; }
+  .cat-item__go {
+    position: absolute;
+    right: 0;
+    top: var(--s-4);
+    display: grid; place-items: center;
+    width: 2rem; height: 2rem;
+    border-radius: 50%;
+    color: var(--text-subtle);
+    transition: background-color var(--t-fast), color var(--t-fast), transform var(--t-fast) var(--ease);
+  }
+  .cat-item:hover .cat-item__t { color: var(--pine); }
+  .cat-item:hover .cat-item__go { background: var(--ink); color: var(--white); transform: translateX(3px); }
+
+  .cat-empty { padding: var(--s-8) 0; text-align: center; display: grid; gap: var(--s-4); justify-items: center; color: var(--text-muted); }
+  .cat-empty p { max-width: 50ch; }
+  .cat-empty a { color: var(--ink); font-weight: 600; }
+  .cat-empty__t { font-size: var(--fs-h3); }
+</style>

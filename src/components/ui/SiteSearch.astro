@@ -1,0 +1,160 @@
+---
+/**
+ * Combobox search across services and doctors (WAI-ARIA 1.2 combobox + listbox).
+ * Without JS it degrades to a link to the services catalogue.
+ */
+import Icon from './Icon.astro';
+import { buildSearchIndex } from '@/lib/search';
+
+interface Props {
+  id: string;
+  label?: string;
+  placeholder?: string;
+  tone?: 'light' | 'dark';
+  suggestions?: { label: string; href: string }[];
+  /** Example queries for the animated placeholder. */
+  examples?: string[];
+}
+const {
+  id,
+  label = 'Пошук лікаря або послуги',
+  placeholder = 'Напр.: МРТ коліна, невролог, Орлов',
+  tone = 'light',
+  suggestions = [],
+  examples = ['МРТ колінного суглоба', 'невролог', 'УЗД щитоподібної залози', 'Орлов Микола', 'дитячий ортопед', 'аналіз крові', 'кардіолог'],
+} = Astro.props;
+const index = buildSearchIndex();
+---
+<div class:list={['search', `search--${tone}`]} data-search>
+  <form class="search__form" role="search" action="/services/" method="get" data-search-form>
+    <label for={`${id}-input`} class="visually-hidden">{label}</label>
+    <Icon name="search" size={20} class="search__icon" />
+    <input
+      id={`${id}-input`}
+      class="search__input"
+      type="search"
+      name="q"
+      placeholder={placeholder}
+      autocomplete="off"
+      spellcheck="false"
+      role="combobox"
+      aria-autocomplete="list"
+      aria-expanded="false"
+      aria-controls={`${id}-list`}
+      data-search-input
+      data-typewriter={JSON.stringify(examples)}
+      data-typewriter-prefix="Знайти: "
+    />
+    <button type="submit" class="search__submit">Знайти</button>
+  </form>
+  <div class="search__panel" data-search-panel hidden>
+    <ul id={`${id}-list`} role="listbox" aria-label="Результати пошуку" class="search__list" data-search-list></ul>
+    <p class="search__empty" data-search-empty hidden>
+      Нічого не знайдено. Спробуйте інше слово або <a href="/services/#guide">підберіть напрям за скаргою</a>.
+    </p>
+  </div>
+  <p class="visually-hidden" role="status" aria-live="polite" data-search-status></p>
+  {suggestions.length > 0 && (
+    <p class="search__hints">
+      <span>Часто шукають:</span>
+      {suggestions.map((s) => <a href={s.href}>{s.label}</a>)}
+    </p>
+  )}
+  <script type="application/json" data-search-index set:html={JSON.stringify(index)} />
+</div>
+
+<script>
+  import { initSearch } from '@/scripts/search';
+  document.querySelectorAll<HTMLElement>('[data-search]').forEach(initSearch);
+</script>
+
+<style>
+  .search { position: relative; width: 100%; max-width: 40rem; }
+  .search__form {
+    position: relative;
+    display: flex;
+    align-items: center;
+    background: var(--white);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-pill);
+    padding: 0.3rem;
+    transition: border-color var(--t-fast), box-shadow var(--t-fast);
+  }
+  .search__form:focus-within { border-color: var(--pine); box-shadow: 0 0 0 4px var(--sage-200); }
+  :global(.search__icon) { position: absolute; left: 1.1rem; color: var(--text-subtle); pointer-events: none; }
+  .search__input {
+    flex: 1;
+    min-width: 0;
+    min-height: 3rem;
+    padding: 0.5rem 0.75rem 0.5rem 2.9rem;
+    border: 0;
+    background: transparent;
+    font-size: 1rem;
+    outline: none;
+  }
+  .search__input::-webkit-search-cancel-button { cursor: pointer; }
+  .search__submit {
+    flex: none;
+    min-height: 2.9rem;
+    padding: 0 1.25rem;
+    border-radius: var(--r-pill);
+    background: var(--ink);
+    color: var(--white);
+    font-weight: 600;
+    font-size: var(--fs-small);
+  }
+  .search__submit:hover { background: var(--pine); }
+  @media (max-width: 30rem) {
+    .search__submit { display: none; }
+  }
+  .search__panel {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 0.5rem);
+    inset-inline: 0;
+    max-height: min(26rem, 60vh);
+    overflow-y: auto;
+    padding: var(--s-2);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow-pop);
+  }
+  .search__list { list-style: none; padding: 0; }
+  .search__list :global(.search__group) {
+    padding: var(--s-2) var(--s-3) var(--s-1);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-subtle);
+  }
+  .search__list :global([role='option']) {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--s-3);
+    padding: 0.7rem var(--s-3);
+    border-radius: var(--r-sm);
+    cursor: pointer;
+    color: var(--ink);
+  }
+  .search__list :global([role='option'] small) { color: var(--text-subtle); font-size: var(--fs-xs); text-align: right; }
+  .search__list :global([role='option'] mark) { background: var(--sage-200); color: inherit; border-radius: 2px; }
+  .search__list :global([role='option'][aria-selected='true']),
+  .search__list :global([role='option']:hover) { background: var(--sage-100); }
+  .search__empty { padding: var(--s-4); font-size: var(--fs-small); color: var(--text-muted); }
+  .search__empty a { color: var(--pine); }
+  .search__hints {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.9rem;
+    margin-top: var(--s-4);
+    font-size: var(--fs-small);
+    color: var(--text-subtle);
+  }
+  .search__hints a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-strong); }
+  .search__hints a:hover { text-decoration-color: currentColor; }
+  .search--dark .search__hints { color: var(--on-dark-muted); }
+  .search--dark .search__hints a { color: var(--white); text-decoration-color: rgba(255, 255, 255, 0.35); }
+</style>

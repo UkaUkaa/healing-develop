@@ -1,0 +1,174 @@
+---
+import { Image } from 'astro:assets';
+import Icon from '@/components/ui/Icon.astro';
+import BookButton from '@/components/ui/BookButton.astro';
+import SiteSearch from '@/components/ui/SiteSearch.astro';
+import { getDoctor, doctorUrl, prettySpecialty, getDoctors } from '@/lib/content';
+import { HERO_DOCTORS } from '@/data/doctors';
+import { SERVICES } from '@/data/services';
+import { PHONES } from '@/data/site';
+
+const portraits = HERO_DOCTORS.map((s) => getDoctor(s)!).filter(Boolean);
+const doctorCount = getDoctors().length;
+const directions = SERVICES.filter((s) => s.category !== 'support').length;
+---
+<section class="hero" aria-labelledby="hero-title">
+  <div class="container hero__grid">
+    <div class="hero__copy">
+      <h1 id="hero-title" class="hero__title">
+        <span class="hero__kicker">Медичний центр «ХІЛІНГ» у Житомирі</span>
+        <span class="display hero__statement">Від першої консультації&nbsp;— <em class="accent">до одужання та відновлення</em></span>
+      </h1>
+      <p class="lead hero__lead">
+        МРТ 3 Тесла, {directions} напрямів для дорослих і дітей, власні операційні та стаціонар.
+        {doctorCount} лікарів за двома адресами — на Великій Бердичівській і Чуднівському шосе.
+      </p>
+
+      <div class="hero__search">
+        <SiteSearch
+          id="hero-search"
+          suggestions={[
+            { label: 'МРТ', href: '/services/mrt-3t/' },
+            { label: 'УЗД', href: '/services/ultrasound/' },
+            { label: 'Невролог', href: '/services/neurology/' },
+            { label: 'Ортопед', href: '/services/orthopedics/' },
+            { label: 'Педіатр', href: '/services/pediatrics/' },
+          ]}
+        />
+      </div>
+
+      <div class="hero__actions">
+        <BookButton label="Записатися на прийом" icon source="hero" />
+        <a class="hero__phone" href={PHONES.main.href}>
+          <span class="hero__phone-ico"><Icon name="phone" size={18} /></span>
+          <span>
+            <span class="hero__phone-n tabular">{PHONES.main.display}</span>
+            <span class="hero__phone-l">запис і консультації</span>
+          </span>
+        </a>
+      </div>
+    </div>
+
+    <div class="hero__visual" aria-label="Лікарі центру">
+      <ul role="list" class="hero__mosaic">
+        {portraits.map((d, i) => (
+          <li class={`hero__tile hero__tile--${i + 1}`}>
+            <a href={doctorUrl(d.slug)} class="hero__tile-link">
+              {d.image && (
+                <Image
+                  src={d.image}
+                  alt={`${d.name}, ${d.specialty.toLowerCase()}`}
+                  widths={[240, 360, 480, 640]}
+                  sizes="(min-width: 64rem) 16vw, 30vw"
+                  loading="eager"
+                  fetchpriority={i === 0 ? 'high' : 'auto'}
+                  decoding="async"
+                />
+              )}
+              <span class="hero__cap">
+                <span class="hero__cap-n">{d.shortName}</span>
+                <span class="hero__cap-s">{prettySpecialty(d.specialty)}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <a class="hero__team-link" href="/doctors/">
+        <span class="tabular">{doctorCount}</span> лікарів центру <Icon name="arrow-right" size={16} />
+      </a>
+    </div>
+  </div>
+</section>
+
+<style>
+  .hero { padding-block: clamp(2rem, 1rem + 4vw, 4.5rem) clamp(3rem, 2rem + 4vw, 5rem); position: relative; }
+  .hero__grid { display: grid; gap: var(--s-7); align-items: center; }
+  @media (min-width: 64rem) {
+    .hero__grid { grid-template-columns: minmax(0, 13fr) minmax(0, 11fr); gap: var(--s-7); }
+  }
+  .hero__title { display: grid; gap: var(--s-4); font-weight: inherit; }
+  .hero__kicker {
+    font-family: var(--font-sans);
+    font-size: var(--fs-small);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--pine-500);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .hero__kicker::before { content: ''; width: 1.75rem; height: 1px; background: currentColor; }
+  .hero__statement { display: block; max-width: 16ch; }
+  .hero__lead { margin-top: var(--s-5); max-width: 54ch; }
+  .hero__search { margin-top: var(--s-6); }
+  .hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4) var(--s-6); margin-top: var(--s-6); }
+  .hero__phone { display: inline-flex; align-items: center; gap: var(--s-3); text-decoration: none; color: var(--ink); line-height: 1.2; }
+  .hero__phone-ico {
+    display: grid; place-items: center;
+    width: 3rem; height: 3rem;
+    border-radius: 50%;
+    border: 1px solid var(--line-strong);
+    transition: background-color var(--t-fast), color var(--t-fast);
+  }
+  .hero__phone:hover .hero__phone-ico { background: var(--ink); color: var(--white); border-color: var(--ink); }
+  .hero__phone-n { display: block; font-weight: 600; font-size: 1.05rem; }
+  .hero__phone-l { display: block; font-size: var(--fs-xs); color: var(--text-subtle); }
+
+  /* Portrait mosaic — three real doctors, offset columns like a contact sheet */
+  .hero__visual { position: relative; }
+  .hero__mosaic {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(0.5rem, 1vw, 0.9rem);
+    align-items: start;
+  }
+  .hero__tile--1 { margin-top: 18%; }
+  .hero__tile--3 { margin-top: 34%; }
+  .hero__tile-link { position: relative; display: block; border-radius: var(--r-sm); overflow: hidden; text-decoration: none; background: #e4e8e5; aspect-ratio: 3 / 5; }
+  .hero__tile-link :global(img) {
+    width: 100%; height: 100%;
+    object-fit: cover; object-position: 50% 14%;
+    transition: transform var(--t-slow) var(--ease-out);
+  }
+  .hero__tile-link:hover :global(img) { transform: scale(1.04); }
+  .hero__cap {
+    position: absolute;
+    inset: auto 0 0 0;
+    display: grid;
+    padding: 2.5rem 0.7rem 0.7rem;
+    background: linear-gradient(180deg, transparent, rgba(17, 41, 27, 0.82));
+    color: var(--white);
+    line-height: 1.25;
+  }
+  .hero__cap-n { font-weight: 600; font-size: clamp(0.72rem, 0.6rem + 0.35vw, 0.9rem); }
+  .hero__cap-s { font-size: clamp(0.65rem, 0.55rem + 0.3vw, 0.78rem); color: rgba(255, 255, 255, 0.78); }
+  .hero__team-link {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.85rem;
+    border-radius: var(--r-pill);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    font-size: var(--fs-small);
+    font-weight: 600;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .hero__team-link span { color: var(--pine-500); }
+  .hero__team-link:hover { border-color: var(--pine-500); }
+  @media (max-width: 63.99rem) {
+    .hero__visual { order: -1; margin-top: var(--s-2); }
+    .hero__mosaic { max-width: 34rem; }
+    .hero__tile-link { aspect-ratio: 3 / 4; }
+    .hero__tile--1 { margin-top: 10%; }
+    .hero__tile--3 { margin-top: 20%; }
+    .hero__team-link { display: none; }
+  }
+  @media (max-width: 39.99rem) {
+    .hero__visual { order: 0; }
+  }
+</style>

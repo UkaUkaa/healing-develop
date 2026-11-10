@@ -1,0 +1,45 @@
+---
+/**
+ * The single booking CTA. Works without JS (links to /appointment/ with prefilled params);
+ * with JS it opens the booking dialog in place, carrying service/doctor context.
+ */
+import Icon from './Icon.astro';
+
+interface Props {
+  service?: string;
+  doctor?: string;
+  label?: string;
+  variant?: 'signal' | 'primary' | 'ghost' | 'light';
+  size?: 'sm' | 'md';
+  block?: boolean;
+  icon?: boolean;
+  class?: string;
+  /** Analytics hint: where the CTA lives. */
+  source?: string;
+}
+const { service, doctor, label = 'Записатися', variant = 'signal', size = 'md', block = false, icon = false, class: className, source } = Astro.props;
+
+const params = new URLSearchParams();
+if (service) params.set('service', service);
+if (doctor) params.set('doctor', doctor);
+const href = `/appointment/${params.size ? `?${params}` : ''}`;
+---
+<a
+  href={href}
+  class:list={[
+    'btn',
+    variant === 'signal' && 'btn--signal',
+    variant === 'ghost' && 'btn--ghost',
+    variant === 'light' && 'btn--light',
+    size === 'sm' && 'btn--sm',
+    block && 'btn--block',
+    className,
+  ]}
+  data-book
+  data-service={service}
+  data-doctor={doctor}
+  data-source={source}
+>
+  {icon && <Icon name="calendar" size={18} />}
+  {label}
+</a>

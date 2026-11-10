@@ -1,0 +1,106 @@
+---
+import { Image } from 'astro:assets';
+import Icon from '@/components/ui/Icon.astro';
+import { doctorUrl, prettySpecialty, type Doctor } from '@/lib/content';
+
+interface Props {
+  doctor: Doctor;
+  /** Card width hint for responsive images. */
+  sizes?: string;
+  headingLevel?: 'h2' | 'h3';
+  eager?: boolean;
+}
+const { doctor: d, sizes = '(min-width: 80rem) 18rem, (min-width: 48rem) 30vw, 46vw', headingLevel = 'h3', eager = false } = Astro.props;
+const H = headingLevel;
+const initials = d.name.split(' ').slice(0, 2).map((p) => p[0]).join('');
+---
+<article class="dcard">
+  <a href={doctorUrl(d.slug)} class="dcard__link">
+    <div class="dcard__photo">
+      {d.image ? (
+        <Image
+          src={d.image}
+          alt={`${d.name}, ${d.specialty.toLowerCase()}`}
+          widths={[280, 420, 560]}
+          sizes={sizes}
+          loading={eager ? 'eager' : 'lazy'}
+          decoding="async"
+          class="dcard__img"
+        />
+      ) : (
+        <span class="dcard__monogram" aria-hidden="true">{initials}</span>
+      )}
+      {d.experience && <span class="dcard__exp tabular">{d.experience.label}</span>}
+    </div>
+    <div class="dcard__body">
+      <p class="dcard__spec">{prettySpecialty(d.specialty)}</p>
+      <H class="dcard__name">{d.name}</H>
+      <span class="dcard__more">Профіль лікаря <Icon name="arrow-right" size={16} /></span>
+    </div>
+  </a>
+</article>
+
+<style>
+  .dcard { height: 100%; }
+  .dcard__link { display: flex; flex-direction: column; height: 100%; text-decoration: none; color: inherit; }
+  .dcard__photo {
+    position: relative;
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    border-radius: var(--r-sm);
+    background: linear-gradient(180deg, #e9ece9, #dfe4e0);
+  }
+  .dcard__photo :global(.dcard__img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 12%;
+    transition: transform var(--t-slow) var(--ease-out), filter var(--t-slow) var(--ease-out);
+  }
+  .dcard__link:hover :global(.dcard__img) { transform: scale(1.035); }
+  .dcard__monogram {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-family: var(--font-serif);
+    font-size: 3rem;
+    color: var(--pine-500);
+    background: var(--sage-100);
+  }
+  .dcard__exp {
+    position: absolute;
+    left: var(--s-3);
+    bottom: var(--s-3);
+    padding: 0.3rem 0.65rem;
+    border-radius: var(--r-pill);
+    background: rgba(251, 249, 245, 0.92);
+    backdrop-filter: blur(6px);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .dcard__body { display: flex; flex-direction: column; gap: 0.3rem; padding-top: var(--s-4); flex: 1; }
+  .dcard__spec { font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.04em; color: var(--pine-500); line-height: 1.35; }
+  .dcard__name {
+    font-family: var(--font-serif);
+    font-size: 1.25rem;
+    font-weight: 500;
+    line-height: 1.25;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+  .dcard__more {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: auto;
+    padding-top: var(--s-3);
+    font-size: var(--fs-small);
+    font-weight: 600;
+    color: var(--text-muted);
+    transition: color var(--t-fast), gap var(--t-fast) var(--ease);
+  }
+  .dcard__link:hover .dcard__more { color: var(--pine); gap: 0.6rem; }
+  .dcard__link:hover .dcard__name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+</style>

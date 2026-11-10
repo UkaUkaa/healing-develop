@@ -1,0 +1,139 @@
+---
+/**
+ * Price list from the source site. Long groups collapse behind a <details> toggle and
+ * a quick text filter appears when there are many positions (MRI/X-ray/orthopedics).
+ */
+import Icon from './Icon.astro';
+import type { PriceGroup } from '@/lib/content';
+
+interface Props { groups: PriceGroup[]; note?: string; sourceUrl: string }
+const { groups, note, sourceUrl } = Astro.props;
+const total = groups.reduce((n, g) => n + g.items.length, 0);
+const COLLAPSE_AFTER = 8;
+---
+<div class="prices" data-prices>
+  {total > 20 && (
+    <div class="prices__search">
+      <label class="visually-hidden" for="price-filter">Пошук у прайсі</label>
+      <Icon name="search" size={18} />
+      <input id="price-filter" class="prices__input" type="search" placeholder={`Знайти серед ${total} позицій`} autocomplete="off" data-price-filter data-typewriter={JSON.stringify(groups.flatMap((g) => g.items.map((i) => i.name)).filter((n) => n.length < 40).filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 5)) === 0).slice(0, 5))} data-typewriter-prefix="Напр.: " />
+    </div>
+  )}
+  {note && <p class="prices__note">{note}</p>}
+  <div class="prices__groups">
+    {groups.map((g) => (
+      <section class="prices__group" data-price-group>
+        <h3 class="prices__title">{g.title}</h3>
+        {g.note && <p class="prices__gnote">{g.note}</p>}
+        <dl class="prices__list">
+          {g.items.slice(0, COLLAPSE_AFTER).map((it) => (
+            <div class="prices__row" data-price-row>
+              <dt>{it.name}</dt>
+              <dd class="tabular">{it.price ?? '—'}</dd>
+            </div>
+          ))}
+        </dl>
+        {g.items.length > COLLAPSE_AFTER && (
+          <details class="prices__more" data-price-more>
+            <summary>Показати ще {g.items.length - COLLAPSE_AFTER}</summary>
+            <dl class="prices__list">
+              {g.items.slice(COLLAPSE_AFTER).map((it) => (
+                <div class="prices__row" data-price-row>
+                  <dt>{it.name}</dt>
+                  <dd class="tabular">{it.price ?? '—'}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+        )}
+      </section>
+    ))}
+  </div>
+  <p class="prices__empty" data-price-empty hidden>Нічого не знайдено. Уточніть вартість у адміністратора.</p>
+  <p class="prices__disclaimer">
+    <Icon name="info" size={16} />
+    <span>Ціни перенесено з чинного сайту <a href={sourceUrl} target="_blank" rel="noopener">healing.zt.ua</a> і можуть змінюватися. Остаточну вартість уточнюйте під час запису.</span>
+  </p>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-prices]').forEach((root) => {
+    const input = root.querySelector<HTMLInputElement>('[data-price-filter]');
+    if (!input) return;
+    const empty = root.querySelector<HTMLElement>('[data-price-empty]')!;
+    input.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
+      let shown = 0;
+      root.querySelectorAll<HTMLElement>('[data-price-group]').forEach((group) => {
+        let inGroup = 0;
+        group.querySelectorAll<HTMLElement>('[data-price-row]').forEach((row) => {
+          const match = !q || row.textContent!.toLowerCase().includes(q);
+          row.hidden = !match;
+          if (match) inGroup++;
+        });
+        const more = group.querySelector<HTMLDetailsElement>('[data-price-more]');
+        if (more) more.open = Boolean(q);
+        group.hidden = inGroup === 0;
+        shown += inGroup;
+      });
+      empty.hidden = shown > 0;
+    });
+  });
+</script>
+
+<style>
+  .prices__search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    max-width: 28rem;
+    margin-bottom: var(--s-5);
+    color: var(--text-subtle);
+  }
+  .prices__search :global(svg) { position: absolute; left: 1rem; pointer-events: none; }
+  .prices__input {
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.7rem 1rem 0.7rem 2.75rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-pill);
+    background: var(--white);
+    font-size: 1rem;
+  }
+  .prices__input:focus-visible { outline: none; border-color: var(--pine); box-shadow: 0 0 0 3px var(--sage-200); }
+  .prices__note, .prices__gnote { color: var(--text-muted); font-size: var(--fs-small); margin-bottom: var(--s-4); max-width: 60ch; }
+  .prices__groups { display: grid; gap: var(--s-6) var(--s-7); }
+  @media (min-width: 64rem) {
+    .prices__groups { grid-template-columns: 1fr 1fr; }
+  }
+  .prices__title { font-family: var(--font-sans); font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--pine-500); margin-bottom: var(--s-2); }
+  .prices__row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--s-4);
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--line);
+    font-size: var(--fs-small);
+  }
+  .prices__row dt { color: var(--text); }
+  .prices__row dd { flex: none; font-weight: 600; color: var(--ink); white-space: nowrap; }
+  .prices__more summary {
+    display: inline-flex;
+    margin-top: var(--s-3);
+    min-height: 2.75rem;
+    align-items: center;
+    font-size: var(--fs-small);
+    font-weight: 600;
+    color: var(--pine);
+    cursor: pointer;
+    list-style: none;
+  }
+  .prices__more summary::-webkit-details-marker { display: none; }
+  .prices__more summary::after { content: '↓'; margin-left: 0.4rem; }
+  .prices__more[open] summary { display: none; }
+  .prices__empty { color: var(--text-muted); padding: var(--s-5) 0; }
+  .prices__disclaimer { display: flex; gap: var(--s-2); margin-top: var(--s-6); font-size: var(--fs-xs); color: var(--text-subtle); max-width: 70ch; }
+  .prices__disclaimer :global(svg) { flex: none; margin-top: 0.15rem; }
+  .prices__disclaimer a { color: inherit; }
+</style>

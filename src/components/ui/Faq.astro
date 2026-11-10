@@ -1,0 +1,56 @@
+---
+/** Accessible FAQ: native <details>/<summary> — keyboard and screen-reader friendly with zero JS. */
+import Icon from './Icon.astro';
+import Blocks from './Blocks.astro';
+import type { FaqItem } from '@/lib/content';
+
+interface Props { items: FaqItem[]; openFirst?: boolean }
+const { items, openFirst = true } = Astro.props;
+---
+<div class="faq">
+  {items.map((item, i) => (
+    <details class="faq__item" open={openFirst && i === 0}>
+      <summary class="faq__q">
+        <span>{item.q}</span>
+        <span class="faq__icon" aria-hidden="true"><Icon name="plus" size={18} /></span>
+      </summary>
+      <div class="faq__a prose">
+        <Blocks blocks={item.a} headingLevel={4} />
+      </div>
+    </details>
+  ))}
+</div>
+
+<style>
+  .faq { border-top: 1px solid var(--line); }
+  .faq__item { border-bottom: 1px solid var(--line); }
+  .faq__q {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--s-5);
+    padding: var(--s-5) 0;
+    cursor: pointer;
+    list-style: none;
+    font-weight: 600;
+    font-size: 1.0625rem;
+    color: var(--ink);
+    transition: color var(--t-fast);
+  }
+  .faq__q::-webkit-details-marker { display: none; }
+  .faq__q:hover { color: var(--pine-500); }
+  .faq__icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    border: 1px solid var(--line-strong);
+    transition: transform var(--t-med) var(--ease), background-color var(--t-fast);
+  }
+  .faq__item[open] .faq__icon { transform: rotate(45deg); background: var(--ink); color: var(--white); border-color: var(--ink); }
+  .faq__a { padding: 0 3.25rem var(--s-5) 0; color: var(--text-muted); }
+  .faq__item[open] .faq__a { animation: faq-in var(--t-med) var(--ease-out); }
+  @keyframes faq-in { from { opacity: 0; transform: translateY(-4px); } }
+</style>

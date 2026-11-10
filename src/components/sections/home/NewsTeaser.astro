@@ -1,0 +1,28 @@
+---
+import Icon from '@/components/ui/Icon.astro';
+import NewsCard from '@/components/cards/NewsCard.astro';
+import { getNews } from '@/lib/content';
+
+const items = getNews().slice(0, 3);
+---
+<section class="section news-teaser" aria-labelledby="news-title">
+  <div class="container">
+    <div class="section-head section-head--split">
+      <div>
+        <p class="eyebrow">08 · Новини</p>
+        <h2 id="news-title">Що нового в центрі</h2>
+      </div>
+      <a href="/news/" class="link-arrow">Усі новини <Icon name="arrow-right" /></a>
+    </div>
+    <ul role="list" class="news-teaser__grid">
+      {items.map((n, i) => <li data-reveal style={`--reveal-i:${i}`}><NewsCard item={n} /></li>)}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .news-teaser__grid { display: grid; gap: var(--s-6); }
+  @media (min-width: 48rem) {
+    .news-teaser__grid { grid-template-columns: repeat(3, 1fr); gap: var(--s-5); }
+  }
+</style>

@@ -1,0 +1,141 @@
+---
+/**
+ * Orientation by complaint. Radio buttons drive the answer panel (works with keyboard,
+ * readable without JS because every answer is rendered in the markup).
+ */
+import Icon from '@/components/ui/Icon.astro';
+import { GUIDE } from '@/data/guide';
+import { serviceBySlug, serviceUrl } from '@/data/services';
+import { PHONES } from '@/data/site';
+
+interface Props { id?: string; headingLevel?: "h2" | "h3"; eyebrow?: string }
+const { id = "guide", headingLevel = "h2", eyebrow = "Орієнтир" } = Astro.props;
+const H = headingLevel;
+const groups = [
+  { key: 'adult', title: 'Дорослим' },
+  { key: 'child', title: 'Дітям' },
+] as const;
+---
+<section class="guide" id={id} aria-labelledby={`${id}-title`}>
+  <div class="guide__intro">
+    <p class="eyebrow">{eyebrow}</p>
+    <H class="guide__title" id={`${id}-title`}>Не знаєте, до кого звернутися?</H>
+    <p class="guide__lead">
+      Оберіть, що турбує, — підкажемо профільні напрями центру. Це не діагноз: остаточне рішення про обстеження і лікування
+      ухвалює лікар.
+    </p>
+    <p class="guide__call">
+      Сумніваєтесь — зателефонуйте <a href={PHONES.main.href} class="tabular">{PHONES.main.display}</a>, адміністратор допоможе обрати спеціаліста.
+    </p>
+  </div>
+
+  <div class="guide__body" data-guide>
+    {groups.map((g) => (
+      <fieldset class="guide__group">
+        <legend class="guide__legend">{g.title}</legend>
+        <div class="guide__chips">
+          {GUIDE.filter((i) => i.audience === g.key).map((item) => (
+            <label class="guide__chip">
+              <input type="radio" name={`${id}-complaint`} value={item.id} data-guide-input />
+              <span>{item.complaint}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    ))}
+
+    <div class="guide__answers" aria-live="polite">
+      <p class="guide__placeholder" data-guide-placeholder>
+        <Icon name="arrow-up-right" size={18} /> Оберіть скаргу, щоб побачити відповідних спеціалістів
+      </p>
+      {GUIDE.map((item) => (
+        <div class="guide__answer" data-guide-answer={item.id} hidden>
+          <p class="guide__answer-k">Вам можуть допомогти</p>
+          <ul role="list" class="guide__links">
+            {item.services.map((slug) => {
+              const s = serviceBySlug(slug)!;
+              return (
+                <li>
+                  <a href={serviceUrl(slug)}>
+                    <span class="guide__link-t">{s.title}</span>
+                    <span class="guide__link-d">{s.summary}</span>
+                    <Icon name="arrow-right" size={18} />
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-guide]').forEach((root) => {
+    const answers = root.querySelectorAll<HTMLElement>('[data-guide-answer]');
+    const placeholder = root.querySelector<HTMLElement>('[data-guide-placeholder]');
+    root.addEventListener('change', (e) => {
+      const input = e.target as HTMLInputElement;
+      if (!input.matches('[data-guide-input]')) return;
+      answers.forEach((a) => (a.hidden = a.dataset.guideAnswer !== input.value));
+      if (placeholder) placeholder.hidden = true;
+    });
+  });
+</script>
+
+<style>
+  .guide { display: grid; gap: var(--s-7); }
+  @media (min-width: 64rem) {
+    .guide { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--s-8); }
+  }
+  .guide__title { margin-top: var(--s-3); }
+  .guide__lead { margin-top: var(--s-4); color: var(--text-muted); max-width: 42ch; }
+  .guide__call { margin-top: var(--s-5); padding-top: var(--s-4); border-top: 1px solid var(--line); font-size: var(--fs-small); color: var(--text-muted); max-width: 42ch; }
+  .guide__call a { color: var(--ink); font-weight: 600; white-space: nowrap; }
+
+  .guide__body { display: grid; gap: var(--s-5); }
+  .guide__group { border: 0; padding: 0; min-width: 0; }
+  .guide__legend { font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--pine-500); margin-bottom: var(--s-3); }
+  .guide__chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .guide__chip { position: relative; cursor: pointer; }
+  .guide__chip input { position: absolute; opacity: 0; inset: 0; pointer-events: none; }
+  .guide__chip span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.55rem 1rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-pill);
+    background: var(--white);
+    font-size: var(--fs-small);
+    line-height: 1.3;
+    transition: background-color var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+  }
+  .guide__chip:hover span { border-color: var(--pine-500); }
+  .guide__chip input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--white); }
+  .guide__chip input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 3px; }
+
+  .guide__answers { min-height: 9rem; padding: var(--s-5); border-radius: var(--r-md); background: var(--paper); border: 1px solid var(--line); }
+  .guide__placeholder { display: flex; align-items: center; gap: var(--s-2); color: var(--text-subtle); font-size: var(--fs-small); }
+  :global(html:not(.js)) .guide__placeholder { display: none; }
+  :global(html:not(.js)) .guide__answer { display: block !important; }
+  .guide__answer-k { font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-subtle); margin-bottom: var(--s-2); }
+  .guide__answer:not([hidden]) { animation: g-in var(--t-med) var(--ease-out); }
+  @keyframes g-in { from { opacity: 0; transform: translateY(6px); } }
+  .guide__links li + li { border-top: 1px solid var(--line); }
+  .guide__links a {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.15rem var(--s-4);
+    align-items: center;
+    padding: var(--s-3) 0;
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .guide__link-t { font-family: var(--font-serif); font-size: 1.2rem; }
+  .guide__link-d { grid-column: 1; font-size: var(--fs-small); color: var(--text-muted); }
+  .guide__links a :global(svg) { grid-row: 1 / span 2; grid-column: 2; transition: transform var(--t-fast) var(--ease); }
+  .guide__links a:hover .guide__link-t { color: var(--pine); }
+  .guide__links a:hover :global(svg) { transform: translateX(4px); }
+</style>

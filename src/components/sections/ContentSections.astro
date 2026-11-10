@@ -1,0 +1,131 @@
+---
+/**
+ * Renders imported long-form sections with a presentation chosen by their semantic kind
+ * (when to see a doctor → chips, process → numbered steps, preparation → callout, …).
+ * Nested sources (h2 → h3) become grouped sections; only the top level appears in the TOC.
+ */
+import Icon from '@/components/ui/Icon.astro';
+import Blocks from '@/components/ui/Blocks.astro';
+import type { Section } from '@/lib/content';
+import type { Group } from '@/lib/sections';
+
+interface Props { groups: Group[]; imageDir?: 'services' | 'doctors' | 'news' }
+const { groups, imageDir = 'services' } = Astro.props;
+
+const listItems = (s: Section) => s.blocks.filter((b) => b.t === 'ul').flatMap((b) => (b.t === 'ul' ? b.items : []));
+const paragraphs = (s: Section) => s.blocks.filter((b) => b.t !== 'ul');
+const listOnly = (s: Section) => s.blocks.length > 0 && s.blocks.every((b) => b.t === 'ul' || b.t === 'h');
+const isCatalogue = (g: Group) => g.children.length >= 2 && g.children.every(listOnly);
+---
+{groups.map((g) => (
+  <section class:list={['cs', `cs--${g.kind}`]} id={g.id} aria-labelledby={`${g.id}-h`} data-toc-section>
+    <h2 class="cs__title" id={`${g.id}-h`}>{g.title}</h2>
+    {(isCatalogue(g) ? [g.head] : [g.head, ...g.children]).map((s, i) => {
+      const sub = i > 0;
+      const kind = sub ? (s.kind === 'text' ? g.kind : s.kind) : g.kind;
+      const items = listItems(s);
+      return (
+        <div class:list={['cs__part', sub && 'cs__part--sub']}>
+          {sub && <h3 class="cs__sub">{s.title}</h3>}
+
+          {kind === 'steps' && items.length >= 2 ? (
+            <>
+              <div class="prose"><Blocks blocks={paragraphs(s)} headingLevel={sub ? 4 : 3} imageDir={imageDir} /></div>
+              <ol role="list" class="cs__steps">
+                {items.map((it, n) => (
+                  <li><span class="cs__step-n tabular">{String(n + 1).padStart(2, '0')}</span><span>{it}</span></li>
+                ))}
+              </ol>
+            </>
+          ) : kind === 'when' && items.length >= 3 ? (
+            <>
+              <div class="prose"><Blocks blocks={paragraphs(s)} headingLevel={sub ? 4 : 3} imageDir={imageDir} /></div>
+              <ul role="list" class="cs__chips">
+                {items.map((it) => <li>{it}</li>)}
+              </ul>
+            </>
+          ) : kind === 'prep' || kind === 'caution' ? (
+            <div class:list={['cs__callout', `cs__callout--${kind}`]}>
+              <Icon name={kind === 'prep' ? 'info' : 'alert'} size={22} />
+              <div class="prose"><Blocks blocks={s.blocks} headingLevel={sub ? 4 : 3} imageDir={imageDir} /></div>
+            </div>
+          ) : kind === 'benefits' && items.length >= 3 ? (
+            <div class="cs__benefits prose"><Blocks blocks={s.blocks} headingLevel={sub ? 4 : 3} imageDir={imageDir} /></div>
+          ) : (
+            <div class="prose"><Blocks blocks={s.blocks} headingLevel={sub ? 4 : 3} imageDir={imageDir} /></div>
+          )}
+        </div>
+      );
+    })}
+    {isCatalogue(g) && (
+      <div class="cs__catalogue">
+        {g.children.map((c) => (
+          <div class="cs__cat">
+            <h3 class="cs__cat-t">{c.title}</h3>
+            <ul role="list" class="plus-list">{listItems(c).map((it) => <li>{it}</li>)}</ul>
+          </div>
+        ))}
+      </div>
+    )}
+  </section>
+))}
+
+<style>
+  .cs { padding-block: var(--s-7); border-top: 1px solid var(--line); scroll-margin-top: calc(var(--header-h) + 1rem); }
+  .cs:first-child { border-top: 0; padding-top: 0; }
+  .cs__title { font-size: var(--fs-h3); max-width: 30ch; margin-bottom: var(--s-5); }
+  @media (min-width: 64rem) {
+    .cs__title { font-size: 1.85rem; }
+  }
+  .cs__part + .cs__part { margin-top: var(--s-6); }
+  .cs__sub { font-family: var(--font-sans); font-size: 1.1rem; font-weight: 600; margin-bottom: var(--s-3); color: var(--ink); }
+  .cs__part--sub { padding-left: var(--s-5); border-left: 2px solid var(--sage-200); }
+
+  .cs__steps { display: grid; gap: 0; margin-top: var(--s-4); counter-reset: s; max-width: var(--measure); }
+  .cs__steps li { display: grid; grid-template-columns: 3rem 1fr; gap: var(--s-3); padding: var(--s-4) 0; border-top: 1px solid var(--line); }
+  .cs__steps li:last-child { border-bottom: 1px solid var(--line); }
+  .cs__step-n { font-family: var(--font-serif); font-size: 1.35rem; color: var(--pine-500); line-height: 1.2; }
+
+  .cs__chips { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-4); max-width: 52rem; }
+  .cs__chips li {
+    padding: 0.5rem 0.95rem;
+    border-radius: var(--r-pill);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    font-size: var(--fs-small);
+    line-height: 1.4;
+  }
+
+  .cs__catalogue { display: grid; gap: var(--s-4); margin-top: var(--s-5); }
+  @media (min-width: 48rem) {
+    .cs__catalogue { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .cs__cat { padding: var(--s-5); border-radius: var(--r-md); background: var(--paper); border: 1px solid var(--line); }
+  .cs__cat-t { font-family: var(--font-sans); font-size: 1rem; font-weight: 600; margin-bottom: var(--s-3); }
+  .cs__cat .plus-list { gap: 0.45rem; font-size: var(--fs-small); }
+  .cs__callout {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--s-4);
+    padding: var(--s-5);
+    border-radius: var(--r-md);
+    background: var(--sage-50);
+    border: 1px solid var(--sage-200);
+    max-width: calc(var(--measure) + 4rem);
+  }
+  .cs__callout > :global(svg) { color: var(--pine); margin-top: 0.15rem; }
+  .cs__callout--caution { background: #fbf1ec; border-color: #efd3c5; }
+  .cs__callout--caution > :global(svg) { color: var(--danger); }
+
+  .cs__benefits {
+    padding: var(--s-5);
+    border-radius: var(--r-md);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    max-width: calc(var(--measure) + 4rem);
+  }
+  .cs__benefits :global(.plus-list) { gap: 0.5rem; }
+  @media (min-width: 48rem) {
+    .cs__benefits :global(.plus-list) { grid-template-columns: 1fr 1fr; column-gap: var(--s-6); }
+  }
+</style>

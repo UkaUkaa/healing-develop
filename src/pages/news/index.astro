@@ -1,0 +1,92 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Breadcrumbs from '@/components/navigation/Breadcrumbs.astro';
+import NewsCard from '@/components/cards/NewsCard.astro';
+import { getNews, NEWS_CATEGORIES } from '@/lib/content';
+
+const news = getNews();
+const [featured, ...rest] = news;
+const cats = NEWS_CATEGORIES.map((c) => ({ ...c, count: news.filter((n) => n.category.id === c.id).length })).filter((c) => c.count);
+const crumbs = [
+  { name: 'Головна', href: '/' },
+  { name: 'Новини', href: '/news/' },
+];
+---
+<BaseLayout
+  title="Новини та корисні матеріали"
+  description="Новини медичного центру «ХІЛІНГ» у Житомирі: операції судинної хірургії та флебології, корисні матеріали про здоров’я, підготовку до аналізів і обстежень."
+  breadcrumbs={crumbs}
+>
+  <div class="container nw">
+    <Breadcrumbs items={crumbs} />
+    <header class="nw__head">
+      <h1>Новини</h1>
+      <div class="nw__filters" role="group" aria-label="Категорії">
+        <button type="button" class="nw__chip" aria-pressed="true" data-news-cat="all">Усі <span class="tabular">{news.length}</span></button>
+        {cats.map((c) => (
+          <button type="button" class="nw__chip" aria-pressed="false" data-news-cat={c.id}>{c.title} <span class="tabular">{c.count}</span></button>
+        ))}
+      </div>
+    </header>
+
+    {featured && (
+      <div class="nw__featured" data-news-item data-cat={featured.category.id}>
+        <NewsCard item={featured} layout="feature" headingLevel="h2" />
+      </div>
+    )}
+
+    <ul role="list" class="nw__grid">
+      {rest.map((n) => (
+        <li data-news-item data-cat={n.category.id}><NewsCard item={n} headingLevel="h2" /></li>
+      ))}
+    </ul>
+    <p class="visually-hidden" role="status" aria-live="polite" data-news-status></p>
+  </div>
+</BaseLayout>
+
+<script>
+  const chips = [...document.querySelectorAll<HTMLButtonElement>('[data-news-cat]')];
+  const items = [...document.querySelectorAll<HTMLElement>('[data-news-item]')];
+  const status = document.querySelector<HTMLElement>('[data-news-status]')!;
+  chips.forEach((chip) =>
+    chip.addEventListener('click', () => {
+      const id = chip.dataset.newsCat!;
+      chips.forEach((c) => c.setAttribute('aria-pressed', String(c === chip)));
+      let shown = 0;
+      items.forEach((it) => {
+        const ok = id === 'all' || it.dataset.cat === id;
+        it.hidden = !ok;
+        if (ok) shown++;
+      });
+      status.textContent = `Показано матеріалів: ${shown}`;
+    }),
+  );
+</script>
+
+<style>
+  .nw { padding-block: var(--s-5) var(--section); }
+  .nw__head { display: grid; gap: var(--s-5); margin-block: var(--s-6) var(--s-7); }
+  @media (min-width: 64rem) {
+    .nw__head { grid-template-columns: auto 1fr; align-items: end; }
+    .nw__filters { justify-content: flex-end; }
+  }
+  .nw__filters { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .nw__chip {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    min-height: 2.75rem; padding: 0.4rem 1rem;
+    border-radius: var(--r-pill); border: 1px solid var(--line-strong); background: var(--paper);
+    font-size: var(--fs-small);
+  }
+  .nw__chip span { font-size: var(--fs-xs); color: var(--text-subtle); }
+  .nw__chip:hover { border-color: var(--ink); }
+  .nw__chip[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--white); }
+  .nw__chip[aria-pressed='true'] span { color: var(--sage-300); }
+  .nw__featured { padding-bottom: var(--s-7); margin-bottom: var(--s-7); border-bottom: 1px solid var(--line); }
+  .nw__grid { display: grid; gap: var(--s-7) var(--s-5); }
+  @media (min-width: 48rem) {
+    .nw__grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (min-width: 64rem) {
+    .nw__grid { grid-template-columns: repeat(3, 1fr); }
+  }
+</style>

@@ -1,0 +1,156 @@
+---
+/** Equipment showcase — specs are verbatim facts from the source service pages. */
+import { Image } from 'astro:assets';
+import Icon from '@/components/ui/Icon.astro';
+import { getImage } from '@/lib/content';
+import { locationById, SITE } from '@/data/site';
+
+const mri3 = getImage('services', 'mrt-3t-cover.jpg');
+const mri15 = getImage('site', 'mri-1-5t.jpg');
+const units = [
+  {
+    href: '/services/mrt-3t/',
+    tag: 'Високопольна МРТ',
+    title: 'МРТ 3 Тесла',
+    image: mri3,
+    alt: 'Магнітно-резонансний томограф',
+    specs: [
+      ['Модель', 'SIEMENS MAGNETOM Verio'],
+      ['Тунель', '70 см, Open Bore'],
+      ['Контраст', 'Доступні дослідження з контрастуванням'],
+    ],
+    where: locationById('berdychivska').name,
+  },
+  {
+    href: '/services/mrt-1-5t/',
+    tag: 'МРТ та КТ',
+    title: 'МРТ 1,5 Тесла',
+    image: mri15,
+    alt: 'Магнітно-резонансний томограф з коротким тунелем',
+    specs: [
+      ['Модель', 'Siemens MAGNETOM Espree'],
+      ['Тунель', '125 см завдовжки, 70 см у діаметрі'],
+      ['Результат', 'Протягом однієї доби'],
+    ],
+    where: `${locationById('chudnivske').name} · КТ — ${SITE.ct.city}`,
+  },
+];
+const more = [
+  { href: '/services/x-ray/', t: 'Цифровий рентген', d: 'AGFA DX-D 600 · опис до 20 хвилин' },
+  { href: '/services/ultrasound/', t: 'УЗД', d: 'Органи, судини, суглоби, щитоподібна залоза' },
+  { href: '/services/endoscopy/', t: 'Ендоскопія', d: 'Гастроскопія та колоноскопія, зокрема уві сні' },
+  { href: '/services/enmg/', t: 'ЕНМГ та ЕЕГ', d: 'Нерви, м’язи та функція головного мозку' },
+];
+---
+<section class="section section--dark on-dark diag" aria-labelledby="diag-title">
+  <div class="container">
+    <div class="section-head section-head--split">
+      <div>
+        <p class="eyebrow">02 · Діагностика</p>
+        <h2 id="diag-title">Два томографи Siemens і повний набір <em class="accent">базових обстежень</em></h2>
+      </div>
+      <p class="lead">Обстеження можна пройти за направленням іншого лікаря або в межах консультації в центрі. Під час запису адміністратор пояснить, чи потрібна підготовка.</p>
+    </div>
+
+    <div class="diag__units">
+      {units.map((u, i) => (
+        <a href={u.href} class="diag__unit" data-reveal style={`--reveal-i:${i}`}>
+          <div class="diag__media">
+            {u.image && <Image src={u.image} alt={u.alt} widths={[480, 720, 960]} sizes="(min-width: 64rem) 40vw, 100vw" loading="lazy" decoding="async" />}
+            <span class="diag__tag">{u.tag}</span>
+          </div>
+          <div class="diag__body">
+            <h3 class="diag__title">{u.title}</h3>
+            <dl class="diag__specs">
+              {u.specs.map(([k, v]) => (
+                <div><dt>{k}</dt><dd>{v}</dd></div>
+              ))}
+            </dl>
+            <p class="diag__where"><Icon name="pin" size={16} /> {u.where}</p>
+            <span class="diag__go">Види досліджень і ціни <Icon name="arrow-right" size={18} /></span>
+          </div>
+        </a>
+      ))}
+    </div>
+
+    <ul role="list" class="diag__more">
+      {more.map((m) => (
+        <li>
+          <a href={m.href}>
+            <span class="diag__more-t">{m.t}</span>
+            <span class="diag__more-d">{m.d}</span>
+            <Icon name="arrow-up-right" size={18} />
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .diag h2 { max-width: 22ch; }
+  .diag__units { display: grid; gap: var(--s-5); }
+  @media (min-width: 64rem) {
+    .diag__units { grid-template-columns: 1fr 1fr; gap: var(--s-6); }
+  }
+  .diag__unit {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    border: 1px solid var(--line-dark);
+    border-radius: var(--r-md);
+    overflow: hidden;
+    text-decoration: none;
+    color: inherit;
+    background: rgba(255, 255, 255, 0.025);
+    transition: border-color var(--t-med), background-color var(--t-med);
+  }
+  .diag__unit:hover { border-color: rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.05); }
+  .diag__media { position: relative; aspect-ratio: 16 / 9; background: #e9eeee; overflow: hidden; }
+  .diag__media :global(img) { width: 100%; height: 100%; object-fit: contain; padding: 4% 8%; mix-blend-mode: multiply; transition: transform var(--t-slow) var(--ease-out); }
+  .diag__unit:hover .diag__media :global(img) { transform: scale(1.03); }
+  .diag__tag {
+    position: absolute;
+    left: var(--s-4);
+    top: var(--s-4);
+    padding: 0.3rem 0.7rem;
+    border-radius: var(--r-pill);
+    background: var(--ink);
+    color: var(--white);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+  }
+  .diag__body { display: flex; flex-direction: column; gap: var(--s-4); padding: var(--s-5); }
+  @media (min-width: 64rem) {
+    .diag__body { padding: var(--s-6); }
+  }
+  .diag__title { font-size: clamp(1.6rem, 1.3rem + 1.2vw, 2.3rem); }
+  .diag__specs { display: grid; gap: 0; border-top: 1px solid var(--line-dark); }
+  .diag__specs div { display: grid; grid-template-columns: 7rem 1fr; gap: var(--s-4); padding: 0.7rem 0; border-bottom: 1px solid var(--line-dark); font-size: var(--fs-small); }
+  .diag__specs dt { color: var(--on-dark-muted); }
+  .diag__specs dd { color: var(--white); }
+  .diag__where { display: flex; gap: 0.4rem; align-items: center; font-size: var(--fs-small); color: var(--on-dark-muted); }
+  .diag__go { display: inline-flex; align-items: center; gap: 0.5rem; margin-top: auto; font-weight: 600; color: var(--sage-200); transition: gap var(--t-fast) var(--ease); }
+  .diag__unit:hover .diag__go { gap: 0.8rem; color: var(--white); }
+
+  .diag__more { display: grid; margin-top: var(--s-6); border-top: 1px solid var(--line-dark); }
+  @media (min-width: 48rem) {
+    .diag__more { grid-template-columns: repeat(2, 1fr); column-gap: var(--s-6); }
+  }
+  @media (min-width: 80rem) {
+    .diag__more { grid-template-columns: repeat(4, 1fr); }
+  }
+  .diag__more a {
+    position: relative;
+    display: grid;
+    gap: 0.2rem;
+    padding: var(--s-5) 2.5rem var(--s-5) 0;
+    border-bottom: 1px solid var(--line-dark);
+    text-decoration: none;
+    color: inherit;
+    height: 100%;
+  }
+  .diag__more a :global(svg) { position: absolute; right: 0.25rem; top: var(--s-5); color: var(--on-dark-muted); transition: transform var(--t-fast) var(--ease), color var(--t-fast); }
+  .diag__more a:hover :global(svg) { transform: translate(3px, -3px); color: var(--white); }
+  .diag__more-t { font-family: var(--font-serif); font-size: 1.3rem; color: var(--white); }
+  .diag__more-d { font-size: var(--fs-small); color: var(--on-dark-muted); }
+</style>

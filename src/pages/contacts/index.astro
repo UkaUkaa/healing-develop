@@ -1,0 +1,106 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Breadcrumbs from '@/components/navigation/Breadcrumbs.astro';
+import Icon from '@/components/ui/Icon.astro';
+import LocationCard from '@/components/cards/LocationCard.astro';
+import MapEmbed from '@/components/ui/MapEmbed.astro';
+import BookingSection from '@/components/sections/BookingSection.astro';
+import { LOCATIONS, PHONES, SITE } from '@/data/site';
+import { organizationSchema } from '@/lib/schema';
+
+const crumbs = [
+  { name: 'Головна', href: '/' },
+  { name: 'Контакти', href: '/contacts/' },
+];
+const channels = [
+  { icon: 'phone', k: 'Запис і консультації', v: PHONES.main.display, href: PHONES.main.href },
+  { icon: 'phone', k: 'Додатковий номер', v: PHONES.second.display, href: PHONES.second.href },
+  { icon: 'message', k: 'Viber', v: 'Написати у Viber', href: PHONES.viber.href },
+  { icon: 'mail', k: 'Email', v: SITE.emails.main, href: `mailto:${SITE.emails.main}` },
+  { icon: 'car', k: 'Медичне перевезення', v: PHONES.transport.display, href: PHONES.transport.href },
+  { icon: 'scan', k: `КТ, ${SITE.ct.city}`, v: SITE.ct.phone.display, href: SITE.ct.phone.href },
+] as const;
+---
+<BaseLayout
+  title="Контакти та адреси"
+  description="Адреси медичного центру «ХІЛІНГ» у Житомирі: вул. Велика Бердичівська, 77 та Чуднівське шосе, 1 (цілодобово). Телефони для запису, email, маршрут і карта."
+  breadcrumbs={crumbs}
+  jsonLd={[organizationSchema(Astro.site!)]}
+>
+  <div class="container ct">
+    <Breadcrumbs items={crumbs} />
+    <header class="ct__head">
+      <h1>Контакти</h1>
+      <p class="lead">Дві адреси в Житомирі. Під час запису адміністратор підкаже, за якою адресою приймає потрібний лікар або проводиться обстеження.</p>
+    </header>
+
+    <ul role="list" class="ct__channels">
+      {channels.map((c) => (
+        <li>
+          <a href={c.href}>
+            <span class="ct__ico"><Icon name={c.icon} size={20} /></span>
+            <span class="ct__k">{c.k}</span>
+            <span class="ct__v tabular">{c.v}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+
+    <div class="ct__locs">
+      {LOCATIONS.map((l, i) => (
+        <section class="ct__loc" aria-labelledby={`loc-h-${l.id}`}>
+          <MapEmbed query={l.mapQuery} title={`${SITE.legalName}, ${l.street}`} />
+          <LocationCard location={l} index={i + 1} headingLevel="h2" />
+        </section>
+      ))}
+    </div>
+
+    <p class="ct__note">
+      <Icon name="info" size={16} />
+      <span>Перелік послуг за кожною адресою наведено лише там, де це прямо зазначено на чинному сайті центру. Для інших напрямів адресу уточнюйте під час запису.</span>
+    </p>
+
+    <div class="ct__social">
+      <span>Ми в соцмережах:</span>
+      {SITE.social.map((s) => (
+        <a href={s.href} target="_blank" rel="noopener"><Icon name={s.label === 'Instagram' ? 'instagram' : 'facebook'} size={18} /> {s.label}</a>
+      ))}
+    </div>
+  </div>
+
+  <BookingSection showLocations={false} title="Записатися онлайн" />
+</BaseLayout>
+
+<style>
+  .ct { padding-block: var(--s-5) var(--section-sm); }
+  .ct__head { display: grid; gap: var(--s-4); margin-block: var(--s-6) var(--s-7); }
+  @media (min-width: 64rem) {
+    .ct__head { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: end; gap: var(--s-8); }
+  }
+  .ct__channels { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0; border-top: 1px solid var(--ink); }
+  .ct__channels a {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.15rem var(--s-3);
+    align-items: center;
+    padding: var(--s-5) var(--s-3) var(--s-5) 0;
+    border-bottom: 1px solid var(--line);
+    text-decoration: none;
+    color: inherit;
+    height: 100%;
+  }
+  .ct__ico { grid-row: span 2; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--sage-100); color: var(--pine); transition: background-color var(--t-fast), color var(--t-fast); }
+  .ct__channels a:hover .ct__ico { background: var(--moss); color: var(--ink); }
+  .ct__k { font-size: var(--fs-xs); color: var(--text-subtle); }
+  .ct__v { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+  .ct__locs { display: grid; gap: var(--s-8); margin-top: var(--s-8); }
+  @media (min-width: 64rem) {
+    .ct__locs { grid-template-columns: 1fr 1fr; gap: var(--s-7); }
+  }
+  .ct__loc { display: grid; gap: var(--s-5); align-content: start; }
+  .ct__note { display: flex; gap: var(--s-2); margin-top: var(--s-7); font-size: var(--fs-small); color: var(--text-muted); max-width: 70ch; }
+  .ct__note :global(svg) { flex: none; margin-top: 0.2rem; color: var(--pine-500); }
+  .ct__social { display: flex; flex-wrap: wrap; gap: var(--s-4); align-items: center; margin-top: var(--s-5); font-size: var(--fs-small); color: var(--text-muted); }
+  .ct__social a { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--ink); font-weight: 600; text-decoration: none; min-height: 2.75rem; }
+  .ct__social a:hover { color: var(--pine); }
+</style>

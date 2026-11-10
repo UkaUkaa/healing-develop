@@ -1,0 +1,12 @@
+{
+  "name": "Медичний центр «ХІЛІНГ»",
+  "short_name": "ХІЛІНГ",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ],
+  "theme_color": "#1f5c33",
+  "background_color": "#f4f0e8",
+  "display": "browser",
+  "lang": "uk"
+}

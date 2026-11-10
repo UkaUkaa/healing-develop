@@ -1,0 +1,51 @@
+---
+/** Inline booking block + both addresses. Used on the home page and service/doctor pages. */
+import BookingForm from '@/components/forms/BookingForm.astro';
+import LocationCard from '@/components/cards/LocationCard.astro';
+import { LOCATIONS } from '@/data/site';
+
+interface Props {
+  id?: string;
+  title?: string;
+  lead?: string;
+  service?: string;
+  doctor?: string;
+  eyebrow?: string;
+  showLocations?: boolean;
+}
+const {
+  id = 'booking',
+  title = 'Запис на прийом',
+  lead = 'Залиште заявку — адміністратор зателефонує одразу після її отримання та допоможе обрати лікаря і зручний час візиту.',
+  service,
+  doctor,
+  eyebrow = 'Запис',
+  showLocations = true,
+} = Astro.props;
+---
+<section class="section bsec" id={id} aria-labelledby={`${id}-title`}>
+  <div class="container bsec__grid">
+    <div class="bsec__form" data-inline-booking>
+      <p class="eyebrow">{eyebrow}</p>
+      <h2 id={`${id}-title`} class="bsec__title">{title}</h2>
+      <p class="bsec__lead">{lead}</p>
+      <BookingForm id={id} service={service} doctor={doctor} />
+    </div>
+    {showLocations && (
+      <div class="bsec__locs">
+        {LOCATIONS.map((l, i) => <LocationCard location={l} index={i + 1} showServices={false} />)}
+      </div>
+    )}
+  </div>
+</section>
+
+<style>
+  .bsec { background: var(--paper); border-top: 1px solid var(--line); }
+  .bsec__grid { display: grid; gap: var(--s-8); }
+  @media (min-width: 64rem) {
+    .bsec__grid { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: var(--s-9); }
+  }
+  .bsec__title { margin-top: var(--s-3); }
+  .bsec__lead { margin: var(--s-4) 0 var(--s-6); color: var(--text-muted); max-width: 52ch; }
+  .bsec__locs { display: grid; gap: var(--s-7); align-content: start; }
+</style>

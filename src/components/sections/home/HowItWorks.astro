@@ -1,0 +1,64 @@
+---
+import BookButton from '@/components/ui/BookButton.astro';
+import { PHONES } from '@/data/site';
+
+const steps = [
+  {
+    t: 'Залиште заявку або зателефонуйте',
+    d: `Онлайн-форма або телефон ${PHONES.main.display}. Якщо не знаєте, який лікар потрібен, — так і напишіть.`,
+  },
+  {
+    t: 'Адміністратор передзвонить',
+    d: 'Одразу після отримання заявки: допоможе обрати спеціаліста, адресу та зручний час, підкаже, чи потрібна підготовка.',
+  },
+  {
+    t: 'Візьміть документи на прийом',
+    d: 'Висновки лікарів, виписки, результати аналізів та знімки, якщо вони є. Нові обстеження без потреби робити не потрібно.',
+  },
+];
+---
+<section class="section how" aria-labelledby="how-title">
+  <div class="container how__grid">
+    <div class="how__head">
+      <p class="eyebrow">06 · Запис</p>
+      <h2 id="how-title">Як записатися — три кроки</h2>
+      <BookButton label="Записатися онлайн" icon source="how" class="how__cta" />
+    </div>
+    <ol role="list" class="how__steps">
+      {steps.map((s, i) => (
+        <li class="how__step" data-reveal style={`--reveal-i:${i}`}>
+          <span class="how__n tabular">{i + 1}</span>
+          <h3 class="how__t">{s.t}</h3>
+          <p class="how__d">{s.d}</p>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>
+
+<style>
+  .how__grid { display: grid; gap: var(--s-7); }
+  @media (min-width: 64rem) {
+    .how__grid { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--s-8); }
+  }
+  .how__head h2 { margin-top: var(--s-3); max-width: 14ch; }
+  .how__head :global(.how__cta) { margin-top: var(--s-6); }
+  .how__steps { display: grid; gap: var(--s-5); counter-reset: step; }
+  @media (min-width: 48rem) {
+    .how__steps { grid-template-columns: repeat(3, 1fr); gap: var(--s-5); }
+  }
+  .how__step { position: relative; padding-top: var(--s-5); border-top: 1px solid var(--ink); }
+  .how__n {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    border: 1px solid var(--ink);
+    font-family: var(--font-serif);
+    font-size: 1.15rem;
+    color: var(--ink);
+  }
+  .how__t { margin-top: var(--s-4); font-size: 1.3rem; }
+  .how__d { margin-top: var(--s-3); color: var(--text-muted); font-size: var(--fs-small); }
+</style>

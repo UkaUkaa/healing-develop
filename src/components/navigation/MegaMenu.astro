@@ -1,0 +1,135 @@
+---
+import Icon from '@/components/ui/Icon.astro';
+import { CATEGORIES, servicesIn, serviceUrl } from '@/data/services';
+
+const columns = CATEGORIES.filter((c) => c.id !== 'support');
+---
+<div id="mega-menu" class="mega" data-mega-panel hidden>
+  <div class="container mega__inner">
+    <div class="mega__cols">
+      {columns.map((cat, i) => (
+        <section class="mega__col" aria-labelledby={`mega-${cat.id}`}>
+          <p class="mega__index tabular">0{i + 1}</p>
+          <h2 class="mega__title" id={`mega-${cat.id}`}>
+            <a href={`/services/#${cat.id}`}>{cat.title}</a>
+          </h2>
+          <ul role="list" class="mega__list">
+            {servicesIn(cat.id).map((s) => (
+              <li><a href={serviceUrl(s.slug)}>{s.menuTitle ?? s.title}</a></li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+    <aside class="mega__aside on-dark" aria-label="Швидкий доступ">
+      <a class="mega__feature" href={serviceUrl('mrt-3t')}>
+        <span class="mega__feature-k">Новий томограф</span>
+        <span class="mega__feature-t">МРТ 3 Тесла</span>
+        <span class="mega__feature-d">SIEMENS MAGNETOM Verio · тунель 70 см · вул. Велика Бердичівська, 77</span>
+        <span class="mega__feature-go"><Icon name="arrow-right" size={18} /></span>
+      </a>
+      <a class="mega__mini" href={serviceUrl('medical-transport')}>
+        <Icon name="car" size={20} />
+        <span><strong>Медичне перевезення</strong><br />лікар у машині, Україна та за кордон</span>
+      </a>
+      <a class="mega__mini" href="/services/#guide">
+        <Icon name="stethoscope" size={20} />
+        <span><strong>Не знаєте, до кого звернутися?</strong><br />Підказки за скаргами</span>
+      </a>
+    </aside>
+  </div>
+</div>
+
+<style>
+  .mega {
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 24px 40px -24px rgba(17, 41, 27, 0.25);
+    max-height: calc(100dvh - var(--header-h));
+    overflow-y: auto;
+    animation: mega-in var(--t-med) var(--ease-out);
+  }
+  @keyframes mega-in { from { opacity: 0; transform: translateY(-6px); } }
+  .mega__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 19rem;
+    gap: var(--s-7);
+    padding-block: var(--s-6) var(--s-7);
+  }
+  .mega__cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-6); }
+  .mega__index { font-size: var(--fs-xs); color: var(--text-subtle); margin-bottom: var(--s-2); }
+  .mega__title {
+    font-family: var(--font-sans);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    padding-bottom: var(--s-3);
+    margin-bottom: var(--s-3);
+    border-bottom: 1px solid var(--line);
+  }
+  .mega__title a { text-decoration: none; color: var(--pine-500); }
+  .mega__title a:hover { color: var(--ink); }
+  .mega__list { display: grid; gap: 0.1rem; }
+  .mega__list a {
+    display: block;
+    padding: 0.35rem 0;
+    font-size: 0.975rem;
+    color: var(--text);
+    text-decoration: none;
+    transition: color var(--t-fast), transform var(--t-fast) var(--ease);
+  }
+  .mega__list a:hover { color: var(--pine); transform: translateX(3px); }
+
+  .mega__aside { display: grid; gap: var(--s-3); align-content: start; }
+  .mega__feature {
+    position: relative;
+    display: grid;
+    gap: 0.4rem;
+    padding: var(--s-5);
+    border-radius: var(--r-md);
+    background: var(--ink);
+    color: var(--on-dark);
+    text-decoration: none;
+    overflow: hidden;
+  }
+  .mega__feature::after {
+    content: '';
+    position: absolute;
+    right: -3.5rem;
+    bottom: -3.5rem;
+    width: 9rem;
+    height: 9rem;
+    border-radius: 50%;
+    border: 1px solid var(--line-dark);
+    box-shadow: 0 0 0 1.4rem rgba(255, 255, 255, 0.03), 0 0 0 2.8rem rgba(255, 255, 255, 0.02);
+  }
+  .mega__feature-k { font-size: var(--fs-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--sage-300); }
+  .mega__feature-t { font-family: var(--font-serif); font-size: 1.6rem; color: var(--white); }
+  .mega__feature-d { font-size: var(--fs-small); color: var(--on-dark-muted); max-width: 22ch; }
+  .mega__feature-go {
+    display: inline-grid; place-items: center;
+    width: 2.25rem; height: 2.25rem; margin-top: var(--s-2);
+    border-radius: 50%; background: var(--white); color: var(--ink);
+    transition: transform var(--t-fast) var(--ease);
+  }
+  .mega__feature:hover .mega__feature-go { transform: translateX(4px); }
+  .mega__mini {
+    display: flex;
+    gap: var(--s-3);
+    align-items: flex-start;
+    padding: var(--s-4);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    font-size: var(--fs-small);
+    color: var(--text-muted);
+    text-decoration: none;
+    background: var(--white);
+  }
+  .mega__mini strong { color: var(--ink); font-weight: 600; }
+  .mega__mini :global(svg) { color: var(--pine); flex: none; margin-top: 0.15rem; }
+  .mega__mini:hover { border-color: var(--pine-500); }
+</style>

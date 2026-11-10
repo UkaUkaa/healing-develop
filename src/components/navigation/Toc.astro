@@ -1,0 +1,98 @@
+---
+/** Sticky "На цій сторінці" navigation. Desktop: sidebar list. Mobile: horizontally scrolling chips. */
+interface Props { items: { id: string; label: string }[]; title?: string }
+const { items, title = 'На цій сторінці' } = Astro.props;
+---
+<nav class="toc" aria-label={title} data-toc>
+  <p class="toc__title">{title}</p>
+  <ol role="list" class="toc__list">
+    {items.map((i) => (
+      <li><a href={`#${i.id}`} data-toc-link={i.id}>{i.label}</a></li>
+    ))}
+  </ol>
+  <slot />
+</nav>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-toc]').forEach((toc) => {
+    const links = new Map<string, HTMLAnchorElement>();
+    toc.querySelectorAll<HTMLAnchorElement>('[data-toc-link]').forEach((a) => links.set(a.dataset.tocLink!, a));
+    const targets = [...links.keys()].map((id) => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
+    if (!targets.length) return;
+    const visible = new Set<string>();
+    const setCurrent = () => {
+      const current = targets.find((t) => visible.has(t.id))?.id;
+      links.forEach((a, id) => {
+        const on = id === current;
+        a.classList.toggle('is-current', on);
+        if (on) {
+          a.setAttribute('aria-current', 'location');
+          // keep the active chip visible in the mobile horizontal list
+          const list = a.closest('ol')!;
+          if (list.scrollWidth > list.clientWidth) list.scrollTo({ left: a.offsetLeft - 16, behavior: 'smooth' });
+        } else a.removeAttribute('aria-current');
+      });
+    };
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => (e.isIntersecting ? visible.add(e.target.id) : visible.delete(e.target.id)));
+        setCurrent();
+      },
+      { rootMargin: '-20% 0px -60% 0px' },
+    );
+    targets.forEach((t) => io.observe(t));
+  });
+</script>
+
+<style>
+  .toc { min-width: 0; }
+  .toc__title { font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-subtle); margin-bottom: var(--s-3); }
+  .toc__list a {
+    display: block;
+    text-decoration: none;
+    color: var(--text-muted);
+    font-size: var(--fs-small);
+    line-height: 1.35;
+    transition: color var(--t-fast), border-color var(--t-fast);
+  }
+  .toc__list a:hover { color: var(--ink); }
+  .toc__list a.is-current { color: var(--ink); font-weight: 600; }
+
+  @media (min-width: 64rem) {
+    .toc { position: sticky; top: calc(var(--header-h) + var(--s-5)); max-height: calc(100dvh - var(--header-h) - 3rem); overflow-y: auto; }
+    .toc__list { border-left: 1px solid var(--line); }
+    .toc__list a { padding: 0.45rem 0 0.45rem var(--s-4); margin-left: -1px; border-left: 2px solid transparent; }
+    .toc__list a.is-current { border-left-color: var(--pine); }
+  }
+  @media (max-width: 63.99rem) {
+    .toc {
+      position: sticky;
+      top: var(--header-h);
+      z-index: 20;
+      margin-inline: calc(var(--gutter) * -1);
+      padding: var(--s-2) 0;
+      background: color-mix(in srgb, var(--bone) 94%, transparent);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+    }
+    .toc__title { display: none; }
+    .toc__list {
+      display: flex;
+      gap: var(--s-2);
+      overflow-x: auto;
+      padding-inline: var(--gutter);
+      scrollbar-width: none;
+    }
+    .toc__list::-webkit-scrollbar { display: none; }
+    .toc__list a {
+      white-space: nowrap;
+      padding: 0.5rem 0.9rem;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--line-strong);
+      background: var(--paper);
+    }
+    .toc__list a.is-current { background: var(--ink); color: var(--white); border-color: var(--ink); font-weight: 500; }
+    .toc :global(.toc__extra) { display: none; }
+  }
+</style>

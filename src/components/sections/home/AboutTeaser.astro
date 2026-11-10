@@ -1,0 +1,63 @@
+---
+import { Image } from 'astro:assets';
+import Icon from '@/components/ui/Icon.astro';
+import { getImage } from '@/lib/content';
+import { SITE } from '@/data/site';
+
+const building = getImage('site', 'building-square.jpg');
+const points = [
+  { icon: 'scalpel', t: 'Операційні та стаціонар', d: 'Власний стаціонар для планового й післяопераційного лікування, постійний медичний супровід.' },
+  { icon: 'car', t: 'Реанімобіль', d: 'Власний автомобіль для транспортування тяжкохворих пацієнтів по Україні та за кордон.' },
+  { icon: 'globe', t: 'Європейська практика', d: `Лікарі регулярно оперують у європейських клініках; партнер — ${SITE.partner.name} (${SITE.partner.city}).` },
+  { icon: 'doc', t: 'Зрозумілий план лікування', d: 'Пояснення кожного етапу обстеження й лікування — без зайвих процедур.' },
+] as const;
+---
+<section class="section section--paper about" aria-labelledby="about-title">
+  <div class="container about__grid">
+    <div class="about__media" data-reveal>
+      {building && (
+        <Image src={building} alt="Будівля медичного центру «ХІЛІНГ»" widths={[480, 720, 960]} sizes="(min-width: 64rem) 40vw, 100vw" loading="lazy" decoding="async" />
+      )}
+      <p class="about__caption">Медичний центр «ХІЛІНГ», Житомир</p>
+    </div>
+    <div class="about__copy">
+      <p class="eyebrow">05 · Про центр</p>
+      <h2 id="about-title">Центр, що виріс з ортопедії, травматології та нейрохірургії</h2>
+      <p class="lead about__lead">
+        Сьогодні «ХІЛІНГ» — багатопрофільний приватний центр для дорослих і дітей. Тут можна пройти повний цикл допомоги:
+        від точної діагностики до хірургічного лікування, стаціонару та відновлення.
+      </p>
+      <ul role="list" class="about__points">
+        {points.map((p) => (
+          <li>
+            <span class="about__ico"><Icon name={p.icon} size={20} /></span>
+            <div>
+              <h3 class="about__t">{p.t}</h3>
+              <p class="about__d">{p.d}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <a href="/about/" class="link-arrow">Більше про центр <Icon name="arrow-right" /></a>
+    </div>
+  </div>
+</section>
+
+<style>
+  .about__grid { display: grid; gap: var(--s-7); align-items: center; }
+  @media (min-width: 64rem) {
+    .about__grid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s-8); }
+  }
+  .about__media :global(img) { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--r-sm); }
+  .about__caption { margin-top: var(--s-3); font-size: var(--fs-xs); color: var(--text-subtle); }
+  .about__copy h2 { margin-top: var(--s-3); max-width: 20ch; }
+  .about__lead { margin-top: var(--s-5); }
+  .about__points { display: grid; gap: var(--s-5); margin-block: var(--s-6); }
+  @media (min-width: 48rem) {
+    .about__points { grid-template-columns: 1fr 1fr; gap: var(--s-6); }
+  }
+  .about__points li { display: grid; grid-template-columns: auto 1fr; gap: var(--s-4); align-items: start; padding-top: var(--s-4); border-top: 1px solid var(--line); }
+  .about__ico { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--sage-100); color: var(--pine); }
+  .about__t { font-family: var(--font-sans); font-size: 1.05rem; font-weight: 600; }
+  .about__d { margin-top: 0.3rem; font-size: var(--fs-small); color: var(--text-muted); }
+</style>

@@ -1,0 +1,60 @@
+---
+import { Image } from 'astro:assets';
+import Icon from '@/components/ui/Icon.astro';
+import { getImage } from '@/lib/content';
+import { servicesIn, serviceUrl } from '@/data/services';
+
+const sign = getImage('site', 'kids-center-sign.jpg');
+const kids = servicesIn('kids');
+---
+<section class="section kids" aria-labelledby="kids-title">
+  <div class="container kids__grid">
+    <div class="kids__copy">
+      <p class="eyebrow">Для батьків</p>
+      <h2 id="kids-title">«Здорова дитина» — окремий дитячий напрям</h2>
+      <p class="lead kids__lead">Педіатр і дитячі спеціалісти в одному місці: від планового огляду немовляти до занять з логопедом. Приймають на вул. Велика Бердичівська, 77.</p>
+      <ul role="list" class="kids__list">
+        {kids.map((s) => (
+          <li>
+            <a href={serviceUrl(s.slug)}>
+              <span>{s.title}</span>
+              <Icon name="arrow-right" size={18} />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+    <div class="kids__media" data-reveal>
+      {sign && <Image src={sign} alt="Вивіска «Здорова дитина» у медичному центрі «ХІЛІНГ»" widths={[480, 720, 960]} sizes="(min-width: 64rem) 42vw, 100vw" loading="lazy" decoding="async" />}
+    </div>
+  </div>
+</section>
+
+<style>
+  .kids { background: var(--sage-100); }
+  .kids__grid { display: grid; gap: var(--s-7); align-items: center; }
+  @media (min-width: 64rem) {
+    .kids__grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s-8); }
+  }
+  .kids__copy h2 { margin-top: var(--s-3); max-width: 18ch; }
+  .kids__lead { margin-top: var(--s-5); }
+  .kids__list { margin-top: var(--s-6); display: grid; border-top: 1px solid var(--sage-300); }
+  @media (min-width: 48rem) {
+    .kids__list { grid-template-columns: 1fr 1fr; column-gap: var(--s-6); }
+  }
+  .kids__list a {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--s-3);
+    min-height: 3.5rem;
+    border-bottom: 1px solid var(--sage-300);
+    text-decoration: none;
+    color: var(--ink);
+    font-weight: 500;
+  }
+  .kids__list a :global(svg) { color: var(--pine-500); transition: transform var(--t-fast) var(--ease); }
+  .kids__list a:hover { color: var(--pine); }
+  .kids__list a:hover :global(svg) { transform: translateX(4px); }
+  .kids__media :global(img) { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--r-sm); }
+</style>

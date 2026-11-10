@@ -1,0 +1,286 @@
+---
+import { Image } from 'astro:assets';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Breadcrumbs from '@/components/navigation/Breadcrumbs.astro';
+import Toc from '@/components/navigation/Toc.astro';
+import Icon from '@/components/ui/Icon.astro';
+import BookButton from '@/components/ui/BookButton.astro';
+import Blocks from '@/components/ui/Blocks.astro';
+import Faq from '@/components/ui/Faq.astro';
+import PriceList from '@/components/ui/PriceList.astro';
+import DoctorCard from '@/components/cards/DoctorCard.astro';
+import ContentSections from '@/components/sections/ContentSections.astro';
+import BookingSection from '@/components/sections/BookingSection.astro';
+import { getServices, doctorsFor, getImage, blocksToText, truncate, doctorUrl, prettySpecialty, pluralUk, type Service } from '@/lib/content';
+import { groupSections, tocLabel } from '@/lib/sections';
+import { categoryById, serviceBySlug, serviceUrl } from '@/data/services';
+import { LOCATIONS, PHONES, SITE, mapsDirections } from '@/data/site';
+import { faqSchema, serviceSchema } from '@/lib/schema';
+
+export function getStaticPaths() {
+  return getServices().map((service) => ({ params: { slug: service.slug }, props: { service } }));
+}
+
+interface Props { service: Service }
+const { service: s } = Astro.props;
+const c = s.content;
+const site = Astro.site!;
+const cat = categoryById(s.category);
+const doctors = doctorsFor(s.doctors);
+const groups = groupSections(c.sections);
+const related = s.related.map((r) => serviceBySlug(r)).filter((r) => r !== undefined);
+const locations = LOCATIONS.filter((l) => s.locations.includes(l.id));
+const kidsSign = getImage('site', 'kids-center-sign.jpg');
+
+// Visual for the header aside: equipment/illustration for diagnostics, real doctors for consultations
+const showDoctorsInHeader = ['consultation', 'surgery', 'kids'].includes(s.layout) && doctors.length > 0;
+const headerImage = s.layout === 'kids' && !showDoctorsInHeader ? kidsSign : s.cover;
+const isImaging = s.layout === 'imaging' || s.layout === 'diagnostic' || s.layout === 'lab';
+
+const intro = c.intro.filter((b) => b.t !== 'img');
+const priceCount = c.prices.reduce((n, g) => n + g.items.length, 0);
+
+const toc = [
+  ...(intro.length ? [{ id: 'about', label: 'Про послугу' }] : []),
+  ...groups.map((g) => ({ id: g.id, label: tocLabel(g.title) })),
+  ...(priceCount ? [{ id: 'prices', label: 'Вартість' }] : []),
+  ...(doctors.length ? [{ id: 'doctors', label: doctors.length > 1 ? 'Лікарі' : 'Лікар' }] : []),
+  ...(c.faq.length ? [{ id: 'faq', label: 'Питання' }] : []),
+  { id: 'booking', label: 'Запис' },
+];
+
+const description = truncate(c.seoDescription || `${s.summary} ${blocksToText(intro)}`, 158);
+const crumbs = [
+  { name: 'Головна', href: '/' },
+  { name: 'Послуги', href: '/services/' },
+  { name: s.title, href: serviceUrl(s.slug) },
+];
+const schemas = [serviceSchema(site, { title: s.title, summary: s.summary, url: serviceUrl(s.slug), image: s.cover?.src })];
+if (c.faq.length) schemas.push(faqSchema(c.faq.map((f) => ({ q: f.q, a: blocksToText(f.a) }))));
+---
+<BaseLayout
+  title={`${s.title} у Житомирі`}
+  description={description}
+  image={s.cover ?? doctors[0]?.image}
+  imageAlt={s.title}
+  breadcrumbs={crumbs}
+  jsonLd={schemas}
+>
+  <header class="svc-hero">
+    <div class="container">
+      <Breadcrumbs items={crumbs} />
+      <div class="svc-hero__grid">
+        <div class="svc-hero__copy">
+          <p class="eyebrow"><a href={`/services/#${cat.id}`}>{cat.title}</a></p>
+          <h1 class="svc-hero__title">{s.title}</h1>
+          <p class="lead svc-hero__lead">{s.summary}</p>
+
+          <ul role="list" class="svc-hero__meta">
+            {locations.map((l) => (
+              <li>
+                <a href={mapsDirections(l.mapQuery)} target="_blank" rel="noopener" class="tag">
+                  <Icon name="pin" size={14} /> {l.street}
+                </a>
+              </li>
+            ))}
+            {s.slug === 'mrt-1-5t' && <li><span class="tag"><Icon name="pin" size={14} /> КТ — {SITE.ct.city}</span></li>}
+            {s.category === 'kids' && <li><span class="tag tag--solid"><Icon name="child" size={14} /> Для дітей</span></li>}
+            {priceCount > 0 && <li><a href="#prices" class="tag">{priceCount <= 3 ? 'Вартість прийому' : `Ціни: ${priceCount} ${pluralUk(priceCount, ['позиція', 'позиції', 'позицій'])}`}</a></li>}
+          </ul>
+
+          <div class="svc-hero__actions">
+            <BookButton service={s.slug} label={s.layout === 'transport' ? 'Залишити заявку' : 'Записатися'} icon source="service-hero" />
+            <a class="btn btn--ghost" href={PHONES.main.href}><Icon name="phone" size={18} /> <span class="tabular">{PHONES.main.display}</span></a>
+          </div>
+        </div>
+
+        <aside class="svc-hero__aside" aria-label={showDoctorsInHeader ? 'Лікарі напряму' : 'Ключові факти'}>
+          {showDoctorsInHeader ? (
+            <div class="svc-docs">
+              <p class="svc-docs__k">{doctors.length > 1 ? 'Приймають' : 'Приймає'}</p>
+              <ul role="list" class="svc-docs__list">
+                {doctors.slice(0, 4).map((d) => (
+                  <li>
+                    <a href={doctorUrl(d.slug)} class="svc-docs__item">
+                      <span class="svc-docs__ph">
+                        {d.image ? <Image src={d.image} alt="" width={120} height={150} widths={[96, 160]} sizes="5rem" loading="eager" /> : <span>{d.name[0]}</span>}
+                      </span>
+                      <span class="svc-docs__txt">
+                        <span class="svc-docs__n">{d.name}</span>
+                        <span class="svc-docs__s">{prettySpecialty(d.specialty)}{d.experience && ` · ${d.experience.label.toLowerCase()}`}</span>
+                      </span>
+                      <Icon name="arrow-right" size={18} />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              {doctors.length > 4 && <a href="#doctors" class="link-arrow">Усі лікарі напряму <Icon name="arrow-right" /></a>}
+            </div>
+          ) : headerImage ? (
+            <figure class:list={['svc-fig', isImaging && 'svc-fig--equip']}>
+              <Image src={headerImage} alt={s.layout === 'kids' ? 'Вивіска «Здорова дитина» у медичному центрі «ХІЛІНГ»' : ''} widths={[400, 640, 900]} sizes="(min-width: 64rem) 34vw, 100vw" loading="eager" fetchpriority="high" />
+            </figure>
+          ) : null}
+
+          {s.facts && (
+            <dl class="svc-facts">
+              {s.facts.map((f) => (
+                <div><dt>{f.label}</dt><dd>{f.value}</dd></div>
+              ))}
+            </dl>
+          )}
+        </aside>
+      </div>
+    </div>
+  </header>
+
+  <div class="container svc-body">
+    <Toc items={toc}>
+      <div class="toc__extra svc-side-cta">
+        <p>Потрібна допомога з вибором?</p>
+        <a href={PHONES.main.href} class="tabular">{PHONES.main.display}</a>
+        <BookButton service={s.slug} size="sm" block source="service-toc" />
+      </div>
+    </Toc>
+
+    <div class="svc-main">
+      {intro.length > 0 && (
+        <section class="svc-intro" id="about" aria-label="Про послугу" data-toc-section>
+          <div class="prose svc-intro__text">
+            <Blocks blocks={intro} />
+          </div>
+        </section>
+      )}
+
+      <ContentSections groups={groups} />
+
+      {priceCount > 0 && (
+        <section class="svc-block" id="prices" aria-labelledby="prices-h">
+          <h2 id="prices-h" class="svc-block__title">Вартість</h2>
+          <PriceList groups={c.prices} note={c.priceNote} sourceUrl={c.source} />
+        </section>
+      )}
+
+      {doctors.length > 0 && (
+        <section class="svc-block" id="doctors" aria-labelledby="doctors-h">
+          <h2 id="doctors-h" class="svc-block__title">{doctors.length > 1 ? 'Лікарі напряму' : 'Лікар напряму'}</h2>
+          <ul role="list" class="svc-doctors">
+            {doctors.map((d) => <li><DoctorCard doctor={d} sizes="(min-width: 64rem) 16rem, 45vw" /></li>)}
+          </ul>
+        </section>
+      )}
+
+      {c.faq.length > 0 && (
+        <section class="svc-block" id="faq" aria-labelledby="faq-h">
+          <h2 id="faq-h" class="svc-block__title">Часті запитання</h2>
+          <Faq items={c.faq} />
+        </section>
+      )}
+
+      {related.length > 0 && (
+        <section class="svc-block svc-related" aria-labelledby="related-h">
+          <h2 id="related-h" class="svc-block__title">Пов’язані напрями</h2>
+          <ul role="list" class="svc-related__list">
+            {related.map((r) => (
+              <li>
+                <a href={serviceUrl(r.slug)}>
+                  <span class="svc-related__cat">{categoryById(r.category).title}</span>
+                  <span class="svc-related__t">{r.title}</span>
+                  <span class="svc-related__d">{r.summary}</span>
+                  <Icon name="arrow-right" size={18} />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  </div>
+
+  <BookingSection
+    service={s.slug}
+    title={s.layout === 'transport' ? 'Заявка на перевезення' : `Запис: ${s.menuTitle ?? s.title}`}
+    lead={s.layout === 'transport'
+      ? 'Опишіть коротко ситуацію — ми уточнимо стан пацієнта, маршрут і підберемо формат транспортування.'
+      : 'Напрям уже вибрано у формі. Адміністратор зателефонує, допоможе обрати лікаря, адресу та час і підкаже щодо підготовки.'}
+  />
+</BaseLayout>
+
+<style>
+  .svc-hero { padding: var(--s-5) 0 var(--s-8); border-bottom: 1px solid var(--line); }
+  .svc-hero__grid { display: grid; gap: var(--s-7); margin-top: var(--s-6); align-items: start; }
+  @media (min-width: 64rem) {
+    .svc-hero__grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s-8); margin-top: var(--s-7); }
+  }
+  .svc-hero .eyebrow a { color: inherit; text-decoration: none; }
+  .svc-hero .eyebrow a:hover { text-decoration: underline; }
+  .svc-hero__title { margin-top: var(--s-4); max-width: 18ch; }
+  .svc-hero__lead { margin-top: var(--s-5); }
+  .svc-hero__meta { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-5); }
+  .svc-hero__meta a.tag { text-decoration: none; }
+  .svc-hero__meta a.tag:hover { border-color: var(--pine); color: var(--pine); }
+  .svc-hero__actions { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-6); }
+
+  .svc-fig { border-radius: var(--r-sm); overflow: hidden; background: var(--sage-100); }
+  .svc-fig :global(img) { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+  .svc-fig--equip { background: #edf0ef; }
+  .svc-fig--equip :global(img) { object-fit: contain; padding: 6%; mix-blend-mode: multiply; }
+
+  .svc-facts { margin-top: var(--s-4); border-top: 1px solid var(--ink); }
+  .svc-facts div { display: grid; grid-template-columns: 9rem 1fr; gap: var(--s-4); padding: 0.75rem 0; border-bottom: 1px solid var(--line); font-size: var(--fs-small); }
+  .svc-facts dt { color: var(--text-subtle); }
+  .svc-facts dd { color: var(--ink); font-weight: 600; }
+
+  .svc-docs { padding: var(--s-5); border-radius: var(--r-md); background: var(--paper); border: 1px solid var(--line); }
+  .svc-docs__k { font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--pine-500); margin-bottom: var(--s-2); }
+  .svc-docs__list li + li { border-top: 1px solid var(--line); }
+  .svc-docs__item { display: grid; grid-template-columns: 4rem 1fr auto; gap: var(--s-4); align-items: center; padding: var(--s-3) 0; text-decoration: none; color: var(--ink); }
+  .svc-docs__ph { width: 4rem; height: 5rem; border-radius: var(--r-sm); overflow: hidden; background: var(--sage-100); display: grid; place-items: center; font-family: var(--font-serif); font-size: 1.5rem; color: var(--pine-500); }
+  .svc-docs__ph :global(img) { width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; }
+  .svc-docs__txt { display: grid; gap: 0.15rem; }
+  .svc-docs__n { font-family: var(--font-serif); font-size: 1.12rem; line-height: 1.25; }
+  .svc-docs__s { font-size: var(--fs-xs); color: var(--text-muted); }
+  .svc-docs__item :global(svg) { color: var(--text-subtle); transition: transform var(--t-fast) var(--ease); }
+  .svc-docs__item:hover .svc-docs__n { color: var(--pine); }
+  .svc-docs__item:hover :global(svg) { transform: translateX(4px); color: var(--pine); }
+  .svc-docs .link-arrow { margin-top: var(--s-3); }
+
+  .svc-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-6); padding-block: var(--s-7) var(--section-sm); }
+  @media (min-width: 64rem) {
+    .svc-body { grid-template-columns: 15rem minmax(0, 1fr); gap: var(--s-8); align-items: start; padding-top: var(--s-8); }
+  }
+  .svc-side-cta { margin-top: var(--s-6); padding: var(--s-4); border-radius: var(--r-md); background: var(--paper); border: 1px solid var(--line); display: grid; gap: var(--s-2); font-size: var(--fs-small); color: var(--text-muted); }
+  .svc-side-cta a.tabular { font-weight: 600; color: var(--ink); text-decoration: none; }
+  .svc-main { min-width: 0; }
+  .svc-intro { padding-bottom: var(--s-7); scroll-margin-top: calc(var(--header-h) + 1rem); }
+  .svc-intro__text :global(p:first-child) { font-size: var(--fs-lead); line-height: 1.55; color: var(--ink); }
+
+  .svc-block { padding-block: var(--s-7); border-top: 1px solid var(--line); scroll-margin-top: calc(var(--header-h) + 1rem); }
+  .svc-block__title { font-size: var(--fs-h3); margin-bottom: var(--s-5); }
+  @media (min-width: 64rem) {
+    .svc-block__title { font-size: 1.85rem; }
+  }
+  .svc-doctors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-6) var(--s-4); }
+  @media (min-width: 48rem) {
+    .svc-doctors { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-6) var(--s-5); }
+  }
+  .svc-related__list { display: grid; border-top: 1px solid var(--line); }
+  @media (min-width: 48rem) {
+    .svc-related__list { grid-template-columns: repeat(2, 1fr); column-gap: var(--s-6); }
+  }
+  .svc-related__list a {
+    position: relative;
+    display: grid;
+    gap: 0.2rem;
+    padding: var(--s-4) 2.25rem var(--s-4) 0;
+    border-bottom: 1px solid var(--line);
+    text-decoration: none;
+    color: inherit;
+    height: 100%;
+  }
+  .svc-related__list a :global(svg) { position: absolute; right: 0; top: var(--s-5); color: var(--text-subtle); transition: transform var(--t-fast) var(--ease); }
+  .svc-related__list a:hover :global(svg) { transform: translateX(4px); color: var(--pine); }
+  .svc-related__cat { font-size: var(--fs-xs); color: var(--pine-500); font-weight: 600; }
+  .svc-related__t { font-family: var(--font-serif); font-size: 1.25rem; color: var(--ink); }
+  .svc-related__d { font-size: var(--fs-small); color: var(--text-muted); }
+</style>

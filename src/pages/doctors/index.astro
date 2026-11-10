@@ -1,0 +1,179 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Breadcrumbs from '@/components/navigation/Breadcrumbs.astro';
+import Icon from '@/components/ui/Icon.astro';
+import DoctorCard from '@/components/cards/DoctorCard.astro';
+import { getDoctors, pluralUk } from '@/lib/content';
+import { DOCTOR_GROUPS } from '@/data/doctors';
+import { normalize } from '@/lib/search';
+import { serviceBySlug } from '@/data/services';
+
+const doctors = getDoctors();
+const groups = DOCTOR_GROUPS.map((g) => ({ ...g, count: doctors.filter((d) => d.group === g.id).length })).filter((g) => g.count);
+const crumbs = [
+  { name: 'Головна', href: '/' },
+  { name: 'Лікарі', href: '/doctors/' },
+];
+---
+<BaseLayout
+  title="Лікарі"
+  description={`${doctors.length} лікарів медичного центру «ХІЛІНГ» у Житомирі: нейрохірурги, ортопеди-травматологи, неврологи, кардіолог, судинні хірурги, педіатр і дитячі спеціалісти. Пошук за ім’ям і спеціальністю.`}
+  breadcrumbs={crumbs}
+>
+  <header class="dr-hero">
+    <div class="container">
+      <Breadcrumbs items={crumbs} />
+      <div class="dr-hero__grid">
+        <h1>Лікарі центру</h1>
+        <p class="lead">
+          {doctors.length} {pluralUk(doctors.length, ['спеціаліст', 'спеціалісти', 'спеціалістів'])} — від нейрохірургів і кардіохірурга до педіатра та логопеда.
+          Оберіть напрям або знайдіть лікаря за прізвищем.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <div class="dr-tools">
+    <div class="container dr-tools__inner">
+      <div class="dr-search">
+        <label for="dr-filter" class="visually-hidden">Пошук лікаря за ім’ям або спеціальністю</label>
+        <Icon name="search" size={20} />
+        <input id="dr-filter" type="search" placeholder="Прізвище або спеціальність" autocomplete="off" data-dr-input data-typewriter={JSON.stringify(['Орлов', 'кардіолог', 'педіатр', 'Матвійчук', 'невролог', 'дитячий хірург'])} data-typewriter-prefix="Лікар: " />
+      </div>
+      <div class="dr-groups" role="group" aria-label="Напрям">
+        <button type="button" class="dr-chip" aria-pressed="true" data-dr-group="all">Усі <span class="tabular">{doctors.length}</span></button>
+        {groups.map((g) => (
+          <button type="button" class="dr-chip" aria-pressed="false" data-dr-group={g.id}>{g.title} <span class="tabular">{g.count}</span></button>
+        ))}
+      </div>
+    </div>
+  </div>
+
+  <div class="container dr-body">
+    <p class="dr-count" role="status" aria-live="polite" data-dr-status>Показано: {doctors.length}</p>
+    <ul role="list" class="dr-grid">
+      {doctors.map((d, i) => (
+        <li
+          data-dr
+          data-group={d.group}
+          data-q={normalize(`${d.name} ${d.specialty} ${d.groupTitle} ${d.services.map((s) => serviceBySlug(s)?.title ?? '').join(' ')}`)}
+        >
+          <DoctorCard doctor={d} eager={i < 4} headingLevel="h2" />
+        </li>
+      ))}
+    </ul>
+    <div class="dr-empty" data-dr-empty hidden>
+      <p class="dr-empty__t">Лікаря не знайдено</p>
+      <p>Перевірте написання прізвища або оберіть інший напрям.</p>
+      <button type="button" class="btn btn--ghost btn--sm" data-dr-reset>Показати всіх лікарів</button>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  const input = document.querySelector<HTMLInputElement>('[data-dr-input]')!;
+  const chips = [...document.querySelectorAll<HTMLButtonElement>('[data-dr-group]')];
+  const items = [...document.querySelectorAll<HTMLElement>('[data-dr]')];
+  const empty = document.querySelector<HTMLElement>('[data-dr-empty]')!;
+  const status = document.querySelector<HTMLElement>('[data-dr-status]')!;
+  const norm = (s: string) => s.toLowerCase().replace(/[’'ʼ`]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  let group = 'all';
+
+  const apply = () => {
+    const words = norm(input.value).split(' ').filter(Boolean);
+    let shown = 0;
+    items.forEach((li) => {
+      const hay = (li.dataset.q ?? '').split(' ');
+      const ok = (group === 'all' || li.dataset.group === group) && words.every((w) => hay.some((h) => h.startsWith(w)));
+      li.hidden = !ok;
+      if (ok) shown++;
+    });
+    empty.hidden = shown > 0;
+    status.textContent = `Показано: ${shown}`;
+  };
+  const setGroup = (id: string) => {
+    group = id;
+    chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.drGroup === id)));
+    const url = new URL(location.href);
+    if (id === 'all') url.searchParams.delete('group');
+    else url.searchParams.set('group', id);
+    history.replaceState(null, '', url);
+    apply();
+  };
+  chips.forEach((c) => c.addEventListener('click', () => setGroup(c.dataset.drGroup!)));
+  input.addEventListener('input', apply);
+  document.querySelector('[data-dr-reset]')?.addEventListener('click', () => {
+    input.value = '';
+    setGroup('all');
+    input.focus();
+  });
+  const initial = new URLSearchParams(location.search).get('group');
+  if (initial && chips.some((c) => c.dataset.drGroup === initial)) setGroup(initial);
+</script>
+
+<style>
+  .dr-hero { padding: var(--s-5) 0 var(--s-7); }
+  .dr-hero__grid { display: grid; gap: var(--s-4); margin-top: var(--s-6); }
+  @media (min-width: 64rem) {
+    .dr-hero__grid { grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); align-items: end; gap: var(--s-8); }
+  }
+  .dr-tools {
+    position: sticky;
+    top: var(--header-h);
+    z-index: 20;
+    background: color-mix(in srgb, var(--bone) 94%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-block: 1px solid var(--line);
+  }
+  .dr-tools__inner { display: grid; gap: var(--s-3); padding-block: var(--s-3); }
+  @media (min-width: 64rem) {
+    .dr-tools__inner { grid-template-columns: 22rem minmax(0, 1fr); align-items: center; gap: var(--s-5); }
+  }
+  .dr-search { position: relative; display: flex; align-items: center; }
+  .dr-search :global(svg) { position: absolute; left: 1rem; color: var(--text-subtle); pointer-events: none; }
+  .dr-search input {
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.6rem 1rem 0.6rem 2.9rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-pill);
+    background: var(--white);
+    font-size: 1rem;
+  }
+  .dr-search input:focus-visible { outline: none; border-color: var(--pine); box-shadow: 0 0 0 3px var(--sage-200); }
+  .dr-groups { display: flex; gap: var(--s-2); overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); }
+  .dr-groups::-webkit-scrollbar { display: none; }
+  @media (min-width: 64rem) {
+    .dr-groups { flex-wrap: wrap; margin: 0; padding: 0; }
+  }
+  .dr-chip {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.5rem;
+    padding: 0.35rem 0.9rem;
+    border-radius: var(--r-pill);
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
+    font-size: var(--fs-small);
+    color: var(--ink);
+  }
+  .dr-chip span { font-size: var(--fs-xs); color: var(--text-subtle); }
+  .dr-chip:hover { border-color: var(--ink); }
+  .dr-chip[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--white); }
+  .dr-chip[aria-pressed='true'] span { color: var(--sage-300); }
+
+  .dr-body { padding-block: var(--s-6) var(--section-sm); }
+  .dr-count { font-size: var(--fs-small); color: var(--text-subtle); margin-bottom: var(--s-5); }
+  .dr-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-7) var(--s-4); }
+  @media (min-width: 48rem) {
+    .dr-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-7) var(--s-5); }
+  }
+  @media (min-width: 75rem) {
+    .dr-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  .dr-empty { padding: var(--s-8) 0; display: grid; gap: var(--s-3); justify-items: center; text-align: center; color: var(--text-muted); }
+  .dr-empty__t { font-family: var(--font-serif); font-size: var(--fs-h3); color: var(--ink); }
+</style>

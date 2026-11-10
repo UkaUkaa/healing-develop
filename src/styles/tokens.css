@@ -1,0 +1,105 @@
+/* ————————————————————————————————————————————————
+   ХІЛІНГ · design tokens
+   Concept "Тиха точність": the clinic's own logo green (#5dbb5b) as the signal colour,
+   deepened into forest greens for text and dark surfaces, on warm bone paper.
+   ———————————————————————————————————————————————— */
+:root {
+  /* Colour — core */
+  --ink: #11291b;          /* deepest forest green — dark sections, headings */
+  --pine: #1f5c33;         /* primary dark green (7.6:1 with white) */
+  --pine-600: #194d2a;
+  --pine-500: #276f3d;   /* eyebrows/labels: 5.3:1 on bone */
+  --moss: #5dbb5b;         /* logo green — brand signal */
+  --moss-600: #4aa748;
+  --sage-50: #f1f6ef;
+  --sage-100: #e4efe1;
+  --sage-200: #cbe2c6;
+  --sage-300: #a3cf9e;
+
+  --bone: #f4f0e8;         /* page background */
+  --paper: #fbf9f5;        /* raised surfaces */
+  --white: #ffffff;
+
+  --text: #16201d;
+  --text-muted: #4f5c57;   /* 6.4:1 on bone */
+  --text-subtle: #5a6661;  /* 5.4:1 on bone, 5.8:1 on paper — metadata only */
+  --line: #ddd6c9;
+  --line-strong: #bdb4a4;
+
+  --signal: #5dbb5b;       /* booking CTA = logo green, dark text 7.9:1 */
+  --signal-hover: #4fae4d;
+  --on-signal: #0f2a19;
+
+  --danger: #b0402a;       /* errors only */
+  --danger-tint: #f7e1d9;
+
+  --on-dark: #eef2ee;
+  --on-dark-muted: #a9c2ae;
+  --line-dark: rgba(238, 242, 238, 0.16);
+
+  --focus: #2b7a43;
+
+  /* Typography */
+  --font-sans: 'Onest Variable', 'Onest', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-serif: 'Source Serif 4 Variable', 'Source Serif 4', Georgia, 'Times New Roman', serif;
+
+  --fs-display: clamp(2.6rem, 1.55rem + 4.4vw, 5.4rem);
+  --fs-h1: clamp(2.2rem, 1.55rem + 2.9vw, 4rem);
+  --fs-h2: clamp(1.75rem, 1.35rem + 1.75vw, 2.85rem);
+  --fs-h3: clamp(1.25rem, 1.12rem + 0.55vw, 1.55rem);
+  --fs-h4: 1.125rem;
+  --fs-lead: clamp(1.125rem, 1.04rem + 0.38vw, 1.35rem);
+  --fs-body: 1.0625rem;
+  --fs-small: 0.9375rem;
+  --fs-xs: 0.8125rem;
+
+  --lh-tight: 1.08;
+  --lh-snug: 1.25;
+  --lh-body: 1.62;
+
+  /* Space (4px base) */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --s-8: 4rem;
+  --s-9: 6rem;
+  --section: clamp(4rem, 2.6rem + 5.5vw, 8.5rem);
+  --section-sm: clamp(3rem, 2.2rem + 3vw, 5rem);
+
+  /* Layout */
+  --container: 82.5rem;    /* 1320px */
+  --container-narrow: 46rem;
+  --gutter: clamp(1rem, 0.4rem + 2.6vw, 2.5rem);
+  --header-h: 5rem;
+  --measure: 66ch;
+
+  /* Shape */
+  --r-xs: 3px;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-pill: 999px;
+
+  /* Elevation — used sparingly: menus, dialogs */
+  --shadow-pop: 0 1px 2px rgba(17, 41, 27, 0.06), 0 12px 32px -8px rgba(17, 41, 27, 0.22);
+  --shadow-dialog: 0 24px 80px -12px rgba(17, 41, 27, 0.45);
+
+  /* Motion */
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --t-fast: 140ms;
+  --t-med: 260ms;
+  --t-slow: 520ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-fast: 0ms;
+    --t-med: 0ms;
+    --t-slow: 0ms;
+  }
+}

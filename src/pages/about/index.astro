@@ -1,0 +1,315 @@
+---
+import { Image, Picture } from 'astro:assets';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Breadcrumbs from '@/components/navigation/Breadcrumbs.astro';
+import Icon from '@/components/ui/Icon.astro';
+import BookButton from '@/components/ui/BookButton.astro';
+import LocationCard from '@/components/cards/LocationCard.astro';
+import { getImage, getDoctors, getDoctor, doctorUrl, prettySpecialty } from '@/lib/content';
+import { LOCATIONS, SITE } from '@/data/site';
+import { serviceUrl, SERVICES } from '@/data/services';
+import { organizationSchema } from '@/lib/schema';
+
+const building = getImage('site', 'building-wide.jpg');
+const sign = getImage('site', 'kids-center-sign.jpg');
+const doctorCount = getDoctors().length;
+const faces = ['iasincuk-mikola-mikolaiovic', 'orlov-mikola-pavlovic', 'kondratenko-irena-eduardivna', 'borodenko-olga-iuriyivna', 'galamai-pavlo-volodimirovic']
+  .map((s) => getDoctor(s))
+  .filter((d) => d !== undefined);
+
+// Directions exactly as listed on the source "Про нас" page
+const blocks = [
+  {
+    title: 'Діагностика',
+    items: [
+      ['МРТ — головний мозок, хребет, суглоби, внутрішні органи', 'mrt-3t'],
+      ['Рентген з мінімальним променевим навантаженням', 'x-ray'],
+      ['УЗД без черг і тривалого очікування', 'ultrasound'],
+      ['Електроенцефалографія — функціональний стан мозку', 'eeg'],
+      ['Електронейроміографія — нервово-м’язова провідність', 'enmg'],
+    ],
+  },
+  {
+    title: 'Лікування та хірургія',
+    items: [
+      ['Ортопедія і травматологія, ендопротезування, артроскопія', 'orthopedics'],
+      ['Нейрохірургія — хребет і нервова система', 'neurosurgery'],
+      ['Неврологія, ревматологія, флебологія', 'neurology'],
+      ['Кардіологія, гастроентерологія, пульмонологія', 'cardiology'],
+      ['Дерматологія, отоларингологія, фтизіатрія', 'dermatology'],
+    ],
+  },
+  {
+    title: 'Дітям',
+    items: [
+      ['Педіатрія та неонатологія — від народження до підліткового віку', 'pediatrics'],
+      ['Дитяча хірургія — консультації та спостереження', 'pediatric-surgery'],
+      ['Дитяча неврологія та ортопедія', 'pediatric-neurology'],
+      ['Дитяча гастроентерологія та психологія', 'pediatric-gastroenterology'],
+      ['Логопедія та дефектологія', 'speech-therapy'],
+    ],
+  },
+] as const;
+
+const infra = [
+  { icon: 'bed', t: 'Власний стаціонар', d: 'Для післяопераційного та планового лікування, з постійним медичним супроводом.' },
+  { icon: 'scalpel', t: 'Сучасні операційні', d: 'Операційні європейського рівня — для нейрохірургії, ортопедії та судинної хірургії.' },
+  { icon: 'car', t: 'Власний реанімобіль', d: 'Транспортування тяжкохворих пацієнтів по Україні та за кордон.', href: serviceUrl('medical-transport') },
+  { icon: 'scan', t: 'Діагностика експертного класу', d: 'Два МР-томографи Siemens, цифровий рентген AGFA, УЗД, ЕЕГ, ЕНМГ, ендоскопія.', href: '/services/#diagnostics' },
+] as const;
+
+const approach = [
+  ['Відкрите та чесне спілкування з лікарем', 'Чіткі, обґрунтовані плани лікування без зайвих процедур.'],
+  ['Зрозуміле пояснення кожного етапу', 'Що відбуватиметься на обстеженні й у лікуванні та які подальші кроки.'],
+  ['Підтримка до завершення лікування', 'Від першої консультації — комфортні умови перебування та постійний медичний супровід.'],
+];
+const crumbs = [
+  { name: 'Головна', href: '/' },
+  { name: 'Про центр', href: '/about/' },
+];
+---
+<BaseLayout
+  title="Про медичний центр"
+  description="«ХІЛІНГ» — приватний багатопрофільний медичний центр у Житомирі для дорослих і дітей: діагностика, хірургія, стаціонар і реабілітація. Історія, обладнання, підхід до пацієнтів, адреси."
+  image={building}
+  imageAlt="Будівля медичного центру «ХІЛІНГ»"
+  breadcrumbs={crumbs}
+  jsonLd={[organizationSchema(Astro.site!)]}
+>
+  <header class="ab-hero">
+    <div class="container">
+      <Breadcrumbs items={crumbs} />
+      <div class="ab-hero__grid">
+        <h1 class="ab-hero__title">Повний цикл медичної допомоги — <em class="accent">в одному центрі</em></h1>
+        <div class="ab-hero__copy">
+          <p class="lead">
+            «ХІЛІНГ» — сучасний приватний медичний центр у Житомирі для дорослих і дітей. Поєднуємо досвід українських і
+            європейських лікарів, сучасні технології та доказову медицину.
+          </p>
+          <p class="ab-hero__note">Від точної діагностики до хірургічного лікування, стаціонарного перебування та подальшого відновлення.</p>
+        </div>
+      </div>
+    </div>
+    {building && (
+      <figure class="ab-hero__fig">
+        <Picture src={building} formats={['avif', 'webp']} alt="Будівля медичного центру «ХІЛІНГ» серед сосен" widths={[480, 800, 1200, 1600]} sizes="100vw" quality={60} loading="eager" fetchpriority="high" />
+      </figure>
+    )}
+  </header>
+
+  <section class="section" aria-labelledby="ab-history">
+    <div class="container ab-split">
+      <div>
+        <p class="eyebrow">Розвиток</p>
+        <h2 id="ab-history">Від ортопедії та нейрохірургії — до багатопрофільного центру</h2>
+      </div>
+      <div class="ab-split__text">
+        <p>
+          «ХІЛІНГ» розвивався на основі сильних напрямів ортопедії, травматології та нейрохірургії. Сьогодні це
+          багатопрофільний медичний центр, який відповідає сучасним стандартам медицини та потребам пацієнтів Житомира і
+          Житомирської області.
+        </p>
+        <p>
+          У центрі працює мультидисциплінарна команда — {doctorCount} лікарів, профілі яких є на сайті. Лікарі регулярно
+          оперують у європейських клініках і впроваджують сучасні методики у щоденну практику в Житомирі.
+        </p>
+        <ul role="list" class="ab-faces" aria-label="Деякі лікарі центру">
+          {faces.map((d) => (
+            <li>
+              <a href={doctorUrl(d.slug)} title={`${d.name}, ${prettySpecialty(d.specialty).toLowerCase()}`}>
+                {d.image && <Image src={d.image} alt={d.name} width={96} height={96} widths={[96, 160]} sizes="4rem" loading="lazy" />}
+              </a>
+            </li>
+          ))}
+          <li><a href="/doctors/" class="ab-faces__all">+{doctorCount - faces.length}</a></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--paper" aria-labelledby="ab-dirs">
+    <div class="container">
+      <div class="section-head section-head--split">
+        <div>
+          <p class="eyebrow">Напрями</p>
+          <h2 id="ab-dirs">Що доступно в центрі</h2>
+        </div>
+        <a href="/services/" class="link-arrow">Усі {SERVICES.length} напрямів <Icon name="arrow-right" /></a>
+      </div>
+      <div class="ab-cols">
+        {blocks.map((b, i) => (
+          <section class="ab-col" aria-labelledby={`ab-col-${i}`} data-reveal style={`--reveal-i:${i}`}>
+            <h3 id={`ab-col-${i}`} class="ab-col__t"><span class="tabular">0{i + 1}</span> {b.title}</h3>
+            <ul role="list">
+              {b.items.map(([label, slug]) => (
+                <li><a href={serviceUrl(slug)}>{label}</a></li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--dark on-dark" aria-labelledby="ab-infra">
+    <div class="container">
+      <div class="section-head section-head--split">
+        <div>
+          <p class="eyebrow">Інфраструктура</p>
+          <h2 id="ab-infra">Діагностика, операція і стаціонар — <em class="accent">без переїздів між клініками</em></h2>
+        </div>
+      </div>
+      <ul role="list" class="ab-infra">
+        {infra.map((x) => (
+          <li>
+            <span class="ab-infra__ico"><Icon name={x.icon} size={24} /></span>
+            <h3 class="ab-infra__t">{x.t}</h3>
+            <p class="ab-infra__d">{x.d}</p>
+            {'href' in x && <a href={x.href} class="link-arrow">Детальніше <Icon name="arrow-right" /></a>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="ab-approach">
+    <div class="container ab-split">
+      <div>
+        <p class="eyebrow">Підхід</p>
+        <h2 id="ab-approach">Для пацієнта важлива не лише точна діагностика, а й довіра</h2>
+      </div>
+      <ol role="list" class="ab-approach">
+        {approach.map(([t, d], i) => (
+          <li>
+            <span class="ab-approach__n tabular">{i + 1}</span>
+            <div>
+              <h3 class="ab-approach__t">{t}</h3>
+              <p class="ab-approach__d">{d}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  <section class="section--sm" aria-labelledby="ab-partner">
+    <div class="container ab-partner">
+      <div class="ab-partner__badge"><Icon name="globe" size={28} /></div>
+      <div>
+        <p class="eyebrow">Міжнародний партнер</p>
+        <h2 id="ab-partner" class="ab-partner__t">{SITE.partner.name}, {SITE.partner.city}</h2>
+        <p class="ab-partner__d">
+          Високоспеціалізований центр, що проводить складні ортопедичні, травматологічні та нейрохірургічні операції,
+          зокрема малоінвазивні втручання на хребті та суглобах. Для пацієнтів «ХІЛІНГ» доступні онлайн-консультації
+          без виїзду за кордон та оперативні втручання на базі клініки в Німеччині.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--sage" aria-labelledby="ab-kids">
+    <div class="container ab-kids">
+      {sign && <Image src={sign} alt="Вивіска «Здорова дитина» у медичному центрі «ХІЛІНГ»" widths={[400, 640, 900]} sizes="(min-width: 64rem) 30vw, 100vw" loading="lazy" class="ab-kids__img" />}
+      <div>
+        <p class="eyebrow">«Здорова дитина»</p>
+        <h2 id="ab-kids">Окремий дитячий напрям</h2>
+        <p class="lead ab-kids__lead">Педіатр, неонатолог і дитячі спеціалісти: хірург, невролог, ортопед, гастроентеролог, психолог та логопед.</p>
+        <a href={serviceUrl('pediatrics')} class="link-arrow">Про дитячий напрям <Icon name="arrow-right" /></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="ab-contacts">
+    <div class="container">
+      <div class="section-head section-head--split">
+        <div>
+          <p class="eyebrow">Адреси</p>
+          <h2 id="ab-contacts">Дві адреси в Житомирі</h2>
+        </div>
+        <BookButton icon source="about" />
+      </div>
+      <div class="ab-locs">
+        {LOCATIONS.map((l, i) => <LocationCard location={l} index={i + 1} />)}
+      </div>
+      <p class="ab-license"><Icon name="doc" size={16} /> {SITE.license}</p>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .ab-hero { padding-top: var(--s-5); }
+  .ab-hero__grid { display: grid; gap: var(--s-5); margin-top: var(--s-6); padding-bottom: var(--s-7); }
+  @media (min-width: 64rem) {
+    .ab-hero__grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s-8); align-items: end; }
+  }
+  .ab-hero__title { font-size: var(--fs-display); line-height: 1.02; letter-spacing: -0.025em; font-weight: 450; max-width: 14ch; }
+  .ab-hero__note { margin-top: var(--s-4); padding-top: var(--s-4); border-top: 1px solid var(--line); color: var(--text-muted); font-size: var(--fs-small); }
+  .ab-hero__fig :global(img) { width: 100%; height: clamp(16rem, 42vw, 38rem); object-fit: cover; object-position: 50% 45%; }
+
+  .ab-split { display: grid; gap: var(--s-6); }
+  @media (min-width: 64rem) {
+    .ab-split { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s-8); }
+  }
+  .ab-split h2 { margin-top: var(--s-3); max-width: 18ch; }
+  .ab-split__text { display: grid; gap: var(--s-4); font-size: 1.125rem; color: var(--text-muted); max-width: 60ch; }
+  .ab-split__text p:first-child { color: var(--ink); font-size: var(--fs-lead); }
+  .ab-faces { display: flex; margin-top: var(--s-3); }
+  .ab-faces li + li { margin-left: -0.75rem; }
+  .ab-faces a { display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 50%; overflow: hidden; border: 3px solid var(--bone); background: var(--sage-100); transition: transform var(--t-fast) var(--ease); }
+  .ab-faces a:hover { transform: translateY(-3px); position: relative; z-index: 1; }
+  .ab-faces :global(img) { width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; }
+  .ab-faces__all { background: var(--ink) !important; color: var(--white); font-weight: 600; font-size: var(--fs-small); text-decoration: none; }
+
+  .ab-cols { display: grid; gap: var(--s-6); }
+  @media (min-width: 64rem) {
+    .ab-cols { grid-template-columns: repeat(3, 1fr); gap: var(--s-6); }
+  }
+  .ab-col { padding-top: var(--s-5); border-top: 1px solid var(--ink); }
+  .ab-col__t { font-size: 1.5rem; display: flex; gap: var(--s-3); align-items: baseline; margin-bottom: var(--s-4); }
+  .ab-col__t span { font-family: var(--font-sans); font-size: var(--fs-xs); color: var(--text-subtle); }
+  .ab-col li { border-bottom: 1px solid var(--line); }
+  .ab-col a { display: block; padding: 0.8rem 0; color: var(--text); text-decoration: none; font-size: var(--fs-small); }
+  .ab-col a:hover { color: var(--pine); }
+
+  .ab-infra { display: grid; gap: var(--s-5); }
+  @media (min-width: 48rem) {
+    .ab-infra { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (min-width: 75rem) {
+    .ab-infra { grid-template-columns: repeat(4, 1fr); }
+  }
+  .ab-infra li { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-5); border: 1px solid var(--line-dark); border-radius: var(--r-md); }
+  .ab-infra__ico { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; background: var(--moss); color: var(--ink); }
+  .ab-infra__t { font-size: 1.3rem; }
+  .ab-infra__d { color: var(--on-dark-muted); font-size: var(--fs-small); }
+  .ab-infra .link-arrow { margin-top: auto; align-self: flex-start; }
+
+  .ab-approach { display: grid; }
+  .ab-approach li { display: grid; grid-template-columns: 3rem 1fr; gap: var(--s-4); padding: var(--s-5) 0; border-top: 1px solid var(--line); }
+  .ab-approach li:last-child { border-bottom: 1px solid var(--line); }
+  .ab-approach__n { font-family: var(--font-serif); font-size: 2rem; line-height: 1; color: var(--moss-600); }
+  .ab-approach__t { font-size: 1.3rem; }
+  .ab-approach__d { margin-top: var(--s-2); color: var(--text-muted); }
+
+  .ab-partner { display: grid; gap: var(--s-5); padding: var(--s-6); border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--paper); }
+  @media (min-width: 48rem) {
+    .ab-partner { grid-template-columns: auto 1fr; gap: var(--s-6); padding: var(--s-7); }
+  }
+  .ab-partner__badge { display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 50%; background: var(--sage-100); color: var(--pine); }
+  .ab-partner__t { margin-top: var(--s-3); font-size: var(--fs-h3); }
+  .ab-partner__d { margin-top: var(--s-3); color: var(--text-muted); max-width: 70ch; }
+
+  .ab-kids { display: grid; gap: var(--s-6); align-items: center; }
+  @media (min-width: 64rem) {
+    .ab-kids { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s-8); }
+  }
+  .ab-kids :global(.ab-kids__img) { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-sm); }
+  .ab-kids h2 { margin-top: var(--s-3); }
+  .ab-kids__lead { margin-block: var(--s-4) var(--s-5); }
+
+  .ab-locs { display: grid; gap: var(--s-7); }
+  @media (min-width: 64rem) {
+    .ab-locs { grid-template-columns: 1fr 1fr; gap: var(--s-8); }
+  }
+  .ab-license { display: flex; gap: var(--s-2); align-items: center; margin-top: var(--s-7); font-size: var(--fs-xs); color: var(--text-subtle); }
+</style>

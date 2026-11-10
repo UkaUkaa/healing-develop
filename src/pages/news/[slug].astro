@@ -1,0 +1,151 @@
+---
+import { Image } from 'astro:assets';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Breadcrumbs from '@/components/navigation/Breadcrumbs.astro';
+import Icon from '@/components/ui/Icon.astro';
+import Blocks from '@/components/ui/Blocks.astro';
+import BookButton from '@/components/ui/BookButton.astro';
+import NewsCard from '@/components/cards/NewsCard.astro';
+import { getNews, newsUrl, formatPublished, truncate, blocksToText, getDoctors, doctorUrl, prettySpecialty, type NewsItem } from '@/lib/content';
+import { serviceBySlug, serviceUrl } from '@/data/services';
+import { articleSchema } from '@/lib/schema';
+
+export function getStaticPaths() {
+  return getNews().map((item) => ({ params: { slug: item.slug }, props: { item } }));
+}
+interface Props { item: NewsItem }
+const { item: n } = Astro.props;
+const all = getNews();
+const related = all.filter((x) => x.slug !== n.slug && x.category.id === n.category.id).slice(0, 3);
+const more = related.length ? related : all.filter((x) => x.slug !== n.slug).slice(0, 3);
+
+// Link the article to the relevant service and the doctors it mentions by name (from the source text)
+const fullText = [blocksToText(n.intro), ...n.sections.map((s) => `${s.title} ${blocksToText(s.blocks)}`)].join(' ');
+const serviceSlug = n.category.id === 'phlebology' ? 'phlebology' : n.category.id === 'vascular' ? 'cardiovascular-surgery' : null;
+const service = serviceSlug ? serviceBySlug(serviceSlug) : undefined;
+// Surname stem catches case forms (Матвійчук → Матвійчука)
+const mentioned = getDoctors().filter((d) => {
+  const surname = d.name.split(' ')[0];
+  return fullText.includes(surname.length > 5 ? surname.slice(0, -1) : surname);
+});
+
+const description = truncate(n.seoDescription || n.excerpt, 158);
+const crumbs = [
+  { name: 'Головна', href: '/' },
+  { name: 'Новини', href: '/news/' },
+  { name: n.title, href: newsUrl(n.slug) },
+];
+---
+<BaseLayout
+  title={n.title}
+  description={description}
+  image={n.image}
+  imageAlt={n.title}
+  type="article"
+  breadcrumbs={crumbs}
+  jsonLd={[articleSchema(Astro.site!, { title: n.title, description, url: newsUrl(n.slug), published: n.published, image: n.image?.src })]}
+>
+  <article class="art">
+    <header class="container art__head">
+      <Breadcrumbs items={crumbs} />
+      <p class="art__meta">
+        <a href="/news/" class="art__cat">{n.category.title}</a>
+        <span aria-hidden="true">·</span>
+        <time datetime={n.published}>{formatPublished(n.published)}</time>
+      </p>
+      <h1 class="art__title">{n.title}</h1>
+      {n.excerpt && <p class="lead art__lead">{n.excerpt}</p>}
+    </header>
+
+    {n.image && (
+      <figure class="container art__cover">
+        <Image src={n.image} alt="" widths={[640, 960, 1280]} sizes="(min-width: 64rem) 60rem, 100vw" loading="eager" fetchpriority="high" />
+      </figure>
+    )}
+
+    <div class="container art__body">
+      <div class="prose art__prose">
+        <Blocks blocks={n.intro.filter((b) => !(b.t === 'p' && n.excerpt.startsWith(b.x.slice(0, 60))))} imageDir="news" />
+        {n.sections.map((s) => (
+          <>
+            {s.level <= 2 || s.level === Math.min(...n.sections.map((x) => x.level)) ? <h2>{s.title}</h2> : <h3>{s.title}</h3>}
+            <Blocks blocks={s.blocks} headingLevel={4} imageDir="news" />
+          </>
+        ))}
+      </div>
+
+      <aside class="art__aside" aria-label="Пов’язане">
+        {service && (
+          <div class="art__box">
+            <p class="art__box-k">Напрям</p>
+            <a href={serviceUrl(service.slug)} class="art__box-link">{service.title} <Icon name="arrow-right" size={16} /></a>
+            <BookButton service={service.slug} size="sm" block source="article" />
+          </div>
+        )}
+        {mentioned.length > 0 && (
+          <div class="art__box">
+            <p class="art__box-k">{mentioned.length > 1 ? 'Лікарі у статті' : 'Лікар у статті'}</p>
+            <ul role="list" class="art__docs">
+              {mentioned.map((d) => (
+                <li>
+                  <a href={doctorUrl(d.slug)}>
+                    {d.image && <Image src={d.image} alt="" width={56} height={70} widths={[56, 112]} sizes="3.5rem" loading="lazy" />}
+                    <span><strong>{d.name}</strong><small>{prettySpecialty(d.specialty)}</small></span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <p class="art__source">Матеріал опубліковано на сайті центру: <a href={n.source} target="_blank" rel="noopener">healing.zt.ua</a></p>
+      </aside>
+    </div>
+  </article>
+
+  <section class="section section--paper" aria-labelledby="more-news">
+    <div class="container">
+      <div class="section-head section-head--split">
+        <h2 id="more-news">Читайте також</h2>
+        <a href="/news/" class="link-arrow">Усі новини <Icon name="arrow-right" /></a>
+      </div>
+      <ul role="list" class="art__more">
+        {more.map((m) => <li><NewsCard item={m} /></li>)}
+      </ul>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .art__head { padding-top: var(--s-5); max-width: calc(78rem + 2 * var(--gutter)); }
+  .art__head > :not(nav) { max-width: 52rem; }
+  .art__meta { display: flex; gap: 0.5rem; margin-top: var(--s-7); font-size: var(--fs-small); color: var(--text-subtle); }
+  .art__cat { color: var(--pine-500); font-weight: 600; text-decoration: none; }
+  .art__title { margin-top: var(--s-4); font-size: clamp(2rem, 1.5rem + 2.4vw, 3.4rem); }
+  .art__lead { margin-top: var(--s-5); }
+  .art__cover { margin-top: var(--s-7); max-width: calc(78rem + 2 * var(--gutter)); }
+  .art__cover :global(img) { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-sm); }
+  .art__body { display: grid; gap: var(--s-7); padding-block: var(--s-7) var(--section-sm); }
+  @media (min-width: 64rem) {
+    .art__body { grid-template-columns: minmax(0, 1fr) 18rem; gap: var(--s-9); align-items: start; max-width: calc(78rem + 2 * var(--gutter)); }
+    .art__aside { position: sticky; top: calc(var(--header-h) + var(--s-5)); }
+  }
+  .art__prose { font-size: 1.125rem; }
+  .art__prose :global(h2) { font-size: 1.6rem; }
+  .art__aside { display: grid; gap: var(--s-4); align-content: start; }
+  .art__box { display: grid; gap: var(--s-3); padding: var(--s-5); border-radius: var(--r-md); background: var(--paper); border: 1px solid var(--line); }
+  .art__box-k { font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--pine-500); }
+  .art__box-link { display: inline-flex; align-items: center; gap: 0.4rem; font-family: var(--font-serif); font-size: 1.25rem; color: var(--ink); text-decoration: none; }
+  .art__box-link:hover { color: var(--pine); }
+  .art__docs { display: grid; gap: var(--s-3); }
+  .art__docs a { display: grid; grid-template-columns: 3.5rem 1fr; gap: var(--s-3); align-items: center; text-decoration: none; color: var(--ink); }
+  .art__docs :global(img) { width: 3.5rem; height: 4.4rem; object-fit: cover; object-position: 50% 15%; border-radius: var(--r-xs); }
+  .art__docs strong { display: block; font-weight: 600; font-size: var(--fs-small); }
+  .art__docs small { color: var(--text-muted); font-size: var(--fs-xs); }
+  .art__docs a:hover strong { color: var(--pine); }
+  .art__source { font-size: var(--fs-xs); color: var(--text-subtle); }
+  .art__source a { color: inherit; }
+  .art__more { display: grid; gap: var(--s-6); }
+  @media (min-width: 48rem) {
+    .art__more { grid-template-columns: repeat(3, 1fr); gap: var(--s-5); }
+  }
+</style>
