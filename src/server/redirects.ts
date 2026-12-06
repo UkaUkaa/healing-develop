@@ -83,6 +83,36 @@ export async function addRedirect(rawFrom: string, rawTo: string, userId: number
   return null;
 }
 
+export const MAX_IMPORT_LINES = 2000;
+
+/**
+ * Adds many redirects at once: one "old address, new address" pair per line, as copied from a
+ * spreadsheet (tab between the columns) or a CSV file (comma or semicolon).
+ * Lines that cannot be saved come back with the reason, so they can be fixed and sent again.
+ */
+export async function importRedirects(text: string, userId: number, hosts: string[]) {
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
+  const failed: { line: string; reason: string }[] = [];
+  let added = 0;
+  for (const raw of lines.slice(0, MAX_IMPORT_LINES)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const clean = (parts: string[]) => parts.map((c) => c.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
+    // Columns first (so a heading with spaces stays two cells), then plain "old new" or "old → new".
+    let cells = clean(line.split(/[\t;,]/));
+    if (cells.length !== 2) cells = clean(line.split(/\s+(?:→|->|=>)\s+|\s+/));
+    const isAddress = (c: string) => c.startsWith('/') || /^https?:\/\//i.test(c);
+    if (cells.length !== 2) { failed.push({ line, reason: 'у рядку мають бути дві адреси: стара і нова' }); continue; }
+    // A heading row from the spreadsheet ("Стара адреса; Нова адреса") is simply skipped.
+    if (!cells.some(isAddress)) continue;
+    const problem = await addRedirect(cells[0], cells[1], userId, hosts);
+    if (problem) failed.push({ line, reason: problem.replace(/\.$/, '').replace(/^./, (c) => c.toLowerCase()) });
+    else added += 1;
+  }
+  const skipped = Math.max(0, lines.length - MAX_IMPORT_LINES);
+  return { added, failed, skipped };
+}
+
 export async function deleteRedirect(id: number) {
   if (!Number.isInteger(id)) return;
   await getDb().delete(redirects).where(eq(redirects.id, id));
