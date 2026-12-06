@@ -17,9 +17,11 @@
     "content:import": "tsx scripts/import-content.ts"
   },
   "dependencies": {
+    "@astrojs/netlify": "^8.2.14",
     "@astrojs/node": "^11.1.15",
     "@fontsource-variable/onest": "^5.3.1",
     "@fontsource-variable/source-serif-4": "^5.3.1",
+    "@netlify/blobs": "^11.1.12",
     "@tiptap/core": "^3.35.1",
     "@tiptap/starter-kit": "^3.35.1",
     "astro": "^7.4.5",

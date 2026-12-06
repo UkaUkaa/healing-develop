@@ -1,10 +1,11 @@
-# NOTE: the site is now a Node.js app with a database (see README → «Адмінпанель»).
-# This static Netlify setup no longer produces pages; it is kept only for reference.
+# Netlify build: the site becomes serverless functions (astro.config.mjs picks the Netlify adapter when NETLIFY=true).
+# Needs an external MySQL database — set DATABASE_URL and the other variables from .env.example in
+# Site configuration → Environment variables. Photos uploaded in the admin panel are kept in Netlify Blobs.
 [build]
-  command = "npm run build"
-  publish = "dist/client"  # static pages only; the admin panel needs the Node server
+  # Each step is safe to repeat: tables are created or updated, demo content and the first administrator
+  # are added only if they are missing.
+  command = "npm run db:migrate && npm run content:import && npm run admin:create && npm run build:fast"
+  publish = "dist"
 
 [build.environment]
-  NODE_VERSION = "24"
-  SITE_INDEXING = "false"
-  # SITE_URL is set per-site in the Netlify UI (or passed to the CLI build)
+  NODE_VERSION = "22"

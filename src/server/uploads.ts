@@ -2,8 +2,9 @@
  * Photos uploaded in the admin panel.
  *
  * Every upload is re-encoded to WebP (max 2400 px on the long side, orientation fixed, metadata
- * such as GPS removed) and stored as "<random id>-<width>x<height>.webp" in UPLOADS_DIR.
- * The folder lives outside the build so a new deploy never touches it.
+ * such as GPS removed) and stored as "<random id>-<width>x<height>.webp": in UPLOADS_DIR on a regular
+ * server (the folder lives outside the build so a new deploy never touches it), in Netlify Blobs on Netlify,
+ * where functions have no disk that survives a request.
  * The file name is the whole reference: entries keep it in the same field where the demo
  * kept a file name from src/assets, and src/lib/content.ts turns it into an image the
  * existing components already know how to render.
@@ -12,16 +13,35 @@ import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
+import { getStore } from '@netlify/blobs';
+import { ON_NETLIFY } from './platform';
 
 export const UPLOADS_DIR = process.env.UPLOADS_DIR || path.join(process.cwd(), 'uploads');
 export const MEDIA_FILE = /^[a-z0-9]{16}-\d{1,5}x\d{1,5}\.webp$/;
-const MAX_BYTES = 15 * 1024 * 1024;
+/** A Netlify function accepts at most 6 MB per request, the whole form included. */
+export const MAX_UPLOAD_MB = ON_NETLIFY ? 4 : 15;
+const MAX_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
+
+const blobs = () => getStore({ name: 'media', consistency: 'strong' });
+
+async function write(name: string, data: Buffer) {
+  if (ON_NETLIFY) return void await blobs().set(name, new Blob([new Uint8Array(data)], { type: 'image/webp' }));
+  await mkdir(UPLOADS_DIR, { recursive: true });
+  await writeFile(path.join(UPLOADS_DIR, name), data);
+}
+
+async function read(name: string): Promise<Buffer> {
+  if (!ON_NETLIFY) return readFile(path.join(UPLOADS_DIR, name));
+  const data = await blobs().get(name, { type: 'arrayBuffer' });
+  if (!data) throw new Error('not found');
+  return Buffer.from(data);
+}
 const MAX_SIDE = 2400;
 
 export type UploadResult = { ok: true; file: string } | { ok: false; error: string };
 
 export async function saveUpload(file: File): Promise<UploadResult> {
-  if (file.size > MAX_BYTES) return { ok: false, error: 'Фото завелике. Оберіть файл до 15 МБ.' };
+  if (file.size > MAX_BYTES) return { ok: false, error: `Фото завелике. Оберіть файл до ${MAX_UPLOAD_MB} МБ.` };
   try {
     const { data, info } = await sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 80_000_000 })
       .rotate()
@@ -29,8 +49,7 @@ export async function saveUpload(file: File): Promise<UploadResult> {
       .webp({ quality: 86 })
       .toBuffer({ resolveWithObject: true });
     const name = `${randomBytes(8).toString('hex')}-${info.width}x${info.height}.webp`;
-    await mkdir(UPLOADS_DIR, { recursive: true });
-    await writeFile(path.join(UPLOADS_DIR, name), data);
+    await write(name, data);
     return { ok: true, file: name };
   } catch {
     return { ok: false, error: 'Не вдалося прочитати файл. Підходять фото JPG, PNG або WebP.' };
@@ -48,7 +67,7 @@ export async function readImageField(form: FormData, name: string, current: stri
   return { ok: true, file: current ?? null };
 }
 
-export const readUpload = (name: string) => (MEDIA_FILE.test(name) ? readFile(path.join(UPLOADS_DIR, name)) : Promise.reject(new Error('bad name')));
+export const readUpload = (name: string) => (MEDIA_FILE.test(name) ? read(name) : Promise.reject(new Error('bad name')));
 
 const FORMATS = { webp: 'image/webp', avif: 'image/avif', jpeg: 'image/jpeg', jpg: 'image/jpeg', png: 'image/png' } as const;
 

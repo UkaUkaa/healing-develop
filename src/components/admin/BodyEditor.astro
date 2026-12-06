@@ -5,6 +5,7 @@
  * Images and tables of imported pages cannot be edited here; they show as a grey placeholder that keeps their place.
  */
 import type { Block } from '@/lib/content';
+import { MAX_UPLOAD_MB } from '@/server/uploads';
 
 interface Props { name: string; blocks: Block[]; label: string; hint?: string }
 const { name, blocks, label, hint } = Astro.props;
@@ -38,7 +39,7 @@ const { name, blocks, label, hint } = Astro.props;
       <div class="adm-field">
         <label for={`${name}-img-file`}>Файл</label>
         <input class="adm-file" id={`${name}-img-file`} type="file" accept="image/jpeg,image/png,image/webp" data-f="file" />
-        <span class="adm-hint" data-f="file-hint">JPG, PNG або WebP до 15 МБ. Фото саме зменшиться до потрібного розміру.</span>
+        <span class="adm-hint" data-f="file-hint" data-new={`JPG, PNG або WebP до ${MAX_UPLOAD_MB} МБ. Фото саме зменшиться до потрібного розміру.`}>JPG, PNG або WebP до {MAX_UPLOAD_MB} МБ. Фото саме зменшиться до потрібного розміру.</span>
       </div>
       <div class="adm-field">
         <label for={`${name}-img-alt`}>Що на фото</label>
@@ -315,7 +316,7 @@ const { name, blocks, label, hint } = Astro.props;
       img.f('caption').value = now?.caption ?? '';
       img.f<HTMLElement>('file-hint').textContent = now
         ? 'Залиште порожнім, щоб не міняти фото, або виберіть інше.'
-        : 'JPG, PNG або WebP до 15 МБ. Фото саме зменшиться до потрібного розміру.';
+        : img.f<HTMLElement>('file-hint').dataset.new!;
       img.open(imgEditing, imgEditing ? 'Зберегти' : 'Додати фото');
     }
     img.ok.addEventListener('click', async () => {

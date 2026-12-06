@@ -1,0 +1,8 @@
+/**
+ * Where the site runs. The flag is fixed at build time (see astro.config.mjs): a Netlify build produces
+ * short-lived functions without a disk of their own, a regular build produces one long-running Node server.
+ * Scripts started with tsx have no build step, hence the typeof check.
+ */
+declare const __NETLIFY__: boolean;
+
+export const ON_NETLIFY: boolean = typeof __NETLIFY__ !== 'undefined' ? __NETLIFY__ : false;

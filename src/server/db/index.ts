@@ -1,6 +1,7 @@
 import mysql from 'mysql2/promise';
 import { drizzle, type MySql2Database } from 'drizzle-orm/mysql2';
 import * as schema from './schema';
+import { ON_NETLIFY } from '../platform';
 
 if (!process.env.DATABASE_URL) {
   try { process.loadEnvFile(); } catch { /* no .env — variables come from the environment */ }
@@ -13,7 +14,8 @@ function connect() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL is not set — see .env.example');
   // timezone "Z": every datetime is stored and read as UTC.
-  const pool = mysql.createPool({ uri: url, timezone: 'Z', connectionLimit: 5, charset: 'utf8mb4' });
+  // On Netlify many copies of the function run side by side; each keeps few connections so the database's limit is not exhausted.
+  const pool = mysql.createPool({ uri: url, timezone: 'Z', connectionLimit: ON_NETLIFY ? 2 : 5, charset: 'utf8mb4', enableKeepAlive: true });
   return { pool, db: drizzle(pool, { schema, mode: 'default' }) };
 }
 
