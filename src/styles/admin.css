@@ -339,3 +339,10 @@ a.adm-tile:hover { border-color: var(--pine-500); }
 .adm-bulk[open] > summary { border-bottom: 1px solid var(--line); color: var(--ink); }
 .adm-bulk__body { padding: var(--s-5); }
 .adm-bulk__text { min-height: 11rem; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: var(--fs-small); white-space: pre; overflow-x: auto; tab-size: 4; }
+
+/* ——— Services: order within a group ——— */
+.adm-sortable { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; scroll-margin-top: 6rem; }
+.adm-sortable[hidden] { display: none; }
+.adm-sort { display: flex; gap: 2px; padding-left: var(--s-3); }
+.adm-sortable > .adm-item { padding-left: var(--s-3); border-radius: 0 !important; }
+.adm-sortable.is-moved { background: var(--sage-50); box-shadow: inset 3px 0 0 var(--moss); }
