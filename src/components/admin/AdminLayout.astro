@@ -20,17 +20,18 @@ const { title, section, back, notice, error } = Astro.props;
 const user = Astro.locals.user!;
 
 const nav = ([
-  { id: 'home', href: '/admin/', label: 'Огляд', icon: 'home', adminOnly: false },
-  { id: 'services', href: '/admin/services/', label: 'Послуги та ціни', icon: 'doc', adminOnly: false },
-  { id: 'doctors', href: '/admin/doctors/', label: 'Лікарі', icon: 'stethoscope', adminOnly: false },
-  { id: 'news', href: '/admin/news/', label: 'Новини', icon: 'message', adminOnly: false },
-  { id: 'promos', href: '/admin/promos/', label: 'Акції', icon: 'star', adminOnly: false },
-  { id: 'pages', href: '/admin/pages/', label: 'Сторінки', icon: 'info', adminOnly: false },
-  { id: 'redirects', href: '/admin/redirects/', label: 'Перенаправлення', icon: 'route', adminOnly: false },
-  { id: 'forms', href: '/admin/forms/', label: 'Форма запису', icon: 'calendar', adminOnly: true },
-  { id: 'settings', href: '/admin/settings/', label: 'Налаштування сайту', icon: 'globe', adminOnly: true },
-  { id: 'users', href: '/admin/users/', label: 'Користувачі', icon: 'users', adminOnly: true },
+  { id: 'home', href: '/admin/', label: 'Огляд', icon: 'home', adminOnly: false, group: 0 },
+  { id: 'services', href: '/admin/services/', label: 'Послуги', icon: 'doc', adminOnly: false, group: 1 },
+  { id: 'doctors', href: '/admin/doctors/', label: 'Лікарі', icon: 'stethoscope', adminOnly: false, group: 1 },
+  { id: 'news', href: '/admin/news/', label: 'Новини', icon: 'message', adminOnly: false, group: 1 },
+  { id: 'promos', href: '/admin/promos/', label: 'Акції', icon: 'star', adminOnly: false, group: 1 },
+  { id: 'pages', href: '/admin/pages/', label: 'Сторінки', icon: 'info', adminOnly: false, group: 1 },
+  { id: 'forms', href: '/admin/forms/', label: 'Форма запису', icon: 'calendar', adminOnly: true, group: 2 },
+  { id: 'settings', href: '/admin/settings/', label: 'Налаштування', icon: 'globe', adminOnly: true, group: 2 },
+  { id: 'redirects', href: '/admin/redirects/', label: 'Перенаправлення', icon: 'route', adminOnly: false, group: 2 },
+  { id: 'users', href: '/admin/users/', label: 'Користувачі', icon: 'users', adminOnly: true, group: 2 },
 ] as const).filter((item) => !item.adminOnly || user.role === 'admin');
+const GROUPS = ['', 'Вміст', 'Сайт'];
 ---
 <!doctype html>
 <html lang="uk">
@@ -52,11 +53,14 @@ const nav = ([
         </span>
       </a>
       <nav class="adm-nav" aria-label="Розділи">
-        {nav.map((item) => (
-          <a href={item.href} aria-current={item.id === section ? 'page' : undefined}>
-            <Icon name={item.icon} size={20} />
-            <span>{item.label}</span>
-          </a>
+        {nav.map((item, i) => (
+          <>
+            {item.group > 0 && nav[i - 1]?.group !== item.group && <span class="adm-nav__group">{GROUPS[item.group]}</span>}
+            <a href={item.href} aria-current={item.id === section ? 'page' : undefined}>
+              <Icon name={item.icon} size={20} />
+              <span>{item.label}</span>
+            </a>
+          </>
         ))}
       </nav>
       <div class="adm-side__foot">
@@ -90,5 +94,94 @@ const nav = ([
       {error && <p class="adm-note adm-note--bad" role="alert"><Icon name="alert" size={18} /> {error}</p>}
       <slot />
     </main>
+    <script is:inline>
+      // Runs before the first paint, so help texts never flash on the page.
+      (() => {
+        // ——— Help texts: a "?" next to the label instead of a paragraph under every field ———
+        const clean = (el) => {
+          const first = el.firstChild;
+          if (first && first.nodeType === 3) first.textContent = first.textContent.replace(/^\s*(—\s*|\()/, '').replace(/^./, (c) => c.toUpperCase());
+          const last = el.lastChild;
+          if (last && last.nodeType === 3) last.textContent = last.textContent.replace(/\)\s*$/, '');
+        };
+        let n = 0;
+        for (const hint of document.querySelectorAll('.adm-hint')) {
+          if (hint.hidden || hint.matches('[data-empty], [data-chosen], [data-f], [data-keep], [style]')) continue;
+          if (hint.querySelector('[data-count]') || hint.closest('dialog, .adm-picker, .adm-savebar, .adm-login')) continue;
+          if (!hint.textContent.trim()) { hint.remove(); continue; }
+          const parent = hint.parentElement;
+          const prev = hint.previousElementSibling;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'adm-help';
+          btn.textContent = '?';
+          btn.setAttribute('aria-label', 'Підказка');
+          if (prev && /^H[23]$/.test(prev.tagName)) prev.append(' ', btn);
+          else if (parent.matches('.adm-field')) {
+            const label = parent.querySelector(':scope > label, :scope > legend, :scope > .adm-label, :scope > .adm-field__top');
+            if (!label) continue;
+            if (label.tagName === 'LABEL') {
+              const top = document.createElement('div');
+              top.className = 'adm-field__top';
+              label.before(top);
+              top.append(label, btn);
+            } else label.append(' ', btn);
+          } else if (parent.tagName === 'SPAN' && hint.closest('.adm-check')) hint.before(btn);
+          else continue;
+          clean(hint);
+          hint.id = `help-${++n}`;
+          hint.classList.add('adm-pop');
+          hint.setAttribute('popover', '');
+          document.body.append(hint);
+          btn.popoverTargetElement = hint;
+          hint.addEventListener('toggle', (e) => {
+            if (e.newState !== 'open') return;
+            const r = btn.getBoundingClientRect();
+            const w = hint.offsetWidth, h = hint.offsetHeight;
+            hint.style.left = `${Math.max(8, Math.min(r.left - 14, innerWidth - w - 8))}px`;
+            hint.style.top = `${r.bottom + h + 12 > innerHeight && r.top - h - 8 > 0 ? r.top - h - 8 : r.bottom + 8}px`;
+          });
+        }
+        addEventListener('scroll', () => document.querySelector('.adm-pop:popover-open')?.hidePopover(), true);
+
+        // ——— Tabs: a long editor is split into a few short screens ———
+        for (const form of document.querySelectorAll('form[data-tabs]')) {
+          const names = form.dataset.tabs.split('|');
+          const parts = [...form.children].filter((el) => !el.matches('input[type=hidden], script, template'));
+          const of = new Map();
+          for (const el of parts) of.set(el, names.includes(el.dataset.tab) ? el.dataset.tab : names[0]);
+          const used = names.filter((name) => parts.some((el) => of.get(el) === name));
+          if (used.length < 2) continue;
+          const bar = document.createElement('div');
+          bar.className = 'adm-tabs';
+          bar.setAttribute('role', 'tablist');
+          const key = `tab:${location.pathname}`;
+          const show = (name) => {
+            document.querySelector('.adm-pop:popover-open')?.hidePopover();
+            for (const el of parts) el.hidden = of.get(el) !== name;
+            for (const b of bar.children) b.setAttribute('aria-selected', String(b.textContent === name));
+            try { sessionStorage.setItem(key, name); } catch {}
+            document.dispatchEvent(new CustomEvent('adm:tab', { detail: name }));
+          };
+          for (const name of used) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.setAttribute('role', 'tab');
+            b.textContent = name;
+            b.addEventListener('click', () => { show(name); if (bar.getBoundingClientRect().top <= 0) form.scrollIntoView(); });
+            bar.append(b);
+          }
+          form.prepend(bar);
+          let start = used[0];
+          try { start = sessionStorage.getItem(key) || start; } catch {}
+          show(used.includes(start) ? start : used[0]);
+          // A required field on another tab: open that tab so the browser can point at the field.
+          form.addEventListener('invalid', (e) => {
+            const part = parts.find((el) => el.contains(e.target));
+            if (part && part.hidden) { show(of.get(part)); setTimeout(() => form.reportValidity()); }
+          }, true);
+        }
+      })();
+    </script>
   </body>
 </html>

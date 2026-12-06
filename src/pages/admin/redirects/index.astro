@@ -59,7 +59,7 @@ const notice = bulkNotice ? bulkNotice
   : q.has('added') ? 'Перенаправлення додано. Воно вже працює.' : q.has('deleted') ? 'Перенаправлення прибрано.' : undefined;
 ---
 <AdminLayout title="Перенаправлення" section="redirects" notice={notice} error={error || undefined}>
-  <p slot="lead">Коли сторінка переїхала на іншу адресу, відвідувач і Google зі старої адреси самі потрапляють на нову.</p>
+  <p slot="lead">Стара адреса сама веде на нову.</p>
 
   <form method="post" class="adm-panel adm-panel--pad adm-fields" style="margin-bottom: var(--s-5)">
     <div>

@@ -3,7 +3,6 @@
  * Editor of the home page: one collapsible panel per section of the page, in the order they appear.
  * The form is read by src/server/home.ts.
  */
-import Icon from '@/components/ui/Icon.astro';
 import ImageField from './ImageField.astro';
 import ListField from './ListField.astro';
 import { HOME_ICONS, type HomeContent } from '@/data/home';
@@ -17,13 +16,12 @@ const slugs = (list: string[]) => list.map((slug) => ({ slug }));
 const doctorColumn = [{ key: 'slug', label: 'Лікар', type: 'select' as const, options: doctors }];
 const link = (label = 'Куди веде') => ({ key: 'href', label, type: 'select' as const, options: links });
 ---
-<p class="adm-note adm-note--ok adm-note--block" style="font-weight:400"><Icon name="info" size={18} />
-  <span>
-    Секції йдуть у тому ж порядку, що й на сторінці. У заголовках і вступах працюють позначки:
+<details class="adm-fold adm-tip">
+  <summary>Як виділити слово кольором або вставити число</summary>
+  <div>Секції йдуть у тому ж порядку, що й на сторінці. У заголовках і вступах працюють позначки:
     текст між зірочками <code>*ось так*</code> виділяється кольором, а <code>{'{лікарів}'}</code>, <code>{'{напрямів}'}</code> і <code>{'{телефон}'}</code>
-    самі замінюються на кількість лікарів, кількість напрямів і головний телефон.
-  </span>
-</p>
+    самі замінюються на кількість лікарів, кількість напрямів і головний телефон.</div>
+</details>
 
 <details class="adm-panel adm-sec" open>
   <summary><b>Перший екран</b><small>Головний заголовок, пошук, кнопка запису і три фото лікарів</small></summary>

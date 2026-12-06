@@ -158,7 +158,7 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
   )}
 
   <div class="adm-edit">
-    <form method="post" id="service" class="adm-fields" enctype="multipart/form-data">
+    <form method="post" id="service" class="adm-fields" data-tabs="Основне|Ціни|Текст|Запитання|Лікарі|Пошук" enctype="multipart/form-data">
       <section class="adm-panel adm-panel--pad adm-fields">
         <div class="adm-row">
           <div class="adm-field">
@@ -200,7 +200,7 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
         </label>
       </section>
 
-      <section class="adm-panel adm-panel--pad adm-fields">
+      <section class="adm-panel adm-panel--pad adm-fields" data-tab="Ціни">
         <div>
           <h2>Ціни</h2>
           <p class="adm-hint">
@@ -217,7 +217,7 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
         <input type="hidden" name="prices" id="prices-value" value={JSON.stringify(prices)} />
       </section>
 
-      <section class="adm-panel adm-panel--pad adm-fields">
+      <section class="adm-panel adm-panel--pad adm-fields" data-tab="Лікарі">
         <div>
           <h2>Лікарі цього напряму</h2>
           <p class="adm-hint">Позначені лікарі з’являться на сторінці послуги, а послуга — у їхніх профілях.</p>
@@ -253,7 +253,7 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
         <input type="hidden" name="facts" id="facts-value" value={JSON.stringify(data.facts ?? [])} />
       </section>
 
-      <section class="adm-panel adm-panel--pad adm-fields">
+      <section class="adm-panel adm-panel--pad adm-fields" data-tab="Пошук">
         <div>
           <h2>Для пошуку</h2>
           <p class="adm-hint">Допомагає знайти послугу на сайті та в Google.</p>
@@ -265,7 +265,7 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
         </div>
       </section>
 
-      <section class="adm-panel adm-panel--pad adm-fields">
+      <section class="adm-panel adm-panel--pad adm-fields" data-tab="Текст">
         <div>
           <h2>Текст сторінки</h2>
           <p class="adm-hint">Докладний опис послуги: що це, кому потрібно, як підготуватися. «Заголовок» починає новий розділ — він з’явиться і в змісті збоку сторінки. Ціни та лікарі додаються до сторінки самі.</p>
@@ -274,7 +274,7 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
           hint="Текст можна вставити з Word або іншого сайту — зайве оформлення зникне саме." />
       </section>
 
-      <section class="adm-panel adm-panel--pad adm-fields">
+      <section class="adm-panel adm-panel--pad adm-fields" data-tab="Запитання">
         <div>
           <h2>Часті запитання</h2>
           <p class="adm-hint">Запитання, які пацієнти ставлять найчастіше. На сторінці послуги вони розкриваються по натисканню; Google може показати їх просто в результатах пошуку.</p>
@@ -352,6 +352,8 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
     changed();
   });
   renderPrices();
+  // Rows measured while their tab was closed have no height yet.
+  document.addEventListener('adm:tab', () => pricesBox.querySelectorAll<HTMLTextAreaElement>('textarea').forEach(fit));
 
   // ——— Key facts ———
   const factsBox = document.querySelector<HTMLElement>('#facts')!;

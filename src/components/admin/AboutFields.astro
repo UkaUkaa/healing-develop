@@ -3,7 +3,6 @@
  * Editor of the "Про центр" page: one collapsible panel per section, in the order they appear.
  * The form is read by src/server/about.ts.
  */
-import Icon from '@/components/ui/Icon.astro';
 import ImageField from './ImageField.astro';
 import ListField from './ListField.astro';
 import type { AboutContent } from '@/data/about';
@@ -17,13 +16,12 @@ const { about: a, doctors, links } = Astro.props;
 const link = (label = 'Куди веде') => ({ key: 'href', label, type: 'select' as const, options: links });
 const ordinal = ['Перша', 'Друга', 'Третя'];
 ---
-<p class="adm-note adm-note--ok adm-note--block" style="font-weight:400"><Icon name="info" size={18} />
-  <span>
-    Секції йдуть у тому ж порядку, що й на сторінці. У заголовках і текстах працюють позначки:
+<details class="adm-fold adm-tip">
+  <summary>Як виділити слово кольором або вставити число</summary>
+  <div>Секції йдуть у тому ж порядку, що й на сторінці. У заголовках і текстах працюють позначки:
     текст між зірочками <code>*ось так*</code> виділяється кольором, а <code>{'{лікарів}'}</code> і <code>{'{телефон}'}</code>
-    самі замінюються на кількість лікарів і головний телефон.
-  </span>
-</p>
+    самі замінюються на кількість лікарів і головний телефон.</div>
+</details>
 
 <details class="adm-panel adm-sec" open>
   <summary><b>Початок сторінки</b><small>Заголовок, вступ і велике фото</small></summary>

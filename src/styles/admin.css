@@ -390,3 +390,62 @@ a.adm-tile:hover { border-color: var(--pine-500); }
 .adm-dialog__actions .adm-link--danger { margin-left: auto; }
 .adm-dialog__error { margin: 0; padding: 0.6rem var(--s-3); border-radius: var(--r-md); background: var(--danger-tint); color: #7d2a1a; font-size: var(--fs-small); }
 .adm-dialog [hidden] { display: none !important; }
+
+/* ————————————————————————————————————————————————
+   Quiet interface: help behind a "?", editors split into tabs, a compact side column
+   ———————————————————————————————————————————————— */
+.adm [hidden] { display: none !important; }
+
+.adm-nav__group { padding: var(--s-4) var(--s-3) var(--s-1); font-size: var(--fs-xs); color: var(--on-dark-muted); opacity: 0.75; }
+.adm-nav a { padding-block: 0.6rem; }
+
+.adm-field__top { display: flex; align-items: center; gap: var(--s-2); }
+.adm-field__top > label { font-weight: 600; font-size: var(--fs-small); color: var(--ink); }
+.adm-help {
+  flex: none; display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; padding: 0; vertical-align: 0.1em;
+  border: 1px solid var(--line-strong); border-radius: 50%; background: var(--white);
+  color: var(--text-muted); font-size: 0.75rem; font-weight: 650; line-height: 1; cursor: pointer;
+}
+.adm-help:hover, .adm-help[aria-expanded='true'] { border-color: var(--pine-500); color: var(--pine); }
+.adm-pop {
+  position: fixed; inset: auto; margin: 0; width: max-content; max-width: min(21rem, calc(100vw - 1rem));
+  padding: 0.7rem 0.9rem; border: 0; border-radius: var(--r-md);
+  background: var(--ink); color: var(--on-dark); font-size: var(--fs-small); font-weight: 400; line-height: 1.45;
+  box-shadow: 0 12px 32px rgba(16, 32, 24, 0.25);
+}
+.adm-pop code { background: rgba(255, 255, 255, 0.14); }
+
+.adm-tabs {
+  position: sticky; top: 0; z-index: 3; display: flex; gap: 2px; overflow-x: auto;
+  margin: calc(-1 * var(--s-2)) 0 calc(-1 * var(--s-2)); padding: var(--s-2) 0;
+  background: var(--bone); box-shadow: 0 1px 0 var(--line);
+}
+.adm-tabs button {
+  flex: none; min-height: 2.5rem; padding: 0 0.95rem; border: 0; border-radius: var(--r-md);
+  background: none; color: var(--text-muted); font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.adm-tabs button:hover { background: var(--sage-100); color: var(--ink); }
+.adm-tabs button[aria-selected='true'] { background: var(--ink); color: var(--white); }
+form[data-tabs] .adm-body__tools { top: 3.5rem; }
+
+/* Where to show: three plain buttons in a row */
+.adm-seg { display: flex; padding: 3px; gap: 3px; border-radius: var(--r-md); background: var(--sage-100); }
+.adm-seg label { flex: 1; position: relative; display: grid; place-items: center; min-height: 2.4rem; padding: 0 0.4rem; border-radius: calc(var(--r-md) - 2px); font-size: var(--fs-small); font-weight: 600; color: var(--text-muted); cursor: pointer; text-align: center; }
+.adm-seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.adm-seg label:has(input:checked) { background: var(--white); color: var(--ink); box-shadow: 0 1px 2px rgba(16, 32, 24, 0.12); }
+.adm-seg label:has(input:focus-visible) { outline: 2px solid var(--moss); outline-offset: 1px; }
+.adm-saved { font-size: var(--fs-xs); color: var(--text-subtle); text-align: center; }
+
+.adm-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); cursor: pointer; list-style: none; font-weight: 600; font-size: var(--fs-small); color: var(--text-muted); }
+.adm-fold > summary::-webkit-details-marker { display: none; }
+.adm-fold > summary::after { content: ''; width: 0.5rem; height: 0.5rem; margin-right: 0.2rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; rotate: 45deg; }
+.adm-fold[open] > summary::after { rotate: 225deg; }
+.adm-fold > summary:hover { color: var(--ink); }
+.adm-fold .adm-history { max-height: 22rem; overflow: auto; }
+.adm-tip { margin-bottom: 0; }
+.adm-tip > summary { color: var(--pine); }
+.adm-tip > div { margin-top: var(--s-3); font-size: var(--fs-small); color: var(--text-muted); max-width: 62ch; }
+
+.adm-head { margin-bottom: var(--s-4); }
+.adm-head p { font-size: var(--fs-small); margin-top: var(--s-1); }
+.adm-panel h2 { font-size: 1.0625rem; font-weight: 650; color: var(--ink); }

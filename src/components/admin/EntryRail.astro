@@ -24,18 +24,21 @@ interface Props {
 }
 const { form, status, updatedAt, history, what, allowDraft = false, schedule, previewHref, deleteQuestion, fixed = false } = Astro.props;
 const isNew = history.length === 0;
+const shown = STATUSES.filter((s) => allowDraft || s !== 'draft' || status === 'draft');
 ---
 <aside class="adm-edit__rail">
   <section class="adm-panel adm-panel--pad adm-fields">
-    {!fixed && <fieldset class="adm-choice">
-      <legend>Де показувати</legend>
-      {STATUSES.filter((s) => allowDraft || s !== 'draft' || status === 'draft').map((s) => (
-        <label>
-          <input type="radio" name="status" value={s} checked={s === status} form={form} />
-          <b>{STATUS_LABEL[s]}</b>
-          <small>{STATUS_HINT[s]}</small>
-        </label>
-      ))}
+    {!fixed && <fieldset class="adm-field adm-fieldset">
+      <legend class="adm-label">Де показувати</legend>
+      <div class="adm-seg">
+        {shown.map((s) => (
+          <label title={STATUS_HINT[s]}>
+            <input type="radio" name="status" value={s} checked={s === status} form={form} />
+            {STATUS_LABEL[s]}
+          </label>
+        ))}
+      </div>
+      <span class="adm-hint">{shown.map((s) => `«${STATUS_LABEL[s]}» — ${STATUS_HINT[s].toLowerCase()}`).join(' ')}</span>
     </fieldset>}
     {schedule !== undefined && (
       <div class="adm-field">
@@ -45,14 +48,14 @@ const isNew = history.length === 0;
       </div>
     )}
     <div class="adm-savebar">
-      <button class="adm-btn adm-btn--wide" type="submit" form={form}>{isNew ? 'Створити' : 'Зберегти зміни'}</button>
-      {previewHref && <a class="adm-btn adm-btn--quiet adm-btn--wide" href={previewHref} target="_blank" rel="noopener">Попередній перегляд</a>}
-      {!isNew && <span class="adm-hint">Остання зміна: {formatWhen(updatedAt)}{previewHref && '. Перегляд показує збережену версію.'}</span>}
+      <button class="adm-btn adm-btn--wide" type="submit" form={form}>{isNew ? 'Створити' : 'Зберегти'}</button>
+      {previewHref && <a class="adm-btn adm-btn--quiet adm-btn--wide" href={previewHref} target="_blank" rel="noopener" title="Показує збережену версію">Перегляд</a>}
+      {!isNew && <span class="adm-saved">Збережено {formatWhen(updatedAt)}</span>}
     </div>
   </section>
 
-  {!isNew && <section class="adm-panel adm-panel--pad">
-    <h2>Історія змін</h2>
+  {!isNew && <details class="adm-panel adm-panel--pad adm-fold">
+    <summary>Історія змін</summary>
     <ul class="adm-history" data-what={what}>
       {history.map((h, i) => (
         <li>
@@ -68,13 +71,12 @@ const isNew = history.length === 0;
         </li>
       ))}
     </ul>
-  </section>}
+  </details>}
 
   {deleteQuestion && (
     <form method="post" class="adm-danger-zone" data-confirm={deleteQuestion}>
       <input type="hidden" name="_action" value="delete" />
-      <button class="adm-link adm-link--danger" type="submit" style="justify-self:start">Видалити назавжди</button>
-      <span class="adm-hint">Разом з історією змін. Якщо сторінка ще може знадобитися — краще оберіть «Приховано».</span>
+      <button class="adm-link adm-link--danger" type="submit" style="justify-self:center">Видалити назавжди</button>
     </form>
   )}
 </aside>

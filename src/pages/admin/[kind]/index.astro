@@ -21,7 +21,7 @@ const q = Astro.url.searchParams;
 const notice = q.has('deleted') ? 'Видалено.' : undefined;
 ---
 <AdminLayout title={k.title} section={k.section} notice={notice}>
-  <p slot="lead">{k.lead}</p>
+  {k.lead && <p slot="lead">{k.lead}</p>}
   <a slot="actions" class="adm-btn" href={`/admin/${kind}/new/`}><Icon name="plus" size={18} /> {k.add}</a>
 
   <div class="adm-panel">
