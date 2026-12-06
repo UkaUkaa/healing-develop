@@ -1,0 +1,44 @@
+---
+/** Text page created in the admin panel ("Сторінки"): a title, an optional lead and the text. */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Breadcrumbs from '@/components/navigation/Breadcrumbs.astro';
+import Blocks from '@/components/ui/Blocks.astro';
+import { blocksToText, getPage, getSeo, pageUrl, truncate } from '@/lib/content';
+
+export const prerender = false;
+
+// Unpublished pages are shown only through /admin/preview/….
+const p = Astro.locals.preview?.page ?? getPage(Astro.params.page ?? '');
+if (!p) return new Response(null, { status: 404 });
+
+const seo = Astro.locals.preview?.seo ?? getSeo(Astro.url.pathname);
+const description = truncate(p.seoDescription || p.summary || blocksToText([...p.intro, ...p.sections.flatMap((s) => s.blocks)]) || p.title, 158);
+const crumbs = [
+  { name: 'Головна', href: '/' },
+  { name: p.title, href: pageUrl(p.slug) },
+];
+---
+<BaseLayout title={p.title} description={description} breadcrumbs={crumbs}>
+  <div class="container container--narrow pg">
+    <Breadcrumbs items={crumbs} />
+    <h1 class="pg__title">{seo.h1 ?? p.title}</h1>
+    {p.summary && <p class="lead pg__lead">{p.summary}</p>}
+    <div class="prose pg__body">
+      <Blocks blocks={p.intro} headingLevel={3} listStyle="default" />
+      {p.sections.map((s) => (
+        <>
+          {s.level <= 2 ? <h2>{s.title}</h2> : <h3>{s.title}</h3>}
+          <Blocks blocks={s.blocks} headingLevel={4} listStyle="default" />
+        </>
+      ))}
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .pg { padding-block: var(--s-5) var(--section); }
+  .pg__title { margin-top: var(--s-6); font-size: var(--fs-h2); }
+  .pg__lead { margin-top: var(--s-4); }
+  .pg__body { margin-top: var(--s-6); }
+  .pg__body :global(h2) { font-size: 1.35rem; }
+</style>

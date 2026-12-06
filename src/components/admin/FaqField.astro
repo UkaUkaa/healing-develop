@@ -1,0 +1,88 @@
+---
+/** "Часті запитання" of a service or a doctor: a list of question + answer pairs that can be added, removed and reordered. */
+import type { FaqItem } from '@/lib/content';
+
+interface Props { name: string; items: FaqItem[] }
+const { name, items } = Astro.props;
+// The editor works with plain text: one paragraph of the answer per line.
+const plain = items.map((f) => ({ q: f.q, a: f.a.map((b) => (b.t === 'p' ? b.x : b.t === 'ul' ? b.items.join('\n') : '')).filter(Boolean).join('\n') }));
+---
+<div class="adm-faq" data-faq>
+  <ol class="adm-faq__list" data-list></ol>
+  <p class="adm-hint" data-empty hidden>Запитань ще немає. Блок «Часті запитання» на сторінці з’явиться, щойно ви додасте перше.</p>
+  <button type="button" class="adm-btn adm-btn--quiet" data-add>Додати запитання</button>
+  <input type="hidden" name={name} value={JSON.stringify(plain)} />
+
+  <template>
+    <li class="adm-faq__item">
+      <div class="adm-field">
+        <label>Запитання</label>
+        <input class="adm-input" data-q maxlength="300" />
+      </div>
+      <div class="adm-field">
+        <label>Відповідь</label>
+        <textarea class="adm-textarea" data-a maxlength="4000" style="min-height:5.5rem"></textarea>
+      </div>
+      <div class="adm-faq__tools">
+        <button type="button" class="adm-link" data-up>Вище</button>
+        <button type="button" class="adm-link" data-down>Нижче</button>
+        <button type="button" class="adm-link adm-link--danger" data-remove>Прибрати</button>
+      </div>
+    </li>
+  </template>
+</div>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-faq]')) {
+    const field = root.querySelector<HTMLInputElement>('input[type=hidden]')!;
+    const list = root.querySelector<HTMLElement>('[data-list]')!;
+    const empty = root.querySelector<HTMLElement>('[data-empty]')!;
+    const tpl = root.querySelector('template')!;
+    let uid = 0;
+
+    const sync = (touched = true) => {
+      const rows = [...list.children] as HTMLElement[];
+      field.value = JSON.stringify(rows.map((li) => ({
+        q: li.querySelector<HTMLInputElement>('[data-q]')!.value,
+        a: li.querySelector<HTMLTextAreaElement>('[data-a]')!.value,
+      })));
+      empty.hidden = rows.length > 0;
+      rows.forEach((li, i) => {
+        li.querySelector<HTMLButtonElement>('[data-up]')!.disabled = i === 0;
+        li.querySelector<HTMLButtonElement>('[data-down]')!.disabled = i === rows.length - 1;
+      });
+      // Lets the page know there are unsaved changes.
+      if (touched) field.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+
+    const add = (q = '', a = '') => {
+      const li = (tpl.content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;
+      const id = `faq-${uid++}`;
+      const [lq, la] = li.querySelectorAll('label');
+      const iq = li.querySelector<HTMLInputElement>('[data-q]')!, ia = li.querySelector<HTMLTextAreaElement>('[data-a]')!;
+      iq.id = lq.htmlFor = `${id}-q`; ia.id = la.htmlFor = `${id}-a`;
+      iq.value = q; ia.value = a;
+      list.append(li);
+      return li;
+    };
+
+    for (const item of JSON.parse(field.value || '[]') as { q: string; a: string }[]) add(item.q, item.a);
+    sync(false);
+
+    root.querySelector('[data-add]')!.addEventListener('click', () => { add().querySelector<HTMLInputElement>('[data-q]')!.focus(); sync(); });
+    list.addEventListener('input', (e) => { if (e.target !== field) sync(false); });
+    list.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest('button');
+      const li = btn?.closest<HTMLElement>('li');
+      if (!btn || !li) return;
+      if (btn.matches('[data-remove]')) {
+        const filled = li.querySelector<HTMLInputElement>('[data-q]')!.value.trim() || li.querySelector<HTMLTextAreaElement>('[data-a]')!.value.trim();
+        if (filled && !confirm('Прибрати це запитання разом із відповіддю?')) return;
+        li.remove();
+      } else if (btn.matches('[data-up]')) li.previousElementSibling?.before(li);
+      else if (btn.matches('[data-down]')) li.nextElementSibling?.after(li);
+      else return;
+      sync();
+    });
+  }
+</script>

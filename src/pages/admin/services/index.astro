@@ -1,0 +1,128 @@
+---
+import AdminLayout from '@/components/admin/AdminLayout.astro';
+import Icon from '@/components/ui/Icon.astro';
+import { listEntries } from '@/server/entries';
+import { pluralUk, STATUS_LABEL } from '@/server/admin';
+import { eq } from 'drizzle-orm';
+import { entries, getDb, serviceDoctors } from '@/server/db';
+import { invalidateContent } from '@/server/store';
+import { CATEGORIES } from '@/data/services';
+import type { PriceGroup } from '@/lib/content';
+
+export const prerender = false;
+
+interface ServiceData { category?: string; order?: number; summary?: string; content?: { prices?: PriceGroup[] } }
+
+const [all, links] = await Promise.all([listEntries('service'), getDb().select().from(serviceDoctors)]);
+const byOrder = <T extends { title: string; data: unknown }>(list: T[]) =>
+  [...list].sort((a, b) => ((a.data as ServiceData).order ?? 9999) - ((b.data as ServiceData).order ?? 9999) || a.title.localeCompare(b.title, 'uk'));
+
+// "Вище" / "Нижче": swap with the neighbour in the same group, then number everything anew —
+// the same order is used in the menu, the catalogue and the booking form.
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const id = Number(form.get('id'));
+  const step = form.get('move') === 'up' ? -1 : 1;
+  const groups = CATEGORIES.map((c) => byOrder(all.filter((e) => ((e.data as ServiceData).category ?? 'specialists') === c.id)));
+  const group = groups.find((g) => g.some((e) => e.id === id));
+  if (group) {
+    const at = group.findIndex((e) => e.id === id);
+    const to = at + step;
+    if (to >= 0 && to < group.length) {
+      [group[at], group[to]] = [group[to], group[at]];
+      const db = getDb();
+      let n = 0;
+      for (const e of groups.flat()) {
+        const order = n++;
+        if ((e.data as ServiceData).order !== order) await db.update(entries).set({ data: { ...(e.data as object), order } }).where(eq(entries.id, e.id));
+      }
+      invalidateContent();
+    }
+  }
+  return Astro.redirect(`/admin/services/?moved=${id}#s${id}`);
+}
+const movedId = Number(Astro.url.searchParams.get('moved'));
+const services = all
+  .map((e) => {
+    const data = e.data as ServiceData;
+    return {
+      ...e,
+      category: data.category ?? 'specialists',
+      order: data.order ?? 9999,
+      prices: (data.content?.prices ?? []).reduce((n, g) => n + g.items.length, 0),
+      doctors: links.filter((l) => l.serviceId === e.id).length,
+    };
+  })
+  .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title, 'uk'));
+const hidden = services.filter((s) => s.status !== 'published').length;
+---
+<AdminLayout title="Послуги та ціни" section="services" notice={Astro.url.searchParams.has('deleted') ? 'Послугу видалено.' : undefined}>
+  <a slot="actions" class="adm-btn" href="/admin/services/new/"><Icon name="plus" size={18} /> Додати послугу</a>
+  <p slot="lead">
+    {services.length} {pluralUk(services.length, ['послуга', 'послуги', 'послуг'])}{hidden > 0 && `, з них ${hidden} не на сайті`}.
+    Ціни редагуються всередині послуги й одразу оновлюються всюди на сайті.
+    Стрілки ліворуч змінюють порядок послуг у меню та каталозі.
+  </p>
+
+  <div class="adm-tools">
+    <label class="adm-search">
+      <Icon name="search" size={18} />
+      <input class="adm-input" type="search" id="q" placeholder="Пошук послуги" aria-label="Пошук послуги" autocomplete="off" />
+    </label>
+  </div>
+
+  {CATEGORIES.map((c) => {
+    const items = services.filter((s) => s.category === c.id);
+    return items.length > 0 && (
+      <section class="adm-group" data-group>
+        <h2 class="adm-h2">{c.title}</h2>
+        <div class="adm-panel">
+          <ul class="adm-list">
+            {items.map((s, i) => (
+              <li class:list={['adm-sortable', s.id === movedId && 'is-moved']} id={`s${s.id}`} data-text={s.title.toLowerCase()}>
+                <form method="post" class="adm-sort">
+                  <input type="hidden" name="id" value={s.id} />
+                  <button class="adm-icon" name="move" value="up" disabled={i === 0} aria-label={`Підняти вище: ${s.title}`} title="Вище">↑</button>
+                  <button class="adm-icon" name="move" value="down" disabled={i === items.length - 1} aria-label={`Опустити нижче: ${s.title}`} title="Нижче">↓</button>
+                </form>
+                <a class="adm-item adm-item--plain" href={`/admin/services/${s.id}/`}>
+                  <span>
+                    <span class="adm-item__title" style="display:block">{s.title}</span>
+                    <span class="adm-item__sub" style="display:block">
+                      {s.prices > 0 ? `${s.prices} ${pluralUk(s.prices, ['ціна', 'ціни', 'цін'])}` : 'Цін немає'}
+                      {' — '}
+                      {s.doctors > 0 ? `${s.doctors} ${pluralUk(s.doctors, ['лікар', 'лікарі', 'лікарів'])}` : 'лікарів не вказано'}
+                    </span>
+                  </span>
+                  <span class:list={['adm-status', `adm-status--${s.status}`]}>{STATUS_LABEL[s.status]}</span>
+                  <span class="adm-item__go"><Icon name="chevron-right" size={18} /></span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    );
+  })}
+  <p class="adm-empty" id="empty" hidden>Такої послуги не знайдено. Спробуйте іншу назву.</p>
+</AdminLayout>
+
+<script>
+  const q = document.querySelector<HTMLInputElement>('#q')!;
+  const groups = [...document.querySelectorAll<HTMLElement>('[data-group]')];
+  const empty = document.querySelector<HTMLElement>('#empty')!;
+  q.addEventListener('input', () => {
+    const text = q.value.trim().toLowerCase();
+    let shown = 0;
+    for (const group of groups) {
+      let inGroup = 0;
+      for (const li of group.querySelectorAll<HTMLLIElement>('li')) {
+        li.hidden = Boolean(text) && !li.dataset.text!.includes(text);
+        if (!li.hidden) inGroup++;
+      }
+      group.hidden = inGroup === 0;
+      shown += inGroup;
+    }
+    empty.hidden = shown > 0;
+  });
+</script>

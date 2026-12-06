@@ -1,17 +1,25 @@
 /**
- * Typed access to JSON content (services, doctors, news) and their images.
- * Content files are plain JSON so editors can change text without touching markup.
+ * Typed access to site content (services, doctors, news) and their images.
+ * The content itself comes from the database: src/server/store.ts loads what is visible
+ * right now and hands it over with setContent() before a page is rendered.
  */
 import type { ImageMetadata } from 'astro';
 import { SERVICES, type ServiceMeta } from '@/data/services';
-import { DOCTOR_GROUP, DOCTOR_GROUPS, type DoctorGroupId } from '@/data/doctors';
+import { DEFAULT_HOME, type HomeContent } from '@/data/home';
+import { DEFAULT_ABOUT, type AboutContent } from '@/data/about';
+import { HEADS, type PageHead } from '@/data/heads';
+import { PHONES } from '@/data/site';
+import { DOCTOR_GROUPS, type DoctorGroupId } from '@/data/doctors';
 
 // ——— Block model ———
 export type Block =
   | { t: 'p'; x: string }
   | { t: 'h'; l: number; x: string }
   | { t: 'ul'; items: string[]; ordered?: boolean }
-  | { t: 'img'; src: string; alt: string }
+  | { t: 'img'; src: string; alt: string; caption?: string }
+  /** `href`: "book" opens the booking form, otherwise a page of the site or a full https address. */
+  | { t: 'btn'; label: string; href: string }
+  | { t: 'note'; x: string }
   | { t: 'table'; rows: string[][] };
 
 export type SectionKind = 'text' | 'when' | 'steps' | 'prep' | 'caution' | 'benefits' | 'faq-item' | 'prices' | 'included' | 'cta' | 'faq';
@@ -50,6 +58,12 @@ export interface DoctorContent extends Body {
   seoDescription: string;
   experience: { years: number; over: boolean; label: string } | null;
   summary: string;
+  /** Education and qualification, one fact per item. */
+  education?: string[];
+  /** Ids of the centres (src/data/site.ts) where the doctor sees patients. */
+  locations?: string[];
+  /** Reception hours: seven items, Monday first; an empty one = no reception that day. */
+  schedule?: { days: string[]; note: string };
 }
 
 export interface NewsContent extends Body {
@@ -61,19 +75,126 @@ export interface NewsContent extends Body {
   sourceDateLabel: string;
   order: number;
   cover: string | null;
+  /** Chosen in the admin panel; older items get it from the title. */
+  categoryId?: string;
 }
 
-// ——— Raw imports ———
-const serviceFiles = import.meta.glob<ServiceContent>('/src/content/services/*.json', { eager: true, import: 'default' });
-const doctorFiles = import.meta.glob<DoctorContent>('/src/content/doctors/*.json', { eager: true, import: 'default' });
-const newsFiles = import.meta.glob<NewsContent>('/src/content/news/*.json', { eager: true, import: 'default' });
+export interface PromoContent extends Body {
+  /** One or two sentences for the list and the top of the page. */
+  summary: string;
+  seoDescription: string;
+  /** Service the promo belongs to (slug), if any. */
+  service?: string;
+  cover?: string | null;
+  /** After the end date: disappear from the site (default) or stay as an ended promo. */
+  afterEnd?: 'hide' | 'show';
+}
+export interface Promo extends PromoContent {
+  slug: string;
+  title: string;
+  /** End of the promo, ISO. */
+  endsAt: string | null;
+  /** The end date has passed; the promo stays on the site only as an archive page. */
+  ended: boolean;
+  image?: ImageMetadata;
+}
+
+// ——— Current content (set by src/server/store.ts) ———
+/** What an editor typed for search engines; every field is optional. */
+export interface SeoData {
+  /** Full <title>, used as typed. */
+  title?: string;
+  /** Description for built-in pages (others keep theirs in `seoDescription`). */
+  description?: string;
+  /** Main heading of the page when it should differ from the name. */
+  h1?: string;
+  noindex?: boolean;
+}
+
+/** Booking form settings from the admin panel ("Форма запису"). */
+export interface BookingSettings {
+  /** Mailboxes that receive requests. Used on the server only. */
+  recipients: string[];
+  showDoctor: boolean;
+  showComment: boolean;
+  phoneHint: string;
+  commentHint: string;
+  /** Shown after a request has been sent. */
+  successText: string;
+}
+export const DEFAULT_BOOKING: BookingSettings = {
+  recipients: [],
+  showDoctor: true,
+  showComment: true,
+  phoneHint: 'Адміністратор зателефонує, щоб узгодити час.',
+  commentHint: 'Будь ласка, не описуйте тут діагнози чи результати обстежень — лікар уточнить усе на прийомі.',
+  successText: 'Адміністратор центру зателефонує вам найближчим часом, щоб узгодити час візиту.',
+};
+
+/** Text page created in the admin panel, shown at "/<slug>/". */
+export interface PageContent {
+  slug: string;
+  title: string;
+  summary: string;
+  intro: Block[];
+  sections: Section[];
+  seoDescription: string;
+}
+
+export interface ContentState {
+  booking: BookingSettings;
+  pages: PageContent[];
+  /** Page path ("/news/x/") → its search-engine settings. */
+  seo: Record<string, SeoData>;
+  /** First address of a doctor → the current one, after a rename. */
+  doctorAliases: Record<string, string>;
+  services: Record<string, ServiceContent>;
+  doctors: { slug: string; group: DoctorGroupId; data: DoctorContent }[];
+  news: { slug: string; data: NewsContent }[];
+  promos: Promo[];
+  home: HomeContent;
+  about: AboutContent;
+  heads: Record<string, Partial<PageHead>>;
+}
+let state: ContentState = { booking: DEFAULT_BOOKING, pages: [], seo: {}, doctorAliases: {}, services: {}, doctors: [], news: [], promos: [], home: DEFAULT_HOME, about: DEFAULT_ABOUT, heads: {} };
+let doctorCache: Doctor[] | null = null;
+let newsCache: NewsItem[] | null = null;
+
+export function setContent(next: ContentState) {
+  state = next;
+  doctorCache = null;
+  newsCache = null;
+}
+
+export const getBookingSettings = (): BookingSettings => state.booking;
+
+export const getPages = (): PageContent[] => state.pages;
+export const getPage = (slug: string) => state.pages.find((p) => p.slug === slug);
+export const pageUrl = (slug: string) => `/${slug}/`;
+
+const NO_SEO: SeoData = {};
+/** Search-engine settings of the page at this path (empty object when nothing was set). */
+export const getSeo = (pathname: string): SeoData => state.seo[pathname] ?? NO_SEO;
+/** Paths editors closed from search engines. */
+export const hiddenFromSearch = () => new Set(Object.entries(state.seo).filter(([, s]) => s.noindex).map(([path]) => path));
+
+const EMPTY_BODY = { intro: [], sections: [], faq: [], prices: [] };
+const EMPTY_SERVICE: ServiceContent = {
+  source: '', seoTitle: '', seoDescription: '', sourceLead: '', cover: null, locationsMentioned: [], ...EMPTY_BODY,
+};
 
 const imageFiles = import.meta.glob<ImageMetadata>('/src/assets/**/*.{jpg,jpeg,png,webp}', { eager: true, import: 'default' });
 
-const slugOf = (path: string) => path.split('/').pop()!.replace(/\.json$/, '');
+/** Photos uploaded in the admin panel are stored as "<id>-<width>x<height>.webp" (see src/server/uploads.ts). */
+/** A photo uploaded in the admin panel (as opposed to one shipped with the site). */
+export const isUpload = (file: string | null | undefined) => Boolean(file && UPLOADED.test(file));
+const UPLOADED = /^[a-z0-9]{16}-(\d{1,5})x(\d{1,5})\.webp$/;
 
+/** Image by the name kept in an entry: a file from src/assets (demo content) or an uploaded photo. */
 export function getImage(dir: 'services' | 'doctors' | 'news' | 'site', file: string | null | undefined): ImageMetadata | undefined {
   if (!file) return undefined;
+  const size = UPLOADED.exec(file);
+  if (size) return { src: `/media/${file}`, width: Number(size[1]), height: Number(size[2]), format: 'webp' };
   return imageFiles[`/src/assets/${dir}/${file}`];
 }
 
@@ -84,11 +205,12 @@ export interface Service extends ServiceMeta {
 }
 
 export function getServices(): Service[] {
-  return SERVICES.map((meta) => {
-    const content = serviceFiles[`/src/content/services/${meta.slug}.json`];
-    if (!content) throw new Error(`Missing content file for service "${meta.slug}"`);
-    return { ...meta, content, cover: getImage('services', content.cover) };
-  });
+  return SERVICES.map((meta) => toService(meta, state.services[meta.slug]));
+}
+/** A service created in the admin panel has only what its editor fills in — the rest stays empty. */
+export function toService(meta: ServiceMeta, saved?: Partial<ServiceContent>): Service {
+  const content = { ...EMPTY_SERVICE, ...saved };
+  return { ...meta, content, cover: getImage('services', content.cover) };
 }
 
 export const getService = (slug: string) => getServices().find((s) => s.slug === slug);
@@ -109,28 +231,31 @@ const shortName = (full: string) => {
   return [last, first && `${first[0]}.`, middle && `${middle[0]}.`].filter(Boolean).join(' ');
 };
 
-let doctorCache: Doctor[] | null = null;
+export function toDoctor(slug: string, group: DoctorGroupId, data: DoctorContent, services: string[]): Doctor {
+  return {
+    ...EMPTY_BODY,
+    ...data,
+    slug,
+    group,
+    groupTitle: (DOCTOR_GROUPS.find((g) => g.id === group) ?? DOCTOR_GROUPS.at(-1)!).title,
+    image: getImage('doctors', data.photo),
+    services,
+    shortName: shortName(data.name),
+  };
+}
+
 export function getDoctors(): Doctor[] {
   if (doctorCache) return doctorCache;
-  doctorCache = Object.entries(doctorFiles)
-    .map(([path, data]) => {
-      const slug = slugOf(path);
-      const group = DOCTOR_GROUP[slug] ?? 'other';
-      return {
-        ...data,
-        slug,
-        group,
-        groupTitle: DOCTOR_GROUPS.find((g) => g.id === group)!.title,
-        image: getImage('doctors', data.photo),
-        services: SERVICES.filter((s) => s.doctors.includes(slug)).map((s) => s.slug),
-        shortName: shortName(data.name),
-      };
-    })
+  doctorCache = state.doctors
+    .map(({ slug, group, data }) => toDoctor(slug, group, data, SERVICES.filter((s) => s.doctors.includes(slug)).map((s) => s.slug)))
     .sort((a, b) => a.name.localeCompare(b.name, 'uk'));
   return doctorCache;
 }
 
-export const getDoctor = (slug: string) => getDoctors().find((d) => d.slug === slug);
+export const getDoctor = (slug: string) => {
+  const current = state.doctorAliases[slug] ?? slug;
+  return getDoctors().find((d) => d.slug === current);
+};
 export const doctorUrl = (slug: string) => `/doctors/${slug}/`;
 export const doctorsFor = (slugs: string[]) =>
   slugs.map((s) => getDoctor(s)).filter((d): d is Doctor => Boolean(d));
@@ -162,20 +287,56 @@ const newsCategoryOf = (slug: string, title: string): NewsCategory => {
   return NEWS_CATEGORIES[2];
 };
 
+export function toNewsItem(slug: string, raw: NewsContent): NewsItem {
+  const data = { ...EMPTY_BODY, ...raw };
+  const firstP = [...data.intro, ...data.sections.flatMap((s) => s.blocks)].find((b) => b.t === 'p') as { x: string } | undefined;
+  return {
+    ...data,
+    slug,
+    category: NEWS_CATEGORIES.find((c) => c.id === data.categoryId) ?? newsCategoryOf(slug, data.title),
+    image: getImage('news', data.cover),
+    excerpt: firstP ? truncate(firstP.x, 190) : '',
+  };
+}
+
 export function getNews(): NewsItem[] {
-  return Object.entries(newsFiles)
-    .map(([path, data]) => {
-      const slug = slugOf(path);
-      const firstP = [...data.intro, ...data.sections.flatMap((s) => s.blocks)].find((b) => b.t === 'p') as { x: string } | undefined;
-      return {
-        ...data,
-        slug,
-        category: newsCategoryOf(slug, data.title),
-        image: getImage('news', data.cover),
-        excerpt: firstP ? truncate(firstP.x, 190) : '',
-      };
-    })
+  newsCache ??= state.news
+    .map(({ slug, data }) => toNewsItem(slug, data))
     .sort((a, b) => (b.published.localeCompare(a.published)) || a.order - b.order);
+  return newsCache;
+}
+
+// ——— Home page ———
+export const getHome = (): HomeContent => state.home;
+export const getAbout = (): AboutContent => state.about;
+/** Heading texts of a built-in list page: what the editor saved over the defaults. */
+export const getHead = (path: string): PageHead => ({ ...HEADS[path]?.defaults, ...state.heads[path] } as PageHead);
+/** Photo of a home section: "site/file.jpg" for the ones shipped with the site, a bare name for uploads. */
+export function homeImage(value: string | null | undefined) {
+  if (!value) return undefined;
+  const [dir, file] = value.includes('/') ? value.split('/') : ['site', value];
+  return getImage(dir as 'site' | 'services', file);
+}
+/** Values for the {…} marks in home page texts. */
+export const homeVars = () => ({
+  'лікарів': getDoctors().length,
+  'спеціалістів': pluralUk(getDoctors().length, ['спеціаліст', 'спеціалісти', 'спеціалістів']),
+  'послуг': SERVICES.length,
+  'напрямів': SERVICES.filter((s) => s.category !== 'support').length,
+  'телефон': PHONES.main.display,
+});
+
+// ——— Promos ———
+/** Running promos, the one ending soonest first. */
+export const getPromos = (): Promo[] => state.promos.filter((p) => !p.ended);
+/** Promos that ended but were left on the site, the latest first. */
+export const getEndedPromos = (): Promo[] => state.promos.filter((p) => p.ended).reverse();
+export const getPromo = (slug: string) => state.promos.find((p) => p.slug === slug);
+export const promoUrl = (slug: string) => `/promo/${slug}/`;
+/** "до 31 грудня 2026 р." in Kyiv time. */
+export function formatPromoEnd(iso: string | null, prefix = 'до ') {
+  if (!iso) return '';
+  return `${prefix}${new Intl.DateTimeFormat('uk-UA', { timeZone: 'Europe/Kyiv', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso))}`;
 }
 
 export const newsUrl = (slug: string) => `/news/${slug}/`;
@@ -185,7 +346,7 @@ const MONTHS = ['січень', 'лютий', 'березень', 'квітен�
 export function formatPublished(iso: string) {
   const [y, m] = iso.split('-');
   if (!m) return `${y} рік`;
-  const month = MONTHS[Number(m) - 1];
+  const month = MONTHS[Number(m) - 1] ?? '';
   return `${month.charAt(0).toUpperCase()}${month.slice(1)} ${y}`;
 }
 

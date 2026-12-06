@@ -11,18 +11,15 @@ import PriceList from '@/components/ui/PriceList.astro';
 import DoctorCard from '@/components/cards/DoctorCard.astro';
 import ContentSections from '@/components/sections/ContentSections.astro';
 import BookingSection from '@/components/sections/BookingSection.astro';
-import { getServices, doctorsFor, getImage, blocksToText, truncate, doctorUrl, prettySpecialty, pluralUk, type Service } from '@/lib/content';
+import { isUpload, getService, doctorsFor, getImage, blocksToText, truncate, doctorUrl, prettySpecialty, pluralUk, getSeo } from '@/lib/content';
 import { groupSections, tocLabel } from '@/lib/sections';
 import { categoryById, serviceBySlug, serviceUrl } from '@/data/services';
 import { LOCATIONS, PHONES, SITE, mapsDirections } from '@/data/site';
 import { faqSchema, serviceSchema } from '@/lib/schema';
 
-export function getStaticPaths() {
-  return getServices().map((service) => ({ params: { slug: service.slug }, props: { service } }));
-}
-
-interface Props { service: Service }
-const { service: s } = Astro.props;
+// Astro.locals.preview is set by /admin/preview/… for a signed-in editor.
+const s = Astro.locals.preview?.service ?? getService(Astro.params.slug ?? '');
+if (!s) return new Response(null, { status: 404 });
 const c = s.content;
 const site = Astro.site!;
 const cat = categoryById(s.category);
@@ -37,7 +34,8 @@ const showDoctorsInHeader = ['consultation', 'surgery', 'kids'].includes(s.layou
 const headerImage = s.layout === 'kids' && !showDoctorsInHeader ? kidsSign : s.cover;
 const isImaging = s.layout === 'imaging' || s.layout === 'diagnostic' || s.layout === 'lab';
 
-const intro = c.intro.filter((b) => b.t !== 'img');
+// Pictures of the imported page repeat the cover; the ones an editor added stay.
+const intro = c.intro.filter((b) => b.t !== 'img' || isUpload(b.src));
 const priceCount = c.prices.reduce((n, g) => n + g.items.length, 0);
 
 const toc = [
@@ -72,7 +70,7 @@ if (c.faq.length) schemas.push(faqSchema(c.faq.map((f) => ({ q: f.q, a: blocksTo
       <div class="svc-hero__grid">
         <div class="svc-hero__copy">
           <p class="eyebrow"><a href={`/services/#${cat.id}`}>{cat.title}</a></p>
-          <h1 class="svc-hero__title">{s.title}</h1>
+          <h1 class="svc-hero__title">{(Astro.locals.preview?.seo ?? getSeo(Astro.url.pathname)).h1 ?? s.title}</h1>
           <p class="lead svc-hero__lead">{s.summary}</p>
 
           <ul role="list" class="svc-hero__meta">

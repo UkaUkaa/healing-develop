@@ -1,42 +1,39 @@
 /**
- * Booking transport adapter — the only place that knows how a request leaves the browser.
- *
- * Demo mode (default, PUBLIC_BOOKING_ENDPOINT empty): nothing is sent or stored; we only simulate latency.
- * Production: set PUBLIC_BOOKING_ENDPOINT (e.g. /api/booking.php, a CRM webhook) and rebuild.
- * The endpoint receives JSON `BookingPayload` and must answer 2xx (optionally `{ ok: true }`).
+ * Booking transport — the only place that knows how a request leaves the browser.
+ * The site's own server (src/pages/api/booking.ts) checks the request again and passes it on by e-mail.
+ * It answers `demo: true` when mail is not set up there: nothing was sent, and the form says so.
  */
 
 export interface BookingPayload {
   name: string;
   phone: string; // normalised: +380XXXXXXXXX
   service: string; // slug or "unsure"
-  serviceTitle: string;
   doctor?: string;
-  doctorName?: string;
   comment?: string;
+  consent: boolean;
   page: string;
   source?: string;
+  /** Hidden field that only robots fill in. */
+  website?: string;
 }
 
-export type BookingResult = { ok: true; demo: boolean } | { ok: false; message: string };
+export type BookingResult =
+  | { ok: true; demo: boolean }
+  | { ok: false; message: string; errors?: Record<string, string> };
 
-const ENDPOINT: string = import.meta.env.PUBLIC_BOOKING_ENDPOINT ?? '';
+const ENDPOINT = '/api/booking/';
+const FALLBACK = 'Не вдалося надіслати заявку. Спробуйте ще раз або зателефонуйте нам.';
 
 export async function submitBooking(payload: BookingPayload): Promise<BookingResult> {
-  if (!ENDPOINT) {
-    // Demo: simulate a network round-trip. The payload is intentionally discarded.
-    await new Promise((r) => setTimeout(r, 900));
-    return { ok: true, demo: true };
-  }
-
   try {
     const res = await fetch(ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(payload),
     });
-    if (!res.ok) return { ok: false, message: 'Сервер не прийняв заявку. Спробуйте ще раз або зателефонуйте нам.' };
-    return { ok: true, demo: false };
+    const body = await res.json().catch(() => null) as { ok?: boolean; demo?: boolean; message?: string; errors?: Record<string, string> } | null;
+    if (res.ok && body?.ok) return { ok: true, demo: Boolean(body.demo) };
+    return { ok: false, message: body?.message || FALLBACK, errors: body?.errors };
   } catch {
     return { ok: false, message: 'Немає з’єднання. Перевірте інтернет або зателефонуйте нам.' };
   }

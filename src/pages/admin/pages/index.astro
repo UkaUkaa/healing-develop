@@ -1,0 +1,68 @@
+---
+import AdminLayout from '@/components/admin/AdminLayout.astro';
+import Icon from '@/components/ui/Icon.astro';
+import { listEntries } from '@/server/entries';
+import { visibility } from '@/server/admin';
+import { seedPages, SYSTEM_PAGES } from '@/server/pages';
+
+export const prerender = false;
+
+await seedPages();
+const all = await listEntries('page');
+const own = all.filter((p) => !(p.data as { system?: string }).system);
+const builtIn = SYSTEM_PAGES.map((s) => ({ ...s, entry: all.find((p) => p.slug === s.key && (p.data as { system?: string }).system) })).filter((s) => s.entry);
+const q = Astro.url.searchParams;
+---
+<AdminLayout title="Сторінки" section="pages" notice={q.has('deleted') ? 'Сторінку видалено.' : undefined}>
+  <p slot="lead">Текстові сторінки на кшталт «Політика конфіденційності» або «Вакансії», а також назви й описи основних сторінок сайту для Google.</p>
+  <a slot="actions" class="adm-btn" href="/admin/pages/new/"><Icon name="plus" size={18} /> Додати сторінку</a>
+
+  <section class="adm-group">
+    <h2 class="adm-h2">Текстові сторінки</h2>
+    <div class="adm-panel">
+      {own.length === 0 ? <p class="adm-empty">Текстових сторінок ще немає. Додайте першу — вона отримає власну адресу на сайті.</p> : (
+        <ul class="adm-list">
+          {own.map((p) => {
+            const v = visibility({ status: p.status, publishAt: p.publishAt, expiresAt: null });
+            return (
+              <li>
+                <a class="adm-item adm-item--plain" href={`/admin/pages/${p.id}/`}>
+                  <span>
+                    <span class="adm-item__title" style="display:block">{p.title}</span>
+                    <span class="adm-item__sub" style="display:block">/{p.slug}/{(p.data as { inFooter?: boolean }).inFooter && ' — є в підвалі сайту'}</span>
+                  </span>
+                  <span class:list={['adm-status', `adm-status--${v.key}`]}>{v.label}</span>
+                  <span class="adm-item__go"><Icon name="chevron-right" size={18} /></span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  </section>
+
+  <section class="adm-group">
+    <h2 class="adm-h2">Основні сторінки сайту</h2>
+    <p class="adm-hint" style="margin-bottom: var(--s-3)">Їхній вигляд є частиною дизайну. Тут можна змінити, як їх показує Google: назву, опис, показ у пошуку.</p>
+    <div class="adm-panel">
+      <ul class="adm-list">
+        {builtIn.map((s) => {
+          const seo = (s.entry!.data as { seo?: { title?: string; noindex?: boolean }; seoDescription?: string });
+          const changed = Boolean(seo.seo?.title || seo.seoDescription);
+          return (
+            <li>
+              <a class="adm-item adm-item--plain" href={`/admin/pages/${s.entry!.id}/`}>
+                <span>
+                  <span class="adm-item__title" style="display:block">{s.name}</span>
+                  <span class="adm-item__sub" style="display:block">{s.path}{changed && ' — назву або опис змінено'}{seo.seo?.noindex && ' — приховано від пошуку'}</span>
+                </span>
+                <span class="adm-item__go"><Icon name="chevron-right" size={18} /></span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  </section>
+</AdminLayout>

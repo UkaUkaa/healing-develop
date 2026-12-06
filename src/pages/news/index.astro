@@ -3,6 +3,11 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import Breadcrumbs from '@/components/navigation/Breadcrumbs.astro';
 import NewsCard from '@/components/cards/NewsCard.astro';
 import { getNews, NEWS_CATEGORIES } from '@/lib/content';
+import { getHead, homeVars } from '@/lib/content';
+import { rich } from '@/lib/rich';
+
+const head = getHead('/news/');
+const vars = homeVars();
 
 const news = getNews();
 const [featured, ...rest] = news;
@@ -20,7 +25,7 @@ const crumbs = [
   <div class="container nw">
     <Breadcrumbs items={crumbs} />
     <header class="nw__head">
-      <h1>Новини</h1>
+      <h1 set:html={rich(head.title, vars)} />
       <div class="nw__filters" role="group" aria-label="Категорії">
         <button type="button" class="nw__chip" aria-pressed="true" data-news-cat="all">Усі <span class="tabular">{news.length}</span></button>
         {cats.map((c) => (

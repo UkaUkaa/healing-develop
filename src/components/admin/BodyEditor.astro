@@ -1,0 +1,399 @@
+---
+/**
+ * Text editor for articles and page texts: paragraphs, headings, lists, and three ready-made blocks an editor
+ * can drop anywhere — a photo, a button and a highlighted note. Their look is fixed by the site design.
+ * Images and tables of imported pages cannot be edited here; they show as a grey placeholder that keeps their place.
+ */
+import type { Block } from '@/lib/content';
+
+interface Props { name: string; blocks: Block[]; label: string; hint?: string }
+const { name, blocks, label, hint } = Astro.props;
+---
+<div class="adm-field adm-body" data-body-editor>
+  <span class="adm-label" id={`${name}-label`}>{label}</span>
+  <div class="adm-body__frame">
+    <div class="adm-body__tools" role="toolbar" aria-label="Оформлення тексту">
+      <button type="button" data-cmd="paragraph">Звичайний текст</button>
+      <button type="button" data-cmd="h2">Заголовок</button>
+      <button type="button" data-cmd="h3">Підзаголовок</button>
+      <button type="button" data-cmd="h4">Малий заголовок</button>
+      <span class="adm-body__sep" aria-hidden="true"></span>
+      <button type="button" data-cmd="bullet">Список</button>
+      <button type="button" data-cmd="ordered">Нумерований список</button>
+      <span class="adm-body__sep" aria-hidden="true"></span>
+      <button type="button" data-cmd="image">+ Фото</button>
+      <button type="button" data-cmd="button">+ Кнопка</button>
+      <button type="button" data-cmd="note">Виноска</button>
+      <span class="adm-body__sep" aria-hidden="true"></span>
+      <button type="button" data-cmd="undo" title="Скасувати" aria-label="Скасувати">↶</button>
+      <button type="button" data-cmd="redo" title="Повернути" aria-label="Повернути">↷</button>
+    </div>
+    <div class="adm-body__text" data-mount aria-labelledby={`${name}-label`}></div>
+  </div>
+  <span class="adm-hint">{hint} Фото або кнопку в тексті можна змінити: клацніть двічі.</span>
+
+  <dialog class="adm-dialog" data-dialog="image" aria-labelledby={`${name}-img-t`}>
+    <h3 id={`${name}-img-t`}>Фото в тексті</h3>
+    <div class="adm-fields">
+      <div class="adm-field">
+        <label for={`${name}-img-file`}>Файл</label>
+        <input class="adm-file" id={`${name}-img-file`} type="file" accept="image/jpeg,image/png,image/webp" data-f="file" />
+        <span class="adm-hint" data-f="file-hint">JPG, PNG або WebP до 15 МБ. Фото саме зменшиться до потрібного розміру.</span>
+      </div>
+      <div class="adm-field">
+        <label for={`${name}-img-alt`}>Що на фото</label>
+        <input class="adm-input" id={`${name}-img-alt`} maxlength="200" data-f="alt" placeholder="Наприклад: кабінет МРТ" />
+        <span class="adm-hint">Короткий опис для пошукових систем і людей, які не бачать зображення.</span>
+      </div>
+      <div class="adm-field">
+        <label for={`${name}-img-cap`}>Підпис під фото</label>
+        <input class="adm-input" id={`${name}-img-cap`} maxlength="300" data-f="caption" />
+        <span class="adm-hint">Необов’язково.</span>
+      </div>
+      <p class="adm-dialog__error" role="alert" data-error hidden></p>
+    </div>
+    <div class="adm-dialog__actions">
+      <button type="button" class="adm-btn" data-ok>Додати фото</button>
+      <button type="button" class="adm-btn adm-btn--quiet" data-cancel>Скасувати</button>
+      <button type="button" class="adm-link adm-link--danger" data-remove hidden>Прибрати з тексту</button>
+    </div>
+  </dialog>
+
+  <dialog class="adm-dialog" data-dialog="button" aria-labelledby={`${name}-btn-t`}>
+    <h3 id={`${name}-btn-t`}>Кнопка в тексті</h3>
+    <div class="adm-fields">
+      <div class="adm-field">
+        <label for={`${name}-btn-label`}>Напис на кнопці</label>
+        <input class="adm-input" id={`${name}-btn-label`} maxlength="60" data-f="label" placeholder="Записатися на прийом" />
+      </div>
+      <fieldset class="adm-choice">
+        <legend>Що відбувається після натискання</legend>
+        <label><input type="radio" name={`${name}-btn-kind`} value="book" data-f="kind" /> <b>Відкривається форма запису</b></label>
+        <label><input type="radio" name={`${name}-btn-kind`} value="page" data-f="kind" /> <b>Відкривається сторінка цього сайту</b></label>
+        <label><input type="radio" name={`${name}-btn-kind`} value="url" data-f="kind" /> <b>Відкривається інша адреса в інтернеті</b></label>
+      </fieldset>
+      <div class="adm-field" data-for="page" hidden>
+        <label for={`${name}-btn-page`}>Сторінка</label>
+        <select class="adm-select" id={`${name}-btn-page`} data-f="page"></select>
+      </div>
+      <div class="adm-field" data-for="url" hidden>
+        <label for={`${name}-btn-url`}>Адреса</label>
+        <input class="adm-input" id={`${name}-btn-url`} maxlength="300" data-f="url" placeholder="https://…" spellcheck="false" autocapitalize="off" />
+        <span class="adm-hint">Відкриється в новій вкладці.</span>
+      </div>
+      <p class="adm-dialog__error" role="alert" data-error hidden></p>
+    </div>
+    <div class="adm-dialog__actions">
+      <button type="button" class="adm-btn" data-ok>Додати кнопку</button>
+      <button type="button" class="adm-btn adm-btn--quiet" data-cancel>Скасувати</button>
+      <button type="button" class="adm-link adm-link--danger" data-remove hidden>Прибрати з тексту</button>
+    </div>
+  </dialog>
+  <input type="hidden" name={name} value={JSON.stringify(blocks)} />
+</div>
+
+<script>
+  import { Editor, Node, type JSONContent } from '@tiptap/core';
+  import StarterKit from '@tiptap/starter-kit';
+
+  type Block =
+    | { t: 'p'; x: string }
+    | { t: 'h'; l: number; x: string }
+    | { t: 'ul'; items: string[]; ordered?: boolean }
+    | { t: 'img'; src: string; alt?: string; caption?: string }
+    | { t: 'btn'; label: string; href: string }
+    | { t: 'note'; x: string }
+    | { t: 'table'; [key: string]: unknown };
+
+  const UPLOADED = /^[a-z0-9]{16}-\d{1,5}x\d{1,5}\.webp$/;
+  const isOwnImage = (b: Block) => b.t === 'img' && UPLOADED.test(b.src);
+  const whereTo = (href: string) => (href === 'book' ? 'відкриває форму запису' : `веде на ${href}`);
+
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const text = (node: JSONContent): string => node.text ?? (node.content ?? []).map(text).join('');
+
+  const toHtml = (blocks: Block[]) => blocks.map((b) => {
+    if (b.t === 'p') return `<p>${esc(b.x)}</p>`;
+    if (b.t === 'h') { const l = b.l === 3 || b.l === 4 ? b.l : 2; return `<h${l}>${esc(b.x)}</h${l}>`; }
+    if (b.t === 'ul') { const tag = b.ordered ? 'ol' : 'ul'; return `<${tag}>${b.items.map((i) => `<li><p>${esc(i)}</p></li>`).join('')}</${tag}>`; }
+    if (b.t === 'img') return `<figure data-img="${esc(b.src)}" data-alt="${esc(b.alt ?? '')}" data-caption="${esc(b.caption ?? '')}"></figure>`;
+    if (b.t === 'btn') return `<div data-btn="${esc(b.href)}" data-label="${esc(b.label)}"></div>`;
+    if (b.t === 'note') return `<aside data-note>${esc(b.x)}</aside>`;
+    return '';
+  }).join('');
+
+  /** A photo uploaded here. Shown as it is; alt text and caption are changed in the dialog. */
+  const Figure = Node.create({
+    name: 'figure',
+    group: 'block',
+    atom: true,
+    selectable: true,
+    draggable: true,
+    addAttributes() {
+      return {
+        src: { default: '', parseHTML: (el) => el.getAttribute('data-img') ?? '' },
+        alt: { default: '', parseHTML: (el) => el.getAttribute('data-alt') ?? '' },
+        caption: { default: '', parseHTML: (el) => el.getAttribute('data-caption') ?? '' },
+      };
+    },
+    parseHTML() { return [{ tag: 'figure[data-img]' }]; },
+    renderHTML({ node }) {
+      const { src, alt, caption } = node.attrs;
+      return ['figure', { 'data-img': src, 'data-alt': alt, 'data-caption': caption, class: 'adm-body__fig', contenteditable: 'false' },
+        ['img', { src: `/media/${src}`, alt: '' }],
+        ['figcaption', {}, caption || (alt ? `Опис: ${alt}` : 'Без підпису')]];
+    },
+  });
+
+  /** A button: its text and where it leads. */
+  const Cta = Node.create({
+    name: 'cta',
+    group: 'block',
+    atom: true,
+    selectable: true,
+    draggable: true,
+    addAttributes() {
+      return {
+        href: { default: 'book', parseHTML: (el) => el.getAttribute('data-btn') ?? 'book' },
+        label: { default: '', parseHTML: (el) => el.getAttribute('data-label') ?? '' },
+      };
+    },
+    parseHTML() { return [{ tag: 'div[data-btn]' }]; },
+    renderHTML({ node }) {
+      const { href, label } = node.attrs;
+      return ['div', { 'data-btn': href, 'data-label': label, class: 'adm-body__cta', contenteditable: 'false' },
+        ['span', { class: 'adm-body__btn' }, label], ['small', {}, `Кнопка — ${whereTo(href)}`]];
+    },
+  });
+
+  /** A highlighted note: plain text typed right in place. */
+  const Note = Node.create({
+    name: 'note',
+    group: 'block',
+    content: 'text*',
+    marks: '',
+    defining: true,
+    parseHTML() { return [{ tag: 'aside[data-note]' }]; },
+    renderHTML() { return ['aside', { 'data-note': '', class: 'adm-body__note' }, 0]; },
+  });
+
+  /** Stand-in for a block the editor cannot show. It only remembers which one it is. */
+  const Kept = Node.create({
+    name: 'kept',
+    group: 'block',
+    atom: true,
+    selectable: true,
+    draggable: true,
+    addAttributes() {
+      return {
+        i: { default: 0, parseHTML: (el) => Number(el.getAttribute('data-kept')) },
+        label: { default: '', parseHTML: (el) => el.textContent ?? '' },
+      };
+    },
+    parseHTML() { return [{ tag: 'div[data-kept]' }]; },
+    renderHTML({ node }) { return ['div', { 'data-kept': String(node.attrs.i), class: 'adm-body__kept', contenteditable: 'false' }, node.attrs.label]; },
+  });
+
+  const toBlocks = (doc: JSONContent, kept: Block[]): Block[] => (doc.content ?? []).flatMap((n): Block[] => {
+    if (n.type === 'kept') return kept[n.attrs?.i] ? [kept[n.attrs?.i]] : [];
+    if (n.type === 'figure') return [{ t: 'img', src: n.attrs?.src, alt: n.attrs?.alt ?? '', ...(n.attrs?.caption ? { caption: n.attrs.caption } : {}) }];
+    if (n.type === 'cta') return [{ t: 'btn', label: n.attrs?.label ?? '', href: n.attrs?.href ?? 'book' }];
+    if (n.type === 'note') return [{ t: 'note', x: text(n) }];
+    if (n.type === 'paragraph') return [{ t: 'p', x: text(n) }];
+    if (n.type === 'heading') return [{ t: 'h', l: n.attrs?.level === 3 || n.attrs?.level === 4 ? n.attrs.level : 2, x: text(n) }];
+    if (n.type === 'bulletList' || n.type === 'orderedList') {
+      return [{ t: 'ul', items: (n.content ?? []).map(text), ...(n.type === 'orderedList' ? { ordered: true } : {}) }];
+    }
+    return [];
+  });
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-body-editor]')) {
+    const field = root.querySelector<HTMLInputElement>('input[type=hidden]')!;
+    const initial: Block[] = JSON.parse(field.value || '[]');
+    // Blocks the editor cannot show (images, tables) become placeholders and go back untouched on save.
+    const kept = initial.filter((b) => (b.t === 'img' && !isOwnImage(b)) || b.t === 'table');
+    const html = toHtml(initial.map((b): Block => {
+      const i = kept.indexOf(b);
+      return i < 0 ? b : { t: 'p', x: `\u0000${i}` };
+    })).replace(/<p>\u0000(\d+)<\/p>/g, (_, i) => {
+      const b = kept[Number(i)];
+      const label = b.t === 'img' ? `Зображення${b.alt ? `: ${b.alt}` : ''}` : 'Таблиця';
+      return `<div data-kept="${i}">${esc(`${label} — тут не редагується, але залишиться на сторінці`)}</div>`;
+    });
+
+    const editor = new Editor({
+      element: root.querySelector<HTMLElement>('[data-mount]')!,
+      extensions: [Kept, Figure, Cta, Note, StarterKit.configure({
+        heading: { levels: [2, 3, 4] },
+        bold: false, italic: false, strike: false, underline: false, code: false, codeBlock: false,
+        blockquote: false, horizontalRule: false, link: false, hardBreak: false,
+      })],
+      content: html,
+      onUpdate: ({ editor }) => {
+        field.value = JSON.stringify(toBlocks(editor.getJSON(), kept));
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      },
+      onSelectionUpdate: mark,
+      onTransaction: mark,
+    });
+
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-cmd]')];
+    function mark() {
+      if (!editor) return;
+      const active: Record<string, boolean> = {
+        paragraph: editor.isActive('paragraph') && !editor.isActive('bulletList') && !editor.isActive('orderedList'),
+        note: editor.isActive('note'),
+        h2: editor.isActive('heading', { level: 2 }),
+        h3: editor.isActive('heading', { level: 3 }),
+        h4: editor.isActive('heading', { level: 4 }),
+        bullet: editor.isActive('bulletList'),
+        ordered: editor.isActive('orderedList'),
+      };
+      for (const b of buttons) if (b.dataset.cmd! in active) b.setAttribute('aria-pressed', String(active[b.dataset.cmd!]));
+    }
+    for (const b of buttons) {
+      // Keep the cursor where it is: a toolbar button must not take focus away from the text.
+      b.addEventListener('mousedown', (e) => e.preventDefault());
+      b.addEventListener('click', () => {
+        const chain = editor.chain().focus();
+        ({
+          paragraph: () => chain.setParagraph().run(),
+          h2: () => chain.toggleHeading({ level: 2 }).run(),
+          h3: () => chain.toggleHeading({ level: 3 }).run(),
+          h4: () => chain.toggleHeading({ level: 4 }).run(),
+          bullet: () => chain.toggleBulletList().run(),
+          ordered: () => chain.toggleOrderedList().run(),
+          image: () => { openImage(); return true; },
+          button: () => { openButton(); return true; },
+          note: () => (editor.isActive('note') ? chain.setParagraph().run() : chain.setNode('note').run()),
+          undo: () => chain.undo().run(),
+          redo: () => chain.redo().run(),
+        } as Record<string, () => boolean>)[b.dataset.cmd!]?.();
+      });
+    }
+    mark();
+
+    // ——— Dialogs for the photo and the button ———
+    // They live inside the page form, so they have no form of their own: Enter must not save the whole page.
+    const dialog = (kind: string) => {
+      const el = root.querySelector<HTMLDialogElement>(`[data-dialog="${kind}"]`)!;
+      const f = <T extends HTMLElement = HTMLInputElement>(key: string) => el.querySelector<T>(`[data-f="${key}"]`)!;
+      const error = el.querySelector<HTMLElement>('[data-error]')!;
+      const fail = (message: string) => { error.textContent = message; error.hidden = false; };
+      el.querySelector('[data-cancel]')!.addEventListener('click', () => el.close());
+      el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'BUTTON') { e.preventDefault(); ok.click(); } });
+      // Typing in the dialog is not a change of the page yet.
+      el.addEventListener('input', (e) => e.stopPropagation());
+      const ok = el.querySelector<HTMLButtonElement>('[data-ok]')!;
+      const remove = el.querySelector<HTMLButtonElement>('[data-remove]')!;
+      remove.addEventListener('click', () => { editor.chain().focus().deleteSelection().run(); el.close(); });
+      const open = (editing: boolean, okText: string) => { error.hidden = true; remove.hidden = !editing; ok.textContent = okText; ok.disabled = false; el.showModal(); };
+      return { el, f, fail, ok, open };
+    };
+    /** The selected photo or button, if the cursor is on one. */
+    const selected = (type: string) => {
+      const node = (editor.state.selection as { node?: { type: { name: string }; attrs: Record<string, string> } }).node;
+      return node?.type.name === type ? node.attrs : null;
+    };
+    const put = (type: string, attrs: Record<string, string>, editing: boolean) => {
+      if (editing) return editor.chain().focus().updateAttributes(type, attrs).run();
+      // A new block goes below the paragraph (or photo, or list) the cursor is in; an empty paragraph is replaced by it.
+      const { $from, $to } = editor.state.selection;
+      const emptyLine = $from.depth === 1 && $from.parent.type.name === 'paragraph' && $from.parent.content.size === 0;
+      const at = emptyLine ? { from: $from.before(1), to: $from.after(1) } : $to.depth ? $to.after(1) : $to.pos;
+      // An empty line follows, with the cursor in it: the editor can keep typing or add the next block.
+      return editor.chain().focus().insertContentAt(at, [{ type, attrs }, { type: 'paragraph' }]).run();
+    };
+
+    const img = dialog('image');
+    let imgEditing = false;
+    function openImage() {
+      const now = selected('figure');
+      imgEditing = Boolean(now);
+      img.f('file').value = '';
+      img.f('alt').value = now?.alt ?? '';
+      img.f('caption').value = now?.caption ?? '';
+      img.f<HTMLElement>('file-hint').textContent = now
+        ? 'Залиште порожнім, щоб не міняти фото, або виберіть інше.'
+        : 'JPG, PNG або WebP до 15 МБ. Фото саме зменшиться до потрібного розміру.';
+      img.open(imgEditing, imgEditing ? 'Зберегти' : 'Додати фото');
+    }
+    img.ok.addEventListener('click', async () => {
+      const file = img.f('file').files?.[0];
+      let src = selected('figure')?.src ?? '';
+      if (!file && !imgEditing) return img.fail('Виберіть файл із фото.');
+      if (file) {
+        img.ok.disabled = true;
+        img.ok.textContent = 'Завантажуємо…';
+        const body = new FormData();
+        body.set('file', file);
+        const res = await fetch('/admin/upload/', { method: 'POST', body }).then((r) => r.json()).catch(() => null) as { ok: boolean; file?: string; error?: string } | null;
+        img.ok.disabled = false;
+        img.ok.textContent = imgEditing ? 'Зберегти' : 'Додати фото';
+        if (!res?.ok || !res.file) return img.fail(res?.error ?? 'Не вдалося завантажити фото. Перевірте з’єднання і спробуйте ще раз.');
+        src = res.file;
+      }
+      put('figure', { src, alt: img.f('alt').value.trim(), caption: img.f('caption').value.trim() }, imgEditing);
+      img.el.close();
+    });
+
+    const btn = dialog('button');
+    let btnEditing = false;
+    let pagesLoaded = false;
+    const kinds = [...btn.el.querySelectorAll<HTMLInputElement>('[data-f="kind"]')];
+    const showKind = () => {
+      const kind = kinds.find((k) => k.checked)?.value;
+      for (const part of btn.el.querySelectorAll<HTMLElement>('[data-for]')) part.hidden = part.dataset.for !== kind;
+    };
+    for (const k of kinds) k.addEventListener('change', showKind);
+    async function openButton() {
+      const now = selected('cta');
+      btnEditing = Boolean(now);
+      const href = now?.href ?? 'book';
+      const kind = href === 'book' ? 'book' : href.startsWith('/') ? 'page' : 'url';
+      const pages = btn.f<HTMLSelectElement>('page');
+      if (!pagesLoaded) {
+        const groups = await fetch('/admin/links.json').then((r) => r.json()).catch(() => []) as { label: string; items: { href: string; title: string }[] }[];
+        for (const g of groups) {
+          const og = document.createElement('optgroup');
+          og.label = g.label;
+          for (const i of g.items) og.append(new Option(i.title, i.href));
+          pages.append(og);
+        }
+        pagesLoaded = true;
+      }
+      // A page that has been renamed or hidden since stays selectable under its address.
+      if (kind === 'page' && ![...pages.options].some((o) => o.value === href)) pages.add(new Option(href, href), 0);
+      btn.f('label').value = now?.label ?? '';
+      for (const k of kinds) k.checked = k.value === kind;
+      if (kind === 'page') pages.value = href;
+      btn.f('url').value = kind === 'url' ? href : '';
+      showKind();
+      btn.open(btnEditing, btnEditing ? 'Зберегти' : 'Додати кнопку');
+    }
+    btn.ok.addEventListener('click', () => {
+      const label = btn.f('label').value.trim();
+      const kind = kinds.find((k) => k.checked)?.value ?? 'book';
+      let href = 'book';
+      if (!label) return btn.fail('Напишіть, що буде на кнопці.');
+      if (kind === 'page') href = btn.f<HTMLSelectElement>('page').value;
+      if (kind === 'url') {
+        href = btn.f('url').value.trim();
+        if (href && !/^https?:\/\//i.test(href)) href = `https://${href}`;
+        if (!/^https?:\/\/[^\s"'<>]+\.[^\s"'<>]+$/i.test(href)) return btn.fail('Вкажіть повну адресу, наприклад https://helsi.me/');
+      }
+      if (!href) return btn.fail('Оберіть сторінку.');
+      put('cta', { label, href }, btnEditing);
+      btn.el.close();
+    });
+
+    // Double click on a photo or a button opens its dialog.
+    editor.view.dom.addEventListener('dblclick', (e) => {
+      const el = (e.target as HTMLElement).closest('.adm-body__fig, .adm-body__cta');
+      if (!el) return;
+      // Make sure the block itself is selected, whatever part of it was clicked.
+      editor.commands.setNodeSelection(editor.view.posAtDOM(el, 0));
+      if (el.matches('.adm-body__fig')) openImage(); else openButton();
+    });
+  }
+</script>

@@ -2,15 +2,21 @@
 import Icon from '@/components/ui/Icon.astro';
 import NewsCard from '@/components/cards/NewsCard.astro';
 import { getNews } from '@/lib/content';
+import type { HomeContent } from '@/data/home';
+import { rich } from '@/lib/rich';
+import { homeVars } from '@/lib/content';
 
+interface Props { data: HomeContent['news']; eyebrow: string }
+const { data, eyebrow } = Astro.props;
+const vars = homeVars();
 const items = getNews().slice(0, 3);
 ---
 <section class="section news-teaser" aria-labelledby="news-title">
   <div class="container">
     <div class="section-head section-head--split">
       <div>
-        <p class="eyebrow">08 · Новини</p>
-        <h2 id="news-title">Що нового в центрі</h2>
+        <p class="eyebrow">{eyebrow}</p>
+        <h2 id="news-title" set:html={rich(data.title, vars)} />
       </div>
       <a href="/news/" class="link-arrow">Усі новини <Icon name="arrow-right" /></a>
     </div>

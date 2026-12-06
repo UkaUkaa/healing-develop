@@ -1,0 +1,128 @@
+---
+/** Old address → new address. Covers the move from the previous site and pages renamed here. */
+import AdminLayout from '@/components/admin/AdminLayout.astro';
+import Icon from '@/components/ui/Icon.astro';
+import { addRedirect, deleteRedirect, importRedirects, listRedirects, MAX_IMPORT_LINES } from '@/server/redirects';
+import { formatWhen, pluralUk, str } from '@/server/admin';
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+const self = '/admin/redirects/';
+let error = '';
+let from = '';
+let to = '';
+let bulk = '';
+let bulkNotice = '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  if (form.get('_action') === 'delete') {
+    await deleteRedirect(Number(form.get('id')));
+    return Astro.redirect(`${self}?deleted=1`);
+  }
+  const hosts = [Astro.url.hostname, ...(Astro.site ? [Astro.site.hostname] : [])];
+  if (form.get('_action') === 'import') {
+    const file = form.get('file');
+    const typed = String(form.get('list') ?? '');
+    const text = file instanceof File && file.size > 0 ? await file.text() : typed;
+    if (!text.trim()) { error = 'Вставте список адрес або виберіть файл.'; }
+    else if (text.length > 1_000_000) { error = 'Список завеликий. Розділіть його на кілька частин.'; }
+    else {
+      const result = await importRedirects(text, user.id, hosts);
+      if (!result.failed.length && !result.skipped) return Astro.redirect(`${self}?imported=${result.added}`);
+      // What could not be saved stays in the field, ready to be fixed and sent again.
+      bulk = result.failed.map((f) => f.line).join('\n');
+      if (result.added) bulkNotice = `Додано: ${result.added}.`;
+      const reasons = result.failed.slice(0, 8).map((f) => `«${f.line.length > 70 ? `${f.line.slice(0, 70)}…` : f.line}» — ${f.reason}`);
+      error = [
+        result.failed.length ? `Не вдалося додати ${result.failed.length} ${pluralUk(result.failed.length, ['рядок', 'рядки', 'рядків'])} — вони залишилися в полі нижче. ${reasons.join('; ')}${result.failed.length > 8 ? '; …' : '.'}` : '',
+        result.skipped ? `Рядки після ${MAX_IMPORT_LINES}-го не оброблено — завантажте їх окремо.` : '',
+      ].filter(Boolean).join(' ');
+    }
+  } else {
+    from = str(form, 'from', 400);
+    to = str(form, 'to', 400);
+    const problem = await addRedirect(from, to, user.id, hosts);
+    if (!problem) return Astro.redirect(`${self}?added=1`);
+    error = problem;
+  }
+}
+
+const list = await listRedirects();
+/** Stored without the closing slash; pages (not files like old.html) are shown with it. */
+const shown = (path: string) => (path.split('/').at(-1)!.includes('.') ? path : `${path}/`);
+const q = Astro.url.searchParams;
+const imported = Number(q.get('imported'));
+const notice = bulkNotice ? bulkNotice
+  : q.has('imported') ? `Додано ${imported} ${pluralUk(imported, ['перенаправлення', 'перенаправлення', 'перенаправлень'])}. Вони вже працюють.`
+  : q.has('added') ? 'Перенаправлення додано. Воно вже працює.' : q.has('deleted') ? 'Перенаправлення прибрано.' : undefined;
+---
+<AdminLayout title="Перенаправлення" section="redirects" notice={notice} error={error || undefined}>
+  <p slot="lead">Коли сторінка переїхала на іншу адресу, відвідувач і Google зі старої адреси самі потрапляють на нову.</p>
+
+  <form method="post" class="adm-panel adm-panel--pad adm-fields" style="margin-bottom: var(--s-5)">
+    <div>
+      <h2>Додати перенаправлення</h2>
+      <p class="adm-hint">Можна вставити повне посилання зі старого сайту — зайве відкинеться саме.</p>
+    </div>
+    <div class="adm-redirect-form">
+      <div class="adm-field">
+        <label for="from">Стара адреса</label>
+        <input class="adm-input" id="from" name="from" value={from} required maxlength="400" placeholder="/poslugi/mrt/" spellcheck="false" autocapitalize="off" />
+      </div>
+      <div class="adm-field">
+        <label for="to">Нова адреса на цьому сайті</label>
+        <input class="adm-input" id="to" name="to" value={to} required maxlength="400" placeholder="/services/mrt-3t/" spellcheck="false" autocapitalize="off" />
+      </div>
+      <button class="adm-btn" type="submit"><Icon name="plus" size={18} /> Додати</button>
+    </div>
+  </form>
+
+  <details class="adm-panel adm-bulk" open={!!bulk} style="margin-bottom: var(--s-5)">
+    <summary><Icon name="plus" size={18} /> Додати багато одразу — списком або файлом</summary>
+    <form method="post" enctype="multipart/form-data" class="adm-fields adm-bulk__body">
+      <input type="hidden" name="_action" value="import" />
+      <div class="adm-field">
+        <label for="list">Список адрес</label>
+        <textarea class="adm-textarea adm-bulk__text" id="list" name="list" spellcheck="false" autocapitalize="off"
+          placeholder={'/poslugi/mrt/\t/services/mrt-3t/\n/likari/ivanenko.html\t/doctors/ivanenko/'}>{bulk}</textarea>
+        <span class="adm-hint">Один рядок — одна пара: стара адреса, потім нова. Найпростіше скопіювати дві колонки з Excel або Google Таблиць і вставити сюди. Між адресами може стояти табуляція, пробіл, кома або крапка з комою.</span>
+      </div>
+      <div class="adm-field">
+        <label for="file">Або файл .csv чи .txt</label>
+        <input class="adm-file" id="file" name="file" type="file" accept=".csv,.txt,text/csv,text/plain" />
+        <span class="adm-hint">Якщо вибрано файл, береться він, а не список вище. Стара адреса, яка вже є в таблиці, отримає нову ціль.</span>
+      </div>
+      <button class="adm-btn" type="submit" style="justify-self:start">Додати список</button>
+    </form>
+  </details>
+
+  <div class="adm-panel">
+    {list.length === 0 ? (
+      <p class="adm-empty">Перенаправлень ще немає. Вони з’являються самі, коли ви змінюєте адресу сторінки, або їх можна додати вручну.</p>
+    ) : (
+      <ul class="adm-list">
+        {list.map((r) => (
+          <li class="adm-redirect">
+            <span><code>{shown(r.fromPath)}</code><small>{r.author ?? 'Система'}, {formatWhen(r.createdAt)}</small></span>
+            <Icon name="arrow-right" size={18} />
+            <a href={r.toPath} target="_blank" rel="noopener"><code>{r.toPath}</code></a>
+            <form method="post" data-confirm={`Прибрати перенаправлення з ${shown(r.fromPath)}? Стара адреса перестане відкриватися.`}>
+              <input type="hidden" name="_action" value="delete" />
+              <input type="hidden" name="id" value={r.id} />
+              <button class="adm-link adm-link--danger" type="submit">Прибрати</button>
+            </form>
+          </li>
+        ))}
+      </ul>
+    )}
+  </div>
+  {list.length > 0 && <p class="adm-hint" style="margin-top: var(--s-3)">Усього: {list.length} {pluralUk(list.length, ['перенаправлення', 'перенаправлення', 'перенаправлень'])}.</p>}
+</AdminLayout>
+
+<script>
+  for (const form of document.querySelectorAll<HTMLFormElement>('form[data-confirm]')) {
+    form.addEventListener('submit', (e) => { if (!confirm(form.dataset.confirm)) e.preventDefault(); });
+  }
+</script>

@@ -53,8 +53,9 @@ const groups = [
           <p class="guide__answer-k">Вам можуть допомогти</p>
           <ul role="list" class="guide__links">
             {item.services.map((slug) => {
-              const s = serviceBySlug(slug)!;
-              return (
+              const s = serviceBySlug(slug);
+              // A hidden service simply drops out of the answer.
+              return s && (
                 <li>
                   <a href={serviceUrl(slug)}>
                     <span class="guide__link-t">{s.title}</span>

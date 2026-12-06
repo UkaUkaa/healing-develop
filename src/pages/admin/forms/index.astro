@@ -1,0 +1,139 @@
+---
+/** Booking form: who receives requests, which optional fields it has, its texts and the delivery journal. */
+import AdminLayout from '@/components/admin/AdminLayout.astro';
+import Icon from '@/components/ui/Icon.astro';
+import { formatWhen, str } from '@/server/admin';
+import { recentFormEvents, sendTestMail } from '@/server/booking';
+import { mailReady, mailSender } from '@/server/mail';
+import { parseEmails, readBookingSettings, saveBookingSettings } from '@/server/settings';
+import { DEFAULT_BOOKING } from '@/lib/content';
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+if (user.role !== 'admin') return Astro.redirect('/admin/');
+const self = '/admin/forms/';
+
+let cfg = await readBookingSettings();
+let recipients = cfg.recipients.join('\n');
+let error = '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  if (form.get('_action') === 'test') {
+    const problem = await sendTestMail(cfg.recipients);
+    if (!problem) return Astro.redirect(`${self}?tested=1`);
+    error = problem;
+  } else {
+    recipients = str(form, 'recipients', 700);
+    const emails = parseEmails(recipients);
+    cfg = {
+      recipients: emails.list,
+      showDoctor: form.get('showDoctor') === 'on',
+      showComment: form.get('showComment') === 'on',
+      phoneHint: str(form, 'phoneHint', 200),
+      commentHint: str(form, 'commentHint', 300),
+      successText: str(form, 'successText', 400) || DEFAULT_BOOKING.successText,
+    };
+    if (emails.bad) error = `«${emails.bad}» не схоже на адресу електронної пошти. Перевірте й збережіть ще раз.`;
+    else {
+      await saveBookingSettings(cfg, user.id);
+      return Astro.redirect(`${self}?saved=1`);
+    }
+  }
+}
+
+const events = await recentFormEvents();
+const ready = mailReady();
+const q = Astro.url.searchParams;
+const notice = q.has('saved') ? 'Зміни збережено. Форма на сайті вже працює по-новому.'
+  : q.has('tested') ? `Тестовий лист надіслано на ${cfg.recipients.join(', ')}. Перевірте пошту (і папку «Спам»).` : undefined;
+const lastFailed = events[0] && !events[0].ok;
+---
+<AdminLayout title="Форма запису" section="forms" notice={notice} error={error || undefined}>
+  <p slot="lead">Заявки з кнопки «Записатися» надходять листом на вказану пошту. На сайті вони не зберігаються.</p>
+
+  {!ready ? (
+    <p class="adm-note adm-note--warn adm-note--block"><Icon name="info" size={18} />
+      <span><b>Зараз форма працює в демонстраційному режимі: заявки нікуди не надсилаються.</b> Щоб увімкнути надсилання, на сервері треба вказати поштову скриньку сайту (змінні SMTP_* у налаштуваннях хостингу) — це робить розробник.</span></p>
+  ) : !cfg.recipients.length ? (
+    <p class="adm-note adm-note--bad"><Icon name="alert" size={18} /> Не вказано, кому надсилати заявки, тому відвідувачі бачать помилку. Додайте адресу нижче.</p>
+  ) : lastFailed && (
+    <p class="adm-note adm-note--bad"><Icon name="alert" size={18} /> Останню заявку не вдалося передати. Надішліть тестовий лист і, якщо він не прийде, зверніться до розробника.</p>
+  )}
+
+  <div class="adm-edit">
+    <form method="post" id="booking" class="adm-fields">
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div>
+          <h2>Кому надходять заявки</h2>
+          <p class="adm-hint">Кожна заявка приходить окремим листом: ім’я, телефон, напрям, лікар і коментар.</p>
+        </div>
+        <div class="adm-field">
+          <label for="recipients">Електронна пошта</label>
+          <textarea class="adm-textarea" id="recipients" name="recipients" style="min-height:5rem" spellcheck="false" placeholder="reception@healing.zt.ua">{recipients}</textarea>
+          <span class="adm-hint">Можна кілька адрес — кожну з нового рядка, не більше п’яти.</span>
+        </div>
+      </section>
+
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div>
+          <h2>Поля форми</h2>
+          <p class="adm-hint">Ім’я, телефон, напрям і згода на обробку даних є завжди — без них записати людину неможливо.</p>
+        </div>
+        <label class="adm-check">
+          <input type="checkbox" name="showDoctor" checked={cfg.showDoctor} />
+          <span>Вибір лікаря <span class="adm-hint">— необов’язкове поле; показує лікарів обраного напряму.</span></span>
+        </label>
+        <label class="adm-check">
+          <input type="checkbox" name="showComment" checked={cfg.showComment} />
+          <span>Коментар <span class="adm-hint">— відвідувач може дописати зручний час або адресу центру.</span></span>
+        </label>
+        <div class="adm-field">
+          <label for="phoneHint">Підказка під телефоном</label>
+          <input class="adm-input" id="phoneHint" name="phoneHint" value={cfg.phoneHint} maxlength="200" />
+        </div>
+        <div class="adm-field">
+          <label for="commentHint">Підказка під коментарем</label>
+          <textarea class="adm-textarea" id="commentHint" name="commentHint" maxlength="300" style="min-height:4.5rem">{cfg.commentHint}</textarea>
+        </div>
+        <div class="adm-field">
+          <label for="successText">Що бачить людина після надсилання</label>
+          <textarea class="adm-textarea" id="successText" name="successText" maxlength="400" style="min-height:4.5rem">{cfg.successText}</textarea>
+          <span class="adm-hint">Над цим текстом стоїть «Дякуємо! Заявку отримано». Якщо надіслати не вдалося, людина бачить прохання зателефонувати і номер центру.</span>
+        </div>
+      </section>
+    </form>
+
+    <aside class="adm-edit__rail">
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div class="adm-savebar">
+          <button class="adm-btn adm-btn--wide" type="submit" form="booking">Зберегти зміни</button>
+          <a class="adm-btn adm-btn--quiet adm-btn--wide" href="/appointment/" target="_blank" rel="noopener">Форма на сайті</a>
+        </div>
+        {ready && (
+          <form method="post" class="adm-fields">
+            <input type="hidden" name="_action" value="test" />
+            <button class="adm-btn adm-btn--quiet adm-btn--wide" type="submit" disabled={!cfg.recipients.length}>Надіслати тестовий лист</button>
+            <span class="adm-hint">На збережені адреси. Листи йдуть зі скриньки {mailSender()}.</span>
+          </form>
+        )}
+      </section>
+
+      <section class="adm-panel adm-panel--pad">
+        <h2>Останні заявки</h2>
+        {events.length === 0 ? <p class="adm-hint">Заявок ще не було.</p> : (
+          <ul class="adm-history">
+            {events.map((e) => (
+              <li>
+                <b>{formatWhen(e.createdAt)}</b>
+                <small class:list={{ 'adm-over': !e.ok }}>{e.ok ? 'Передано на пошту' : `Не передано — ${e.detail}`}</small>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p class="adm-hint" style="margin-top: var(--s-3)">Тут лише час і результат. Імена й телефони є тільки в листах.</p>
+      </section>
+    </aside>
+  </div>
+</AdminLayout>

@@ -1,0 +1,89 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Breadcrumbs from '@/components/navigation/Breadcrumbs.astro';
+import { Image } from 'astro:assets';
+import Icon from '@/components/ui/Icon.astro';
+import { formatPromoEnd, getEndedPromos, getPromos, promoUrl } from '@/lib/content';
+import { getHead, homeVars } from '@/lib/content';
+import { rich } from '@/lib/rich';
+
+const head = getHead('/promo/');
+const vars = homeVars();
+
+const promos = getPromos();
+const ended = getEndedPromos();
+const crumbs = [
+  { name: 'Головна', href: '/' },
+  { name: 'Акції', href: '/promo/' },
+];
+---
+<BaseLayout
+  title="Акції та спеціальні пропозиції"
+  description="Чинні акції та спеціальні пропозиції медичного центру «ХІЛІНГ» у Житомирі."
+  breadcrumbs={crumbs}
+>
+  <div class="container promos">
+    <Breadcrumbs items={crumbs} />
+    <header class="promos__head">
+      <h1 set:html={rich(head.title, vars)} />
+      {head.lead && <p class="lead" set:html={rich(head.lead, vars)} />}
+    </header>
+
+    {promos.length === 0 ? (
+      <p class="promos__empty" set:html={rich(head.note ?? '', vars)} />
+    ) : (
+      <ul role="list" class="promos__list">
+        {promos.map((p) => (
+          <li>
+            <a href={promoUrl(p.slug)} class:list={['promo-card', p.image && 'promo-card--photo']}>
+              {p.image && <Image class="promo-card__img" src={p.image} alt="" widths={[400, 640, 900]} sizes="(min-width: 64rem) 30vw, 100vw" loading="lazy" decoding="async" />}
+              {p.endsAt && <p class="promo-card__until"><Icon name="clock" size={16} /> Діє {formatPromoEnd(p.endsAt)}</p>}
+              <h2 class="promo-card__title">{p.title}</h2>
+              <p class="promo-card__text">{p.summary}</p>
+              <span class="link-arrow">Умови акції <Icon name="arrow-right" /></span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    )}
+
+    {ended.length > 0 && (
+      <section class="promos__ended" aria-labelledby="ended-title">
+        <h2 id="ended-title">Завершені акції</h2>
+        <ul role="list" class="promos__past">
+          {ended.map((p) => (
+            <li>
+              <a href={promoUrl(p.slug)}>{p.title}</a>
+              <span>{formatPromoEnd(p.endsAt, 'діяла до ')}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+  </div>
+</BaseLayout>
+
+<style>
+  .promos { padding-bottom: var(--section); }
+  .promos__head { max-width: 46rem; margin-bottom: var(--s-7); }
+  .promos__head .lead { margin-top: var(--s-4); }
+  .promos__empty { color: var(--text-muted); }
+  .promos__list { display: grid; gap: var(--s-5); grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); }
+  .promo-card {
+    display: flex; flex-direction: column; gap: var(--s-3); height: 100%;
+    padding: var(--s-6); background: var(--paper); border: 1px solid var(--line); border-top: 3px solid var(--moss);
+    border-radius: var(--r-md); text-decoration: none; color: inherit;
+    transition: border-color var(--t-fast) var(--ease);
+  }
+  .promo-card:hover { border-color: var(--pine-500); border-top-color: var(--moss); }
+  .promo-card__until { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--fs-small); color: var(--pine-500); font-weight: 600; }
+  .promo-card__title { font-size: var(--fs-h3); }
+  .promo-card__text { color: var(--text-muted); flex: 1; }
+  .promo-card--photo { padding-top: 0; border-top-width: 1px; overflow: hidden; }
+  .promo-card--photo:hover { border-top-color: var(--pine-500); }
+  .promo-card :global(.promo-card__img) { width: calc(100% + 2 * var(--s-6)); max-width: none; margin-inline: calc(-1 * var(--s-6)); margin-bottom: var(--s-3); aspect-ratio: 16 / 9; object-fit: cover; }
+  .promos__ended { margin-top: var(--s-8); max-width: 46rem; }
+  .promos__ended h2 { font-size: var(--fs-h3); margin-bottom: var(--s-4); }
+  .promos__past li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-1) var(--s-4); padding-block: var(--s-3); border-top: 1px solid var(--line); }
+  .promos__past span { color: var(--text-muted); font-size: var(--fs-small); }
+</style>

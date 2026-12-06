@@ -1,0 +1,94 @@
+---
+import '@/styles/fonts.css';
+import '@/styles/tokens.css';
+import '@/styles/admin.css';
+import Icon from '@/components/ui/Icon.astro';
+import Logo from '@/components/ui/Logo.astro';
+import { ROLE_LABEL } from '@/server/admin';
+
+interface Props {
+  title: string;
+  /** Highlighted item of the side menu. */
+  section?: 'home' | 'services' | 'doctors' | 'news' | 'promos' | 'pages' | 'redirects' | 'forms' | 'settings' | 'users';
+  /** "Back to the list" link above the title. */
+  back?: { href: string; label: string };
+  /** Short green confirmation under the title ("Збережено"). */
+  notice?: string;
+  error?: string;
+}
+const { title, section, back, notice, error } = Astro.props;
+const user = Astro.locals.user!;
+
+const nav = ([
+  { id: 'home', href: '/admin/', label: 'Огляд', icon: 'home', adminOnly: false },
+  { id: 'services', href: '/admin/services/', label: 'Послуги та ціни', icon: 'doc', adminOnly: false },
+  { id: 'doctors', href: '/admin/doctors/', label: 'Лікарі', icon: 'stethoscope', adminOnly: false },
+  { id: 'news', href: '/admin/news/', label: 'Новини', icon: 'message', adminOnly: false },
+  { id: 'promos', href: '/admin/promos/', label: 'Акції', icon: 'star', adminOnly: false },
+  { id: 'pages', href: '/admin/pages/', label: 'Сторінки', icon: 'info', adminOnly: false },
+  { id: 'redirects', href: '/admin/redirects/', label: 'Перенаправлення', icon: 'route', adminOnly: false },
+  { id: 'forms', href: '/admin/forms/', label: 'Форма запису', icon: 'calendar', adminOnly: true },
+  { id: 'settings', href: '/admin/settings/', label: 'Налаштування сайту', icon: 'globe', adminOnly: true },
+  { id: 'users', href: '/admin/users/', label: 'Користувачі', icon: 'users', adminOnly: true },
+] as const).filter((item) => !item.adminOnly || user.role === 'admin');
+---
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>{title} — ХІЛІНГ, керування сайтом</title>
+  </head>
+  <body class="adm">
+    <a class="adm-skip" href="#main">До вмісту</a>
+    <aside class="adm-side">
+      <a class="adm-brand" href="/admin/">
+        <Logo markOnly variant="light" height={2.25} />
+        <span>
+          <strong>ХІЛІНГ</strong>
+          <small>Керування сайтом</small>
+        </span>
+      </a>
+      <nav class="adm-nav" aria-label="Розділи">
+        {nav.map((item) => (
+          <a href={item.href} aria-current={item.id === section ? 'page' : undefined}>
+            <Icon name={item.icon} size={20} />
+            <span>{item.label}</span>
+          </a>
+        ))}
+      </nav>
+      <div class="adm-side__foot">
+        <a class="adm-site" href="/" target="_blank" rel="noopener">
+          <Icon name="external" size={18} /> <span>Відкрити сайт</span>
+        </a>
+        <div class="adm-me">
+          <span class="adm-me__who">
+            <strong>{user.name}</strong>
+            <small>{ROLE_LABEL[user.role]}</small>
+          </span>
+          <form method="post" action="/admin/logout/">
+            <button type="submit" class="adm-me__out" title="Вийти" aria-label="Вийти">
+              <Icon name="logout" size={20} />
+            </button>
+          </form>
+        </div>
+      </div>
+    </aside>
+
+    <main class="adm-main" id="main">
+      <header class="adm-head">
+        <div>
+          {back && <a class="adm-back" href={back.href}><Icon name="arrow-left" size={16} /> {back.label}</a>}
+          <h1>{title}</h1>
+          <slot name="lead" />
+        </div>
+        <div class="adm-head__actions"><slot name="actions" /></div>
+      </header>
+      {notice && <p class="adm-note adm-note--ok" role="status"><Icon name="check" size={18} /> {notice}</p>}
+      {error && <p class="adm-note adm-note--bad" role="alert"><Icon name="alert" size={18} /> {error}</p>}
+      <slot />
+    </main>
+  </body>
+</html>

@@ -1,0 +1,210 @@
+---
+/** Clinic contacts shown all over the site, and analytics counters. */
+import AdminLayout from '@/components/admin/AdminLayout.astro';
+import { str } from '@/server/admin';
+import { formatPhone, readSiteSettings, saveSiteSettings, type SiteSettings } from '@/server/site-settings';
+import { LOCATIONS } from '@/data/site';
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+if (user.role !== 'admin') return Astro.redirect('/admin/');
+const self = '/admin/settings/';
+const EXTRA_ROWS = 3;
+
+let cfg = await readSiteSettings();
+let error = '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const problems: string[] = [];
+
+  /** A phone as typed → the site's format; an unreadable one stays as typed so it can be corrected. */
+  const phone = (key: string, label: string, required = true) => {
+    const raw = str(form, key, 40);
+    if (!raw && !required) return '';
+    const ok = formatPhone(raw);
+    if (!ok) problems.push(`${label}: номер має містити 10 цифр, наприклад 097 081 77 77.`);
+    return ok ?? raw;
+  };
+  const email = (key: string, label: string) => {
+    const v = str(form, key, 120).toLowerCase();
+    if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[a-z]{2,}$/.test(v)) problems.push(`${label}: це не схоже на адресу електронної пошти.`);
+    return v;
+  };
+  const link = (key: string, label: string) => {
+    const v = str(form, key, 300);
+    if (!/^https:\/\/[^\s]+$/.test(v)) problems.push(`${label}: посилання має починатися з https://`);
+    return v;
+  };
+  const counter = (key: string, label: string, shape: RegExp, example: string) => {
+    const v = str(form, key, 30).toUpperCase();
+    if (v && !shape.test(v)) problems.push(`${label}: ідентифікатор має вигляд ${example}.`);
+    return v;
+  };
+
+  const next: SiteSettings = {
+    phones: {
+      main: phone('phone_main', 'Головний телефон'),
+      second: phone('phone_second', 'Другий телефон'),
+      viber: phone('phone_viber', 'Viber'),
+      ct: phone('phone_ct', 'Телефон КТ'),
+    },
+    locations: Object.fromEntries(LOCATIONS.map((l) => {
+      const street = str(form, `${l.id}_street`, 120);
+      if (street.length < 3) problems.push('Вкажіть адресу кожного центру.');
+      const extra = Array.from({ length: EXTRA_ROWS }, (_, i) => ({
+        number: phone(`${l.id}_extra_${i}`, 'Додатковий телефон', false),
+        note: str(form, `${l.id}_note_${i}`, 60),
+      })).filter((p) => p.number);
+      return [l.id, { street, hours: str(form, `${l.id}_hours`, 120), mapQuery: str(form, `${l.id}_map`, 200), extra }];
+    })) as SiteSettings['locations'],
+    emails: { main: email('email_main', 'Пошта центру'), privacy: email('email_privacy', 'Пошта для питань про персональні дані') },
+    social: { instagram: link('instagram', 'Instagram'), facebook: link('facebook', 'Facebook') },
+    analytics: {
+      gtm: counter('gtm', 'Google Tag Manager', /^GTM-[A-Z0-9]{4,12}$/, 'GTM-XXXXXXX'),
+      ga4: counter('ga4', 'Google Analytics', /^G-[A-Z0-9]{6,14}$/, 'G-XXXXXXXXXX'),
+      ads: counter('ads', 'Google Ads', /^AW-\d{6,14}$/, 'AW-1234567890'),
+    },
+  };
+  cfg = next;
+  if (problems.length) error = [...new Set(problems)].join(' ');
+  else {
+    await saveSiteSettings(next, user.id);
+    return Astro.redirect(`${self}?saved=1`);
+  }
+}
+
+const notice = Astro.url.searchParams.has('saved') ? 'Зміни збережено. Сайт уже показує нові дані.' : undefined;
+---
+<AdminLayout title="Налаштування сайту" section="settings" notice={notice} error={error || undefined}>
+  <p slot="lead">Телефони, адреси й лічильники відвідувань. Зміна тут одразу оновлює шапку, підвал, сторінку контактів і всі картки.</p>
+
+  <div class="adm-edit">
+    <form method="post" id="site" class="adm-fields">
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div>
+          <h2>Телефони</h2>
+          <p class="adm-hint">Номер можна вводити як зручно — сайт сам покаже його у вигляді +38 (097) 081-77-77.</p>
+        </div>
+        <div class="adm-row">
+          <div class="adm-field">
+            <label for="phone_main">Головний телефон</label>
+            <input class="adm-input" id="phone_main" name="phone_main" type="tel" value={cfg.phones.main} required />
+            <span class="adm-hint">У шапці сайту, на кнопках «Зателефонувати» і в повідомленнях форми запису.</span>
+          </div>
+          <div class="adm-field">
+            <label for="phone_second">Другий телефон</label>
+            <input class="adm-input" id="phone_second" name="phone_second" type="tel" value={cfg.phones.second} required />
+          </div>
+        </div>
+        <div class="adm-row">
+          <div class="adm-field">
+            <label for="phone_viber">Viber</label>
+            <input class="adm-input" id="phone_viber" name="phone_viber" type="tel" value={cfg.phones.viber} required />
+            <span class="adm-hint">Номер, на який відкривається чат у Viber.</span>
+          </div>
+          <div class="adm-field">
+            <label for="phone_ct">Телефон КТ (Малин)</label>
+            <input class="adm-input" id="phone_ct" name="phone_ct" type="tel" value={cfg.phones.ct} required />
+          </div>
+        </div>
+      </section>
+
+      {LOCATIONS.map((l, n) => {
+        const loc = cfg.locations[l.id];
+        return (
+          <section class="adm-panel adm-panel--pad adm-fields">
+            <h2>{n === 0 ? 'Перший центр' : 'Другий центр'}</h2>
+            <div class="adm-row">
+              <div class="adm-field">
+                <label for={`${l.id}_street`}>Адреса</label>
+                <input class="adm-input" id={`${l.id}_street`} name={`${l.id}_street`} value={loc.street} required maxlength="120" />
+                <span class="adm-hint">Місто ({l.city}) сайт дописує сам.</span>
+              </div>
+              <div class="adm-field">
+                <label for={`${l.id}_hours`}>Графік роботи</label>
+                <input class="adm-input" id={`${l.id}_hours`} name={`${l.id}_hours`} value={loc.hours} maxlength="120" placeholder="Пн–Сб 8:00–20:00" />
+                <span class="adm-hint">Порожньо — сайт напише «Графік уточнюйте за телефоном».</span>
+              </div>
+            </div>
+            <div class="adm-field">
+              <label for={`${l.id}_map`}>Як шукати на карті</label>
+              <input class="adm-input" id={`${l.id}_map`} name={`${l.id}_map`} value={loc.mapQuery} maxlength="200" />
+              <span class="adm-hint">Те, що ви ввели б у Google Maps, щоб знайти центр. Від цього залежать карта на сторінці контактів і кнопка «Прокласти маршрут».</span>
+            </div>
+            <fieldset class="adm-fields" style="border:0;padding:0;margin:0">
+              <legend class="adm-label">Додаткові телефони цього центру</legend>
+              {Array.from({ length: EXTRA_ROWS }, (_, i) => (
+                <div class="adm-row">
+                  <input class="adm-input" name={`${l.id}_extra_${i}`} type="tel" value={loc.extra[i]?.number ?? ''} placeholder="Номер" aria-label={`Додатковий телефон ${i + 1}`} />
+                  <input class="adm-input" name={`${l.id}_note_${i}`} value={loc.extra[i]?.note ?? ''} maxlength="60" placeholder="Для чого, наприклад «Рентген»" aria-label={`Підпис до телефону ${i + 1}`} />
+                </div>
+              ))}
+              <span class="adm-hint">Головний телефон показується біля кожного центру завжди. Щоб прибрати додатковий — зітріть номер.</span>
+            </fieldset>
+          </section>
+        );
+      })}
+
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <h2>Пошта і соцмережі</h2>
+        <div class="adm-row">
+          <div class="adm-field">
+            <label for="email_main">Пошта центру</label>
+            <input class="adm-input" id="email_main" name="email_main" type="email" value={cfg.emails.main} required />
+            <span class="adm-hint">Показується в підвалі та на сторінці контактів.</span>
+          </div>
+          <div class="adm-field">
+            <label for="email_privacy">Пошта для питань про персональні дані</label>
+            <input class="adm-input" id="email_privacy" name="email_privacy" type="email" value={cfg.emails.privacy} required />
+          </div>
+        </div>
+        <div class="adm-row">
+          <div class="adm-field">
+            <label for="instagram">Instagram</label>
+            <input class="adm-input" id="instagram" name="instagram" type="url" value={cfg.social.instagram} required />
+          </div>
+          <div class="adm-field">
+            <label for="facebook">Facebook</label>
+            <input class="adm-input" id="facebook" name="facebook" type="url" value={cfg.social.facebook} required />
+          </div>
+        </div>
+        <p class="adm-hint">Куди надходять заявки з форми запису, задається окремо — у розділі «Форма запису».</p>
+      </section>
+
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div>
+          <h2>Лічильники відвідувань</h2>
+          <p class="adm-hint">Вставте ідентифікатор із кабінету Google — код на сайт додасться сам. Порожнє поле означає, що лічильник вимкнено.</p>
+        </div>
+        <div class="adm-field">
+          <label for="gtm">Google Tag Manager</label>
+          <input class="adm-input" id="gtm" name="gtm" value={cfg.analytics.gtm} placeholder="GTM-XXXXXXX" spellcheck="false" autocapitalize="characters" />
+          <span class="adm-hint">Якщо заповнено, Analytics і Ads підключають усередині Tag Manager, а два поля нижче сайт не використовує.</span>
+        </div>
+        <div class="adm-row">
+          <div class="adm-field">
+            <label for="ga4">Google Analytics 4</label>
+            <input class="adm-input" id="ga4" name="ga4" value={cfg.analytics.ga4} placeholder="G-XXXXXXXXXX" spellcheck="false" autocapitalize="characters" />
+          </div>
+          <div class="adm-field">
+            <label for="ads">Google Ads</label>
+            <input class="adm-input" id="ads" name="ads" value={cfg.analytics.ads} placeholder="AW-1234567890" spellcheck="false" autocapitalize="characters" />
+          </div>
+        </div>
+        <p class="adm-hint">Сайт повідомляє лічильнику про три події: надіслану заявку (booking_sent), натискання на телефон (phone_click) і на Viber (viber_click). Імена й номери відвідувачів туди не передаються.</p>
+      </section>
+    </form>
+
+    <aside class="adm-edit__rail">
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div class="adm-savebar">
+          <button class="adm-btn adm-btn--wide" type="submit" form="site">Зберегти зміни</button>
+          <a class="adm-btn adm-btn--quiet adm-btn--wide" href="/contacts/" target="_blank" rel="noopener">Сторінка контактів</a>
+        </div>
+        <span class="adm-hint">Назви центру, ліцензія та перелік послуг за адресами тут не змінюються.</span>
+      </section>
+    </aside>
+  </div>
+</AdminLayout>

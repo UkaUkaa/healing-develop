@@ -1,0 +1,392 @@
+---
+import AdminLayout from '@/components/admin/AdminLayout.astro';
+import EntryRail from '@/components/admin/EntryRail.astro';
+import ImageField from '@/components/admin/ImageField.astro';
+import FaqField from '@/components/admin/FaqField.astro';
+import BodyEditor from '@/components/admin/BodyEditor.astro';
+import SeoFields from '@/components/admin/SeoFields.astro';
+import Icon from '@/components/ui/Icon.astro';
+import { createEntry, deleteEntry, getEntry, getLinks, listEntries, listRevisions, restoreFromForm, saveEntry } from '@/server/entries';
+import { ints, str } from '@/server/admin';
+import { STATUSES, type Status } from '@/server/db';
+import { CATEGORIES } from '@/data/services';
+import { LOCATIONS } from '@/data/site';
+import { getImage, type PriceGroup } from '@/lib/content';
+import { readImageField } from '@/server/uploads';
+import { readSlug, withSeo } from '@/server/seo';
+import { fromFlat, readFaq, readFlat, toFlat } from '@/server/body';
+import type { Block, FaqItem, Section } from '@/lib/content';
+import type { SeoData } from '@/lib/content';
+
+export const prerender = false;
+
+interface Fact { label: string; value: string }
+interface ServiceData {
+  menuTitle?: string;
+  category?: string;
+  summary?: string;
+  keywords?: string[];
+  locations?: string[];
+  facts?: Fact[];
+  featured?: boolean;
+  content?: { intro?: Block[]; sections?: Section[]; faq?: FaqItem[]; seoDescription?: string; prices?: PriceGroup[]; priceNote?: string; cover?: string | null; [key: string]: unknown };
+  [key: string]: unknown;
+}
+
+const clip = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
+
+/** Price list as typed in the browser → clean data: empty rows and empty groups are dropped. */
+function readPrices(raw: string): PriceGroup[] | null {
+  let parsed: unknown;
+  // Unreadable data must never wipe the price list — the save is refused instead.
+  try { parsed = JSON.parse(raw); } catch { return null; }
+  if (!Array.isArray(parsed)) return null;
+  return parsed.slice(0, 60).map((g) => {
+    const items = (Array.isArray(g?.items) ? g.items : []).slice(0, 1000)
+      .map((i: { name?: unknown; price?: unknown }) => {
+        const name = clip(i?.name, 300), price = clip(i?.price, 60);
+        return price ? { name, price } : { name };
+      })
+      .filter((i: { name: string }) => i.name);
+    const note = clip(g?.note, 500);
+    return { title: clip(g?.title, 200), ...(note ? { note } : {}), items };
+  }).filter((g) => g.title || g.items.length);
+}
+
+function readFacts(raw: string): Fact[] {
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { return []; }
+  if (!Array.isArray(parsed)) return [];
+  return parsed.slice(0, 12).map((f) => ({ label: clip(f?.label, 60), value: clip(f?.value, 160) })).filter((f) => f.label && f.value);
+}
+
+const user = Astro.locals.user!;
+const list = '/admin/services/';
+const isNew = Astro.params.id === 'new';
+let entry = isNew ? undefined : await getEntry('service', Number(Astro.params.id));
+if (!isNew && !entry) return Astro.redirect(list);
+
+let error = '';
+// A new service gets what every service page needs, and goes to the end of its section.
+let data = (entry?.data ?? { category: CATEGORIES[0].id, layout: 'consultation', related: [], keywords: [], locations: [] }) as ServiceData;
+let title = entry?.title ?? '';
+let status: Status = entry?.status ?? 'draft';
+let links = entry ? await getLinks(entry) : [];
+let blocks = toFlat(data.content ?? {});
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  if (entry && form.get('_action') === 'restore') {
+    const ok = await restoreFromForm(entry, form, user.id);
+    return Astro.redirect(`${list}${entry.id}/?${ok ? 'restored' : 'missing'}=1`);
+  }
+  if (entry && form.get('_action') === 'delete') {
+    await deleteEntry(entry);
+    return Astro.redirect(`${list}?deleted=1`);
+  }
+
+  title = str(form, 'title', 160);
+  const rawStatus = str(form, 'status', 16) as Status;
+  status = STATUSES.includes(rawStatus) ? rawStatus : status;
+  links = ints(form, 'doctors');
+  const category = str(form, 'category', 32);
+  const menuTitle = str(form, 'menuTitle', 60);
+  const facts = readFacts(String(form.get('facts') ?? '[]'));
+  const priceNote = str(form, 'priceNote', 600);
+  const newPrices = readPrices(String(form.get('prices') ?? ''));
+  const cover = await readImageField(form, 'cover', data.content?.cover);
+  const body = readFlat(String(form.get('body') ?? ''));
+  if (body) blocks = body;
+  const faq = readFaq(String(form.get('faq') ?? ''));
+
+  const address = entry ? await readSlug(entry, form) : undefined;
+  const { menuTitle: _m, facts: _f, featured: _ft, ...rest } = withSeo(data, form);
+  const { priceNote: _p, ...content } = data.content ?? {};
+  data = {
+    ...rest,
+    ...(menuTitle ? { menuTitle } : {}),
+    ...(facts.length ? { facts } : {}),
+    ...(form.get('featured') === 'on' ? { featured: true } : {}),
+    category: CATEGORIES.some((c) => c.id === category) ? category : data.category,
+    summary: str(form, 'summary', 400),
+    keywords: str(form, 'keywords', 800).split(',').map((k) => k.trim().toLowerCase()).filter(Boolean).slice(0, 40),
+    locations: form.getAll('locations').map(String).filter((id) => LOCATIONS.some((l) => l.id === id)),
+    content: {
+      ...content,
+      ...fromFlat(blocks, data.content?.sections),
+      faq: faq ?? data.content?.faq ?? [],
+      ...(cover.ok ? { cover: cover.file } : {}),
+      seoDescription: str(form, 'seoDescription', 300),
+      prices: newPrices ?? data.content?.prices ?? [],
+      ...(priceNote ? { priceNote } : {}),
+    },
+  };
+
+  if (!cover.ok) error = cover.error;
+  else if (address && !address.ok) error = address.error;
+  else if (!faq) error = 'Не вдалося прочитати запитання, тому нічого не збережено. Оновіть сторінку й спробуйте ще раз.';
+  else if (!body) error = 'Не вдалося прочитати текст сторінки, тому нічого не збережено. Оновіть сторінку й спробуйте ще раз.';
+  else if (!newPrices) error = 'Не вдалося прочитати ціни, тому нічого не збережено. Оновіть сторінку й спробуйте ще раз.';
+  else if (title.length < 2) error = 'Вкажіть назву послуги.';
+  else if (!data.summary) error = 'Додайте короткий опис послуги — його видно в каталозі та пошуку.';
+  else {
+    const created = !entry;
+    if (created) {
+      const orders = (await listEntries('service')).map((s) => Number((s.data as { order?: number }).order) || 0);
+      data = { ...data, order: Math.max(0, ...orders) + 1 };
+    }
+    entry ??= await createEntry('service', title, user.id);
+    const slug = address?.ok ? address.slug : entry.slug;
+    const moved = slug !== entry.slug;
+    await saveEntry(entry, { title, status, data, links, slug }, user.id, created ? 'Створено' : moved ? 'Змінено адресу сторінки' : '');
+    return Astro.redirect(`${list}${entry.id}/?${created ? 'created' : 'saved'}=1${moved && entry.status !== 'draft' ? '&moved=1' : ''}`);
+  }
+}
+
+const [doctors, history] = await Promise.all([listEntries('doctor'), entry ? listRevisions(entry.id, 8) : []]);
+const prices = data.content?.prices ?? [];
+const q = Astro.url.searchParams;
+const notice = q.has('created') ? (entry?.status === 'published' ? 'Послугу створено, вона вже на сайті.' : 'Послугу створено. Поки що це чернетка — на сайті її не видно.')
+  : q.has('moved') ? 'Зміни збережено. Адресу сторінки змінено — стара адреса сама веде на нову.' : q.has('saved') ? 'Зміни збережено. На сайті вже нова версія.' : q.has('restored') ? 'Попередню версію відновлено.' : undefined;
+if (q.has('missing')) error = 'Цю версію не знайдено. Оновіть сторінку й спробуйте ще раз.';
+---
+<AdminLayout title={isNew ? 'Нова послуга' : title} section="services" back={{ href: list, label: 'Усі послуги' }} notice={notice} error={error || undefined}>
+  {entry?.status === 'published' && (
+    <a slot="actions" class="adm-btn adm-btn--quiet" href={`/services/${entry.slug}/`} target="_blank" rel="noopener">
+      <Icon name="eye" size={18} /> Сторінка на сайті
+    </a>
+  )}
+
+  <div class="adm-edit">
+    <form method="post" id="service" class="adm-fields" enctype="multipart/form-data">
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div class="adm-row">
+          <div class="adm-field">
+            <label for="title">Назва послуги</label>
+            <input class="adm-input" id="title" name="title" value={title} required maxlength="160" autofocus={isNew} />
+          </div>
+          <div class="adm-field">
+            <label for="menuTitle">Коротка назва для меню</label>
+            <input class="adm-input" id="menuTitle" name="menuTitle" value={data.menuTitle ?? ''} maxlength="60" />
+            <span class="adm-hint">Необов’язково. Якщо порожньо — у меню буде повна назва.</span>
+          </div>
+        </div>
+        <div class="adm-field">
+          <label for="summary">Короткий опис</label>
+          <textarea class="adm-textarea" id="summary" name="summary" maxlength="400" style="min-height:5.5rem" required>{data.summary ?? ''}</textarea>
+          <span class="adm-hint">Одне-два речення. Показується під назвою на сторінці послуги, у каталозі та в пошуку.</span>
+        </div>
+        <div class="adm-row">
+          <div class="adm-field">
+            <label for="category">Розділ каталогу</label>
+            <select class="adm-select" id="category" name="category">
+              {CATEGORIES.map((c) => <option value={c.id} selected={c.id === data.category}>{c.title}</option>)}
+            </select>
+          </div>
+          <fieldset class="adm-field adm-fieldset">
+            <legend class="adm-label">Де надається</legend>
+            {LOCATIONS.map((l) => (
+              <label class="adm-check">
+                <input type="checkbox" name="locations" value={l.id} checked={data.locations?.includes(l.id)} /> <span>{l.name}</span>
+              </label>
+            ))}
+          </fieldset>
+        </div>
+        <ImageField name="cover" label="Фото послуги" current={getImage('services', data.content?.cover)}
+          hint="Горизонтальне фото для сторінки послуги: кабінет, обладнання, процедура. JPG або PNG." />
+        <label class="adm-check">
+          <input type="checkbox" name="featured" checked={data.featured ?? false} />
+          <span>Виділяти серед напрямів на головній сторінці</span>
+        </label>
+      </section>
+
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div>
+          <h2>Ціни</h2>
+          <p class="adm-hint">
+            Ціна пишеться так, як її побачить пацієнт: «3 000 грн», «від 500 грн». Порожні рядки не зберігаються.
+          </p>
+        </div>
+        <div id="prices" class="adm-prices"></div>
+        <div><button type="button" class="adm-btn adm-btn--quiet" id="add-group"><Icon name="plus" size={18} /> Додати групу цін</button></div>
+        <div class="adm-field">
+          <label for="priceNote">Примітка до цін</label>
+          <input class="adm-input" id="priceNote" name="priceNote" value={data.content?.priceNote ?? ''} maxlength="600" />
+          <span class="adm-hint">Необов’язково. Наприклад: «Вартість контрасту оплачується окремо».</span>
+        </div>
+        <input type="hidden" name="prices" id="prices-value" value={JSON.stringify(prices)} />
+      </section>
+
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div>
+          <h2>Лікарі цього напряму</h2>
+          <p class="adm-hint">Позначені лікарі з’являться на сторінці послуги, а послуга — у їхніх профілях.</p>
+        </div>
+        <label class="adm-search">
+          <Icon name="search" size={18} />
+          <input class="adm-input" type="search" id="doctor-filter" placeholder="Знайти лікаря" aria-label="Знайти лікаря" autocomplete="off" />
+        </label>
+        <ul class="adm-picker" id="doctor-list">
+          {doctors.map((d) => (
+            <li data-text={`${d.title} ${(d.data as { specialty?: string }).specialty ?? ''}`.toLowerCase()}>
+              <label class="adm-check">
+                <input type="checkbox" name="doctors" value={d.id} checked={links.includes(d.id)} />
+                <span>
+                  {d.title}
+                  <span class="adm-hint" style="display:block">
+                    {(d.data as { specialty?: string }).specialty}{d.status !== 'published' && ' — зараз не на сайті'}
+                  </span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div>
+          <h2>Ключові факти</h2>
+          <p class="adm-hint">Коротка таблиця поруч із заголовком: «Тунель — 70 см». Необов’язково.</p>
+        </div>
+        <div id="facts" class="adm-rows"></div>
+        <div><button type="button" class="adm-btn adm-btn--quiet adm-btn--sm" id="add-fact"><Icon name="plus" size={16} /> Додати факт</button></div>
+        <input type="hidden" name="facts" id="facts-value" value={JSON.stringify(data.facts ?? [])} />
+      </section>
+
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div>
+          <h2>Для пошуку</h2>
+          <p class="adm-hint">Допомагає знайти послугу на сайті та в Google.</p>
+        </div>
+        <div class="adm-field">
+          <label for="keywords">Слова, за якими шукають</label>
+          <textarea class="adm-textarea" id="keywords" name="keywords" maxlength="800" style="min-height:4.5rem">{(data.keywords ?? []).join(', ')}</textarea>
+          <span class="adm-hint">Через кому. За цими словами послугу знаходить пошук на сайті.</span>
+        </div>
+      </section>
+
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div>
+          <h2>Текст сторінки</h2>
+          <p class="adm-hint">Докладний опис послуги: що це, кому потрібно, як підготуватися. «Заголовок» починає новий розділ — він з’явиться і в змісті збоку сторінки. Ціни та лікарі додаються до сторінки самі.</p>
+        </div>
+        <BodyEditor name="body" blocks={blocks} label="Текст"
+          hint="Текст можна вставити з Word або іншого сайту — зайве оформлення зникне саме." />
+      </section>
+
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div>
+          <h2>Часті запитання</h2>
+          <p class="adm-hint">Запитання, які пацієнти ставлять найчастіше. На сторінці послуги вони розкриваються по натисканню; Google може показати їх просто в результатах пошуку.</p>
+        </div>
+        <FaqField name="faq" items={data.content?.faq ?? []} />
+      </section>
+
+      <SeoFields seo={data.seo as SeoData | undefined} description={data.content?.seoDescription ?? ''}
+        autoTitle={`${title} у Житомирі — медичний центр «ХІЛІНГ»`} autoH1={title}
+        autoDescription={data.summary ?? ''} base="/services/" slug={entry?.slug} wasPublic={entry ? entry.status !== 'draft' : false} />
+    </form>
+
+    <EntryRail form="service" status={status} updatedAt={entry?.updatedAt ?? new Date()} history={history} what="послугу"
+      previewHref={entry ? `/admin/preview/services/${entry.id}/` : undefined}
+      deleteQuestion={entry ? `Видалити послугу «${title}» назавжди? Разом із цінами та сторінкою на сайті, повернути її буде неможливо.` : undefined} />
+  </div>
+</AdminLayout>
+
+<script>
+  interface Item { name: string; price?: string }
+  interface Group { title: string; note?: string; items: Item[] }
+  interface Fact { label: string; value: string }
+
+  const form = document.querySelector<HTMLFormElement>('#service')!;
+  const el = (tag: string, props: object = {}, ...children: (Node | string)[]): HTMLElement => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  };
+  const input = (props: object) => el('input', props) as HTMLInputElement;
+  const iconBtn = (label: string, glyph: string, onClick: () => void) =>
+    el('button', { type: 'button', className: 'adm-icon', title: label, ariaLabel: label, textContent: glyph, onclick: onClick });
+
+  // ——— Prices ———
+  const pricesBox = document.querySelector<HTMLElement>('#prices')!;
+  const pricesValue = document.querySelector<HTMLInputElement>('#prices-value')!;
+  const groups: Group[] = JSON.parse(pricesValue.value || '[]');
+
+  const fit = (area: HTMLTextAreaElement) => { area.style.height = 'auto'; area.style.height = `${area.scrollHeight + 2}px`; };
+
+  function renderPrices(focus?: { group: number; item: number }) {
+    pricesBox.replaceChildren(...groups.map((g, gi) => {
+      const rows = el('div', { className: 'adm-price-rows' }, ...g.items.map((it, ii) => {
+        // A textarea, so a long name wraps and stays fully readable.
+        const name = el('textarea', { className: 'adm-input adm-price-name', rows: 1, value: it.name, placeholder: 'Назва позиції', ariaLabel: 'Назва позиції', oninput: () => { it.name = name.value.replace(/\s*\n\s*/g, ' '); fit(name); } }) as HTMLTextAreaElement;
+        const price = input({ className: 'adm-input adm-price', value: it.price ?? '', placeholder: 'Ціна', ariaLabel: 'Ціна', oninput: () => { it.price = price.value; } });
+        if (focus?.group === gi && focus.item === ii) queueMicrotask(() => name.focus());
+        const move = (to: number) => { g.items.splice(to, 0, ...g.items.splice(ii, 1)); renderPrices(); changed(); };
+        return el('div', { className: 'adm-price-row' }, name, price,
+          el('span', { className: 'adm-price-tools' },
+            Object.assign(iconBtn('Вище', '↑', () => move(ii - 1)), { disabled: ii === 0 }),
+            Object.assign(iconBtn('Нижче', '↓', () => move(ii + 1)), { disabled: ii === g.items.length - 1 }),
+            iconBtn('Видалити позицію', '×', () => { g.items.splice(ii, 1); renderPrices(); changed(); }),
+          ));
+      }));
+      const title = input({ className: 'adm-input adm-price-title', value: g.title, placeholder: 'Назва групи, наприклад «Консультації»', ariaLabel: 'Назва групи', oninput: () => { g.title = title.value; } });
+      const note = input({ className: 'adm-input', value: g.note ?? '', placeholder: 'Примітка до групи (необов’язково)', ariaLabel: 'Примітка до групи', oninput: () => { g.note = note.value; } });
+      return el('div', { className: 'adm-price-group' },
+        el('div', { className: 'adm-price-head' }, title,
+          el('button', { type: 'button', className: 'adm-link adm-link--danger', textContent: 'Видалити групу', onclick: () => {
+            if (g.items.length && !confirm(`Видалити групу «${g.title || 'без назви'}» разом із ${g.items.length} позиціями?`)) return;
+            groups.splice(gi, 1); renderPrices(); changed();
+          } })),
+        note, rows,
+        el('button', { type: 'button', className: 'adm-btn adm-btn--quiet adm-btn--sm', textContent: '+ Додати позицію', onclick: () => {
+          g.items.push({ name: '' }); renderPrices({ group: gi, item: g.items.length - 1 }); changed();
+        } }));
+    }));
+    pricesBox.querySelectorAll<HTMLTextAreaElement>('textarea').forEach(fit);
+    if (groups.length === 0) pricesBox.append(el('p', { className: 'adm-hint', textContent: 'Цін ще немає. Додайте першу групу — наприклад, «Консультації».' }));
+  }
+  document.querySelector('#add-group')!.addEventListener('click', () => {
+    groups.push({ title: '', items: [{ name: '' }] });
+    renderPrices({ group: groups.length - 1, item: 0 });
+    changed();
+  });
+  renderPrices();
+
+  // ——— Key facts ———
+  const factsBox = document.querySelector<HTMLElement>('#facts')!;
+  const factsValue = document.querySelector<HTMLInputElement>('#facts-value')!;
+  const facts: Fact[] = JSON.parse(factsValue.value || '[]');
+  function renderFacts() {
+    factsBox.replaceChildren(...facts.map((f, i) => {
+      const label = input({ className: 'adm-input', value: f.label, placeholder: 'Що', ariaLabel: 'Назва факту', oninput: () => { f.label = label.value; } });
+      const value = input({ className: 'adm-input', value: f.value, placeholder: 'Значення', ariaLabel: 'Значення', oninput: () => { f.value = value.value; } });
+      return el('div', { className: 'adm-fact-row' }, label, value, iconBtn('Видалити факт', '×', () => { facts.splice(i, 1); renderFacts(); changed(); }));
+    }));
+  }
+  document.querySelector('#add-fact')!.addEventListener('click', () => { facts.push({ label: '', value: '' }); renderFacts(); changed(); });
+  renderFacts();
+
+  // ——— Doctor filter ———
+  const filter = document.querySelector<HTMLInputElement>('#doctor-filter')!;
+  filter.addEventListener('input', () => {
+    const text = filter.value.trim().toLowerCase();
+    for (const li of document.querySelectorAll<HTMLLIElement>('#doctor-list > li')) li.hidden = Boolean(text) && !li.dataset.text!.includes(text);
+  });
+  // Enter in a filter or a price field must not submit the whole form by accident.
+  form.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.target instanceof HTMLInputElement || (e.target as Element).classList.contains('adm-price-name'))) e.preventDefault();
+  });
+
+  // ——— Saving and "you have unsaved changes" ———
+  let dirty = false;
+  function changed() { dirty = true; }
+  form.addEventListener('input', changed);
+  form.addEventListener('change', changed);
+  form.addEventListener('submit', () => {
+    pricesValue.value = JSON.stringify(groups);
+    factsValue.value = JSON.stringify(facts);
+    dirty = false;
+  });
+  window.addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
+</script>

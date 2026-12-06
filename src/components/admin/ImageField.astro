@@ -1,0 +1,55 @@
+---
+/** Photo picker: shows the current photo, lets the editor replace or remove it, previews the new one before saving. */
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+
+interface Props {
+  name: string;
+  label: string;
+  current?: ImageMetadata;
+  hint: string;
+  /** "portrait" for people, "wide" for covers. */
+  shape?: 'portrait' | 'wide';
+  /** Shown instead of a photo when there is none (e.g. initials). */
+  placeholder?: string;
+}
+const { name, label, current, hint, shape = 'wide', placeholder = 'Фото немає' } = Astro.props;
+---
+<div class:list={['adm-image', `adm-image--${shape}`]} data-image-field>
+  <div class="adm-image__view">
+    {current
+      ? <Image src={current} alt="" width={shape === 'portrait' ? 240 : 640} data-current />
+      : <span class="adm-image__none" data-current>{placeholder}</span>}
+    <img alt="" data-preview hidden />
+  </div>
+  <div class="adm-field">
+    <label for={name}>{label}</label>
+    <input class="adm-file" id={name} name={name} type="file" accept="image/jpeg,image/png,image/webp" />
+    <span class="adm-hint">{hint}</span>
+    <span class="adm-hint" data-chosen hidden>Нове фото з’явиться на сайті після збереження.</span>
+    {current && (
+      <label class="adm-check" data-remove>
+        <input type="checkbox" name={`${name}_remove`} /> <span>Прибрати фото</span>
+      </label>
+    )}
+  </div>
+</div>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-image-field]')) {
+    const input = root.querySelector<HTMLInputElement>('input[type=file]')!;
+    const preview = root.querySelector<HTMLImageElement>('[data-preview]')!;
+    const current = root.querySelector<HTMLElement>('[data-current]')!;
+    const chosen = root.querySelector<HTMLElement>('[data-chosen]')!;
+    const remove = root.querySelector<HTMLElement>('[data-remove]');
+    input.addEventListener('change', () => {
+      const file = input.files?.[0];
+      if (preview.src) URL.revokeObjectURL(preview.src);
+      if (file) preview.src = URL.createObjectURL(file);
+      preview.hidden = !file;
+      current.hidden = Boolean(file);
+      chosen.hidden = !file;
+      if (remove) remove.hidden = Boolean(file);
+    });
+  }
+</script>

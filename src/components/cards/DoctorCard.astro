@@ -24,6 +24,7 @@ const initials = d.name.split(' ').slice(0, 2).map((p) => p[0]).join('');
           widths={[280, 420, 560]}
           sizes={sizes}
           loading={eager ? 'eager' : 'lazy'}
+          fetchpriority={eager ? 'high' : undefined}
           decoding="async"
           class="dcard__img"
         />

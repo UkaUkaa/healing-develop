@@ -7,6 +7,11 @@ import MapEmbed from '@/components/ui/MapEmbed.astro';
 import BookingSection from '@/components/sections/BookingSection.astro';
 import { LOCATIONS, PHONES, SITE } from '@/data/site';
 import { organizationSchema } from '@/lib/schema';
+import { getHead, homeVars } from '@/lib/content';
+import { rich } from '@/lib/rich';
+
+const head = getHead('/contacts/');
+const vars = homeVars();
 
 const crumbs = [
   { name: 'Головна', href: '/' },
@@ -30,8 +35,8 @@ const channels = [
   <div class="container ct">
     <Breadcrumbs items={crumbs} />
     <header class="ct__head">
-      <h1>Контакти</h1>
-      <p class="lead">Дві адреси в Житомирі. Під час запису адміністратор підкаже, за якою адресою приймає потрібний лікар або проводиться обстеження.</p>
+      <h1 set:html={rich(head.title, vars)} />
+      {head.lead && <p class="lead" set:html={rich(head.lead, vars)} />}
     </header>
 
     <ul role="list" class="ct__channels">
@@ -55,10 +60,12 @@ const channels = [
       ))}
     </div>
 
-    <p class="ct__note">
-      <Icon name="info" size={16} />
-      <span>Перелік послуг за кожною адресою наведено лише там, де це прямо зазначено на чинному сайті центру. Для інших напрямів адресу уточнюйте під час запису.</span>
-    </p>
+    {head.note && (
+      <p class="ct__note">
+        <Icon name="info" size={16} />
+        <span set:html={rich(head.note, vars)} />
+      </p>
+    )}
 
     <div class="ct__social">
       <span>Ми в соцмережах:</span>
@@ -68,7 +75,7 @@ const channels = [
     </div>
   </div>
 
-  <BookingSection showLocations={false} title="Записатися онлайн" />
+  <BookingSection showLocations={false} title={head.extra || 'Записатися онлайн'} />
 </BaseLayout>
 
 <style>

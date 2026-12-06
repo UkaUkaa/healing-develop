@@ -2,6 +2,7 @@
 import { initNavigation } from './navigation';
 import { initBooking } from './booking/form';
 import { initTypewriters } from './typewriter';
+import { track } from './track';
 
 function initReveal() {
   const items = document.querySelectorAll<HTMLElement>('[data-reveal]');
@@ -42,3 +43,9 @@ initBooking();
 initReveal();
 initMobileBar();
 initTypewriters();
+
+// Calls and chats are counted for analytics; see src/scripts/track.ts.
+document.addEventListener('click', (e) => {
+  const link = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href^="tel:"], a[href^="viber:"]');
+  if (link) track(link.href.startsWith('tel:') ? 'phone_click' : 'viber_click', { page: location.pathname });
+});

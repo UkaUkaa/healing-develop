@@ -1,0 +1,86 @@
+---
+import { Image } from 'astro:assets';
+import AdminLayout from '@/components/admin/AdminLayout.astro';
+import Icon from '@/components/ui/Icon.astro';
+import { listEntries } from '@/server/entries';
+import { pluralUk, STATUS_LABEL } from '@/server/admin';
+import { getImage } from '@/lib/content';
+import { DOCTOR_GROUPS } from '@/data/doctors';
+
+export const prerender = false;
+
+const doctors = (await listEntries('doctor')).sort((a, b) => a.title.localeCompare(b.title, 'uk'));
+const hidden = doctors.filter((d) => d.status !== 'published').length;
+const initials = (name: string) => name.split(' ').slice(0, 2).map((p) => p[0]).join('');
+---
+<AdminLayout title="Лікарі" section="doctors" notice={Astro.url.searchParams.has('deleted') ? 'Профіль лікаря видалено.' : undefined}>
+  <a slot="actions" class="adm-btn" href="/admin/doctors/new/"><Icon name="plus" size={18} /> Додати лікаря</a>
+  <p slot="lead">
+    {doctors.length} {pluralUk(doctors.length, ['профіль', 'профілі', 'профілів'])}{hidden > 0 && `, з них ${hidden} не на сайті`}.
+    Натисніть на лікаря, щоб змінити дані.
+  </p>
+
+  <div class="adm-tools">
+    <label class="adm-search">
+      <Icon name="search" size={18} />
+      <input class="adm-input" type="search" id="q" placeholder="Пошук за прізвищем або спеціальністю" aria-label="Пошук лікаря" autocomplete="off" />
+    </label>
+    <select class="adm-select" id="group" aria-label="Напрям">
+      <option value="">Усі напрями</option>
+      {DOCTOR_GROUPS.map((g) => <option value={g.id}>{g.title}</option>)}
+    </select>
+    <select class="adm-select" id="status" aria-label="Стан">
+      <option value="">Будь-який стан</option>
+      {Object.entries(STATUS_LABEL).map(([id, label]) => <option value={id}>{label}</option>)}
+    </select>
+  </div>
+
+  <div class="adm-panel">
+    <ul class="adm-list" id="list">
+      {doctors.map((d) => {
+        const data = d.data as { specialty?: string; photo?: string | null; group?: string };
+        const photo = getImage('doctors', data.photo);
+        return (
+          <li data-text={`${d.title} ${data.specialty ?? ''}`.toLowerCase()} data-group={data.group} data-status={d.status}>
+            <a class="adm-item" href={`/admin/doctors/${d.id}/`}>
+              {photo
+                ? <Image class="adm-avatar" src={photo} alt="" width={88} height={88} loading="lazy" />
+                : <span class="adm-avatar" aria-hidden="true">{initials(d.title)}</span>}
+              <span>
+                <span class="adm-item__title" style="display:block">{d.title}</span>
+                <span class="adm-item__sub" style="display:block">{data.specialty}</span>
+              </span>
+              <span class:list={['adm-status', `adm-status--${d.status}`]}>{STATUS_LABEL[d.status]}</span>
+              <span class="adm-item__go"><Icon name="chevron-right" size={18} /></span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+    <p class="adm-empty" id="empty" hidden>Нікого не знайдено. Спробуйте інше прізвище або скиньте фільтри.</p>
+  </div>
+</AdminLayout>
+
+<script>
+  const q = document.querySelector<HTMLInputElement>('#q')!;
+  const group = document.querySelector<HTMLSelectElement>('#group')!;
+  const status = document.querySelector<HTMLSelectElement>('#status')!;
+  const items = [...document.querySelectorAll<HTMLLIElement>('#list > li')];
+  const empty = document.querySelector<HTMLElement>('#empty')!;
+
+  function apply() {
+    const text = q.value.trim().toLowerCase();
+    let shown = 0;
+    for (const li of items) {
+      const ok = (!text || li.dataset.text!.includes(text))
+        && (!group.value || li.dataset.group === group.value)
+        && (!status.value || li.dataset.status === status.value);
+      li.hidden = !ok;
+      if (ok) shown++;
+    }
+    empty.hidden = shown > 0;
+  }
+  q.addEventListener('input', apply);
+  group.addEventListener('change', apply);
+  status.addEventListener('change', apply);
+</script>

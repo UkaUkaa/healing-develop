@@ -1,18 +1,23 @@
 ---
 import { Image } from 'astro:assets';
 import Icon from '@/components/ui/Icon.astro';
-import { getImage } from '@/lib/content';
 import { servicesIn, serviceUrl } from '@/data/services';
+import type { HomeContent } from '@/data/home';
+import { rich } from '@/lib/rich';
+import { homeImage, homeVars } from '@/lib/content';
 
-const sign = getImage('site', 'kids-center-sign.jpg');
+interface Props { data: HomeContent['kids'] }
+const { data } = Astro.props;
+const vars = homeVars();
+const sign = homeImage(data.image);
 const kids = servicesIn('kids');
 ---
 <section class="section kids" aria-labelledby="kids-title">
   <div class="container kids__grid">
     <div class="kids__copy">
       <p class="eyebrow">Для батьків</p>
-      <h2 id="kids-title">«Здорова дитина» — окремий дитячий напрям</h2>
-      <p class="lead kids__lead">Педіатр і дитячі спеціалісти в одному місці: від планового огляду немовляти до занять з логопедом. Приймають на вул. Велика Бердичівська, 77.</p>
+      <h2 id="kids-title" set:html={rich(data.title, vars)} />
+      <p class="lead kids__lead" set:html={rich(data.lead, vars)} />
       <ul role="list" class="kids__list">
         {kids.map((s) => (
           <li>

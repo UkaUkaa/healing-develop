@@ -4,46 +4,40 @@ import Icon from '@/components/ui/Icon.astro';
 import BookButton from '@/components/ui/BookButton.astro';
 import SiteSearch from '@/components/ui/SiteSearch.astro';
 import { getDoctor, doctorUrl, prettySpecialty, getDoctors } from '@/lib/content';
-import { HERO_DOCTORS } from '@/data/doctors';
-import { SERVICES } from '@/data/services';
 import { PHONES } from '@/data/site';
+import type { HomeContent } from '@/data/home';
+import { rich, plain } from '@/lib/rich';
+import { homeVars } from '@/lib/content';
 
-const portraits = HERO_DOCTORS.map((s) => getDoctor(s)!).filter(Boolean);
+interface Props { data: HomeContent['hero'] }
+const { data } = Astro.props;
+const vars = homeVars();
+const portraits = data.doctors.map((s) => getDoctor(s)!).filter(Boolean).slice(0, 3);
 const doctorCount = getDoctors().length;
-const directions = SERVICES.filter((s) => s.category !== 'support').length;
 ---
 <section class="hero" aria-labelledby="hero-title">
   <div class="container hero__grid">
     <div class="hero__copy">
       <h1 id="hero-title" class="hero__title">
-        <span class="hero__kicker">Медичний центр «ХІЛІНГ» у Житомирі</span>
-        <span class="display hero__statement">Від першої консультації&nbsp;— <em class="accent">до одужання та відновлення</em></span>
+        <span class="hero__kicker">{plain(data.kicker, vars)}</span>
+        <span class="display hero__statement" set:html={rich(data.title, vars)} />
       </h1>
-      <p class="lead hero__lead">
-        МРТ 3 Тесла, {directions} напрямів для дорослих і дітей, власні операційні та стаціонар.
-        {doctorCount} лікарів за двома адресами — на Великій Бердичівській і Чуднівському шосе.
-      </p>
+      <p class="lead hero__lead" set:html={rich(data.lead, vars)} />
 
       <div class="hero__search">
         <SiteSearch
           id="hero-search"
-          suggestions={[
-            { label: 'МРТ', href: '/services/mrt-3t/' },
-            { label: 'УЗД', href: '/services/ultrasound/' },
-            { label: 'Невролог', href: '/services/neurology/' },
-            { label: 'Ортопед', href: '/services/orthopedics/' },
-            { label: 'Педіатр', href: '/services/pediatrics/' },
-          ]}
+          suggestions={data.chips}
         />
       </div>
 
       <div class="hero__actions">
-        <BookButton label="Записатися на прийом" icon source="hero" />
+        <BookButton label={data.cta} icon source="hero" />
         <a class="hero__phone" href={PHONES.main.href}>
           <span class="hero__phone-ico"><Icon name="phone" size={18} /></span>
           <span>
             <span class="hero__phone-n tabular">{PHONES.main.display}</span>
-            <span class="hero__phone-l">запис і консультації</span>
+            <span class="hero__phone-l">{data.phoneNote}</span>
           </span>
         </a>
       </div>

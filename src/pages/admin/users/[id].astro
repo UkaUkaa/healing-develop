@@ -1,0 +1,101 @@
+---
+import { eq } from 'drizzle-orm';
+import AdminLayout from '@/components/admin/AdminLayout.astro';
+import { getUser, loginTaken } from '@/server/users';
+import { endSessions } from '@/server/auth';
+import { hashPassword, MIN_PASSWORD } from '@/server/password';
+import { getDb, ROLES, users, type Role } from '@/server/db';
+import { ROLE_HINT, ROLE_LABEL, str } from '@/server/admin';
+
+export const prerender = false;
+
+const me = Astro.locals.user!;
+if (me.role !== 'admin') return Astro.redirect('/admin/');
+
+const isNew = Astro.params.id === 'new';
+const existing = isNew ? undefined : await getUser(Number(Astro.params.id));
+if (!isNew && !existing) return Astro.redirect('/admin/users/');
+const isMe = existing?.id === me.id;
+
+let error = '';
+let name = existing?.name ?? '';
+let login = existing?.login ?? '';
+let role: Role = existing?.role ?? 'editor';
+let blocked = existing?.blocked ?? false;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  name = str(form, 'name', 120);
+  login = str(form, 'login', 64).toLowerCase();
+  const password = String(form.get('password') ?? '');
+  const rawRole = str(form, 'role', 16) as Role;
+  // Nobody can lock themselves out: own role and own access stay as they are.
+  role = isMe ? 'admin' : ROLES.includes(rawRole) ? rawRole : 'editor';
+  blocked = isMe ? false : form.get('blocked') === 'on';
+
+  if (name.length < 2) error = 'Вкажіть ім’я користувача.';
+  else if (!/^[a-z0-9._@-]{3,64}$/.test(login)) error = 'Логін — від 3 символів: латинські літери, цифри, крапка, дефіс або адреса пошти.';
+  else if (await loginTaken(login, existing?.id)) error = 'Такий логін уже є. Оберіть інший.';
+  else if ((isNew || password) && password.length < MIN_PASSWORD) error = `Пароль має містити щонайменше ${MIN_PASSWORD} символів.`;
+  else {
+    const db = getDb();
+    if (existing) {
+      await db.update(users)
+        .set({ name, login, role, blocked, ...(password ? { passwordHash: await hashPassword(password) } : {}) })
+        .where(eq(users.id, existing.id));
+      // A blocked account or a changed password must stop working at once, on every device.
+      if (!isMe && (blocked || password)) await endSessions(existing.id);
+      return Astro.redirect('/admin/users/?saved=1');
+    }
+    await db.insert(users).values({ name, login, role, blocked, passwordHash: await hashPassword(password), createdAt: new Date() });
+    return Astro.redirect('/admin/users/?created=1');
+  }
+}
+---
+<AdminLayout title={isNew ? 'Новий користувач' : name} section="users" back={{ href: '/admin/users/', label: 'Усі користувачі' }} error={error || undefined}>
+  <form method="post" class="adm-fields" style="max-width: 40rem">
+    <section class="adm-panel adm-panel--pad adm-fields">
+      <div class="adm-field">
+        <label for="name">Ім’я та прізвище</label>
+        <input class="adm-input" id="name" name="name" value={name} required maxlength="120" />
+        <span class="adm-hint">Так людину буде підписано в історії змін.</span>
+      </div>
+      <div class="adm-field">
+        <label for="login">Логін</label>
+        <input class="adm-input" id="login" name="login" value={login} required maxlength="64" autocapitalize="none" spellcheck="false" autocomplete="off" />
+      </div>
+      <div class="adm-field">
+        <label for="password">{isNew ? 'Пароль' : 'Новий пароль'}</label>
+        <input class="adm-input" id="password" name="password" type="password" minlength={MIN_PASSWORD} required={isNew} autocomplete="new-password" />
+        <span class="adm-hint">
+          Щонайменше {MIN_PASSWORD} символів.{!isNew && ' Залиште порожнім, щоб не змінювати.'}
+        </span>
+      </div>
+    </section>
+
+    {isMe ? (
+      <p class="adm-hint">Це ваш обліковий запис. Роль і блокування для себе змінити не можна — так ніхто випадково не втратить доступ.</p>
+    ) : (
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <fieldset class="adm-choice">
+          <legend>Що може робити</legend>
+          {ROLES.toReversed().map((r) => (
+            <label>
+              <input type="radio" name="role" value={r} checked={r === role} />
+              <b>{ROLE_LABEL[r]}</b>
+              <small>{ROLE_HINT[r]}</small>
+            </label>
+          ))}
+        </fieldset>
+        {!isNew && (
+          <label class="adm-check">
+            <input type="checkbox" name="blocked" checked={blocked} />
+            <span><b>Заблокувати вхід</b><br /><span class="adm-hint">Людина одразу втратить доступ на всіх пристроях. Її зміни в історії залишаться.</span></span>
+          </label>
+        )}
+      </section>
+    )}
+
+    <div><button class="adm-btn" type="submit">{isNew ? 'Додати користувача' : 'Зберегти зміни'}</button></div>
+  </form>
+</AdminLayout>

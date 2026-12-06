@@ -1,7 +1,8 @@
-# Netlify (optional host for the demo). Apache/shared hosting uses dist/.htaccess instead.
+# NOTE: the site is now a Node.js app with a database (see README → «Адмінпанель»).
+# This static Netlify setup no longer produces pages; it is kept only for reference.
 [build]
   command = "npm run build"
-  publish = "dist"
+  publish = "dist/client"  # static pages only; the admin panel needs the Node server
 
 [build.environment]
   NODE_VERSION = "24"

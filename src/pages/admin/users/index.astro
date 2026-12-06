@@ -1,0 +1,38 @@
+---
+import AdminLayout from '@/components/admin/AdminLayout.astro';
+import Icon from '@/components/ui/Icon.astro';
+import { listUsers } from '@/server/users';
+import { formatWhen, ROLE_LABEL } from '@/server/admin';
+
+export const prerender = false;
+
+const me = Astro.locals.user!;
+if (me.role !== 'admin') return Astro.redirect('/admin/');
+
+const list = await listUsers();
+const q = Astro.url.searchParams;
+const notice = q.has('created') ? 'Користувача додано. Передайте йому логін і пароль особисто.' : q.has('saved') ? 'Зміни збережено.' : undefined;
+const initials = (name: string) => name.split(' ').slice(0, 2).map((p) => p[0]).join('').toUpperCase();
+---
+<AdminLayout title="Користувачі" section="users" notice={notice}>
+  <p slot="lead">Люди, які можуть входити в це керування сайтом.</p>
+  <a slot="actions" class="adm-btn" href="/admin/users/new/"><Icon name="plus" size={18} /> Додати користувача</a>
+
+  <div class="adm-panel">
+    <ul class="adm-list">
+      {list.map((u) => (
+        <li>
+          <a class="adm-item" href={`/admin/users/${u.id}/`}>
+            <span class="adm-avatar" aria-hidden="true">{initials(u.name)}</span>
+            <span>
+              <span class="adm-item__title" style="display:block">{u.name}{u.id === me.id && ' (це ви)'}</span>
+              <span class="adm-item__sub" style="display:block">{ROLE_LABEL[u.role]} — логін {u.login}; останній вхід: {u.lastLoginAt ? formatWhen(u.lastLoginAt) : 'ще не входив'}</span>
+            </span>
+            <span class:list={['adm-status', u.blocked ? 'adm-status--blocked' : 'adm-status--published']}>{u.blocked ? 'Заблоковано' : 'Активний'}</span>
+            <span class="adm-item__go"><Icon name="chevron-right" size={18} /></span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</AdminLayout>

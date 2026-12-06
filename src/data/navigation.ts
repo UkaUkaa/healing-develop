@@ -19,5 +19,5 @@ export const FOOTER_LINKS: NavItem[] = [
   { label: 'Новини', href: '/news/' },
   { label: 'Контакти', href: '/contacts/' },
   { label: 'Запис на прийом', href: '/appointment/' },
-  { label: 'Політика конфіденційності', href: '/privacy/' },
+  // Text pages marked "show in the footer" in the admin panel are added here by src/server/store.ts.
 ];

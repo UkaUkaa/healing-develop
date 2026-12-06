@@ -1,0 +1,61 @@
+---
+import AdminLayout from '@/components/admin/AdminLayout.astro';
+import Icon from '@/components/ui/Icon.astro';
+import { countByType, recentChanges } from '@/server/entries';
+import { formatWhen, TYPE_LABEL, TYPE_PATH } from '@/server/admin';
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+const [counts, changes] = await Promise.all([countByType(), recentChanges(10)]);
+const firstName = user.name.split(' ')[0];
+---
+<AdminLayout title={`Вітаємо, ${firstName}`} section="home">
+  <p slot="lead">Тут видно, що є на сайті та що змінювалося останнім часом.</p>
+
+  <div class="adm-tiles">
+    <a class="adm-tile" href="/admin/doctors/">
+      <b>{counts.doctor ?? 0}</b>
+      <span>Лікарі</span>
+    </a>
+    <a class="adm-tile" href="/admin/services/">
+      <b>{counts.service ?? 0}</b>
+      <span>Послуги та ціни</span>
+    </a>
+    <a class="adm-tile" href="/admin/news/">
+      <b>{counts.news ?? 0}</b>
+      <span>Новини</span>
+    </a>
+    <a class="adm-tile" href="/admin/promos/">
+      <b>{counts.promo ?? 0}</b>
+      <span>Акції</span>
+    </a>
+  </div>
+
+  <h2 class="adm-h2" style="margin-bottom: var(--s-3)">Останні зміни</h2>
+  <div class="adm-panel">
+    {changes.length === 0 ? (
+      <p class="adm-empty">Змін ще не було. Відкрийте розділ «Лікарі», щоб відредагувати перший профіль.</p>
+    ) : (
+      <ul class="adm-list">
+        {changes.map((c) => {
+          const base = TYPE_PATH[c.type];
+          const Tag = base ? 'a' : 'div';
+          return (
+            <li>
+              <Tag class="adm-item" href={base ? `${base}${c.entryId}/` : undefined}>
+                <span class="adm-avatar" aria-hidden="true"><Icon name="clock" size={18} /></span>
+                <span>
+                  <span class="adm-item__title" style="display:block">{c.title}</span>
+                  <span class="adm-item__sub" style="display:block">{TYPE_LABEL[c.type]}{c.note ? ` — ${c.note}` : ''}</span>
+                </span>
+                <span class="adm-small adm-muted">{c.author ?? 'Система'}, {formatWhen(c.createdAt)}</span>
+                <span class="adm-item__go">{base && <Icon name="chevron-right" size={18} />}</span>
+              </Tag>
+            </li>
+          );
+        })}
+      </ul>
+    )}
+  </div>
+</AdminLayout>

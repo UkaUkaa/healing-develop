@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "mysql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "5",
+      "when": 1796545792310,
+      "tag": "0000_free_gateway",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1796549605388,
+      "tag": "0001_tidy_eternity",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1796549915064,
+      "tag": "0002_numerous_rage",
+      "breakpoints": true
+    }
+  ]
+}

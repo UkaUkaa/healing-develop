@@ -19,6 +19,49 @@ npm run preview      # перегляд готової збірки → http://l
 
 Інші команди: `npm run check` (лише типи), `npm run build:fast` (збірка без перевірок), `npm run check:links` (посилання в `dist/`).
 
+## Адмінпанель (`/admin`)
+
+Сайт і керування ним — один застосунок на Node.js (`@astrojs/node`): сторінки формуються на сервері з вмісту в базі MySQL/MariaDB, тому зміни з `/admin` видно на сайті одразу, без повторної збірки.
+
+> Розділи нижче про статичну збірку, `.htaccess` і завантаження `dist/` через FTP описують попередню демо-версію і вже не діють: сайт запускається командою `npm start`.
+
+```bash
+docker compose up -d      # локальна база даних (MariaDB, порт 3307)
+cp .env.example .env      # вкажіть ADMIN_PASSWORD (щонайменше 10 символів)
+npm run db:migrate        # створити або оновити таблиці
+npm run content:import    # одноразово перенести лікарів, послуги й новини з src/content у базу
+npm run admin:create      # створити першого адміністратора з ADMIN_LOGIN / ADMIN_PASSWORD
+npm run dev               # http://localhost:4321/admin/
+```
+
+Запуск зібраної версії: `npm run build`, потім `npm start` (змінні `HOST`, `PORT`, `DATABASE_URL` — з оточення).
+
+| Що | Де |
+|---|---|
+| Схема бази, міграції | `src/server/db/schema.ts`, `drizzle/` (`npm run db:generate` після зміни схеми) |
+| Вхід, сесії, ролі | `src/server/auth.ts`, `src/middleware.ts` |
+| Записи, історія змін, відновлення | `src/server/entries.ts` |
+| Вміст для публічних сторінок, sitemap | `src/server/store.ts`, `src/pages/sitemap.xml.ts` |
+| Сторінки адмінпанелі | `src/pages/admin/`, оформлення — `src/styles/admin.css` |
+| Новини й акції (спільний список і редактор) | `src/pages/admin/[kind]/`, `src/server/kinds.ts` |
+| Редактор тексту статей (Tiptap) і формат тексту | `src/components/admin/BodyEditor.astro`, `src/server/body.ts` |
+| Попередній перегляд чернеток | `src/pages/admin/preview/[kind]/[id].astro` |
+| Сторінки акцій на сайті | `src/pages/promo/` |
+| Текстові сторінки та SEO основних сторінок | `src/server/pages.ts`, `src/pages/admin/pages/`, `src/pages/[page].astro` |
+| Налаштування сайту (телефони, адреси, лічильники Google) | `src/server/site-settings.ts`, `src/pages/admin/settings/`, `src/data/analytics.ts`, `src/scripts/track.ts` |
+| Форма запису (прийом заявок, лист, налаштування, журнал) | `src/server/booking.ts`, `src/server/mail.ts`, `src/pages/api/booking.ts`, `src/pages/admin/forms/` |
+| SEO-поля сторінки (назва, заголовок, адреса, індексація) | `src/components/admin/SeoFields.astro`, `src/server/seo.ts` |
+| Перенаправлення 301 (таблиця, розділ адмінпанелі, спрацювання) | `src/server/redirects.ts`, `src/pages/admin/redirects/`, `src/middleware.ts` |
+| Завантажені фото (обробка, зберігання, показ) | `src/server/uploads.ts`, `src/pages/media/`, `src/components/admin/ImageField.astro` |
+
+Завантажені фото зберігаються в папці `UPLOADS_DIR` (типово `./uploads`). На хостингу вона має лежати **поза папкою розгортання**, інакше нове розгортання зітре фото; її також треба включити в резервні копії.
+
+Домен сайту береться з `SITE_URL` під час збірки. Якщо сайт має відкриватися ще за якоюсь адресою (наприклад, тимчасовий домен хостингу), додайте її в `ALLOWED_HOSTS` — на інших адресах форми адмінпанелі відхиляються.
+
+Ролі: **адміністратор** (усе, включно з користувачами) і **редактор** (лише вміст). Заблокований користувач одразу втрачає доступ на всіх пристроях.
+
+Як вміст потрапляє на сторінки: `src/server/store.ts` тримає в пам’яті все, що зараз опубліковано, оновлює цю копію після кожного збереження в адмінпанелі та щонайменше раз на 30 секунд. Зменшені зображення кешуються на диску в `.cache/images` (`IMAGE_CACHE_DIR`). Файли в `src/content/` потрібні лише для початкового імпорту.
+
 ## Налаштування (`.env`)
 
 Скопіюйте `.env.example` → `.env`:
@@ -27,7 +70,7 @@ npm run preview      # перегляд готової збірки → http://l
 |---|---|---|
 | `SITE_URL` | `https://healing.zt.ua` | Абсолютна адреса сайту: canonical, sitemap, Open Graph. Для демо-хоста вкажіть його адресу. |
 | `SITE_INDEXING` | `false` | `true` — сайт індексується. Будь-яке інше значення — демо-режим (`noindex`). |
-| `PUBLIC_BOOKING_ENDPOINT` | порожньо | URL обробника заявок. Порожньо — форма працює в демо-режимі й нічого не надсилає. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | порожньо | Поштова скринька, з якої сайт надсилає заявки. Без `SMTP_HOST` форма працює в демо-режимі й нічого не надсилає. Отримувача задають в адмінпанелі («Форма запису»). |
 
 ## Розгортання на shared-хостингу
 
@@ -46,7 +89,7 @@ npm run preview      # перегляд готової збірки → http://l
 ## Перехід із демо на робочий сайт
 
 1. У `.env`: `SITE_INDEXING=true`, `SITE_URL=https://healing.zt.ua`.
-2. Підключіть обробник заявок: приклад для PHP — `docs/booking-endpoint.example.php` (покладіть, наприклад, у `public_html/api/booking.php`, вкажіть пошту адміністратора) і задайте `PUBLIC_BOOKING_ENDPOINT=/api/booking.php`. Форма надсилає JSON; замість PHP можна вказати вебхук CRM — інтерфейс форми змінювати не потрібно (вся логіка відправки в `src/scripts/booking/submit.ts`).
+2. Увімкніть надсилання заявок: створіть на хостингу поштову скриньку сайту, вкажіть її в `SMTP_*` (див. `.env.example`), а в адмінпанелі в розділі «Форма запису» — адресу, на яку мають приходити заявки, і надішліть тестовий лист. Заявки приймає сам сайт (`src/pages/api/booking.ts`, `src/server/booking.ts`): перевіряє на сервері, надсилає листом і ніде не зберігає.
 3. Налаштуйте 301-редиректи зі старих адрес (`/ua/nevrologiia` → `/services/neurology/`, `/likar/…` → `/doctors/…/`, `/news/…` → `/news/…/`) — slug-и лікарів і новин збережені такими ж, як на чинному сайті.
 4. `npm run build` і завантажте `dist/`. Після запуску `robots.txt` відкриється й міститиме посилання на `sitemap-index.xml`.
 5. Узгодьте з клінікою тексти політики конфіденційності та актуальність цін.

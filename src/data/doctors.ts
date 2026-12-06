@@ -69,22 +69,3 @@ export const DOCTOR_GROUP: Record<string, DoctorGroupId> = {
   'denisenko-katerina-viaceslavivna': 'rehab',
   'gorodniuk-mariia-volodimirivna': 'other',
 };
-
-/** Featured on the home page hero (portrait mosaic) — one per key direction. */
-export const HERO_DOCTORS = [
-  'orlov-mikola-pavlovic',
-  'kolesnik-inna-mikolayivna',
-  'xabarov-volodimir-georgiiovic',
-];
-
-/** Order for the home page "team" strip. */
-export const FEATURED_DOCTORS = [
-  'matviicuk-anatolii-ivanovic',
-  'iasincuk-mikola-mikolaiovic',
-  'skil-ivan-oleksiiovic',
-  'kondratenko-irena-eduardivna',
-  'kolesnik-inna-mikolayivna',
-  'docenko-svitlana-oleksandrivna',
-  'galamai-pavlo-volodimirovic',
-  'voloshhuk-daria-valentinivna',
-];

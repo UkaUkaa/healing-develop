@@ -1,0 +1,96 @@
+---
+/** "Для пошукових систем" block of every editor: search title, description, heading, address, indexing. */
+import type { SeoData } from '@/lib/content';
+
+interface Props {
+  seo?: SeoData;
+  description: string;
+  /** What the site uses when the field is left empty — shown as the placeholder and in the preview. */
+  autoTitle: string;
+  autoH1: string;
+  autoDescription?: string;
+  /** "/news/" — the part of the address that cannot be changed. */
+  base: string;
+  /** Current address; undefined while the page is not created yet. */
+  slug?: string;
+  /** The page has been public, so changing the address leaves a redirect. */
+  wasPublic?: boolean;
+  /** Built-in page: its heading and address are part of the design and are not offered. */
+  plain?: boolean;
+}
+const { seo = {}, description, autoTitle, autoH1, autoDescription = '', base, slug, wasPublic = true, plain = false } = Astro.props;
+const host = (Astro.site ?? Astro.url).host;
+---
+<section class="adm-panel adm-panel--pad adm-fields" data-seo data-auto-title={autoTitle} data-auto-description={autoDescription}>
+  <div>
+    <h2>Для пошукових систем</h2>
+    <p class="adm-hint">Так сторінка виглядатиме в результатах Google. Порожні поля сайт заповнює сам.</p>
+  </div>
+
+  <div class="adm-snippet" aria-hidden="true">
+    <span class="adm-snippet__url">{host}{base}{!plain && <><span data-snippet-slug>{slug ?? '…'}</span>/</>}</span>
+    <span class="adm-snippet__title" data-snippet-title>{seo.title || autoTitle}</span>
+    <span class="adm-snippet__text" data-snippet-text>{description || autoDescription}</span>
+  </div>
+
+  <div class="adm-field">
+    <label for="seoTitle">Назва в пошуку</label>
+    <input class="adm-input" id="seoTitle" name="seoTitle" value={seo.title ?? ''} maxlength="160" placeholder={autoTitle} />
+    <span class="adm-hint">Найкраще — до 60 символів. <span data-count="seoTitle"></span></span>
+  </div>
+  <div class="adm-field">
+    <label for="seoDescription">Опис у пошуку</label>
+    <textarea class="adm-textarea" id="seoDescription" name="seoDescription" maxlength="300" style="min-height:5rem">{description}</textarea>
+    <span class="adm-hint">Найкраще — до 160 символів. <span data-count="seoDescription"></span></span>
+  </div>
+  {!plain && <div class="adm-field">
+    <label for="seoH1">Головний заголовок на сторінці</label>
+    <input class="adm-input" id="seoH1" name="seoH1" value={seo.h1 ?? ''} maxlength="200" placeholder={autoH1} />
+    <span class="adm-hint">Великий заголовок угорі сторінки. Заповнюйте, лише якщо він має відрізнятися від назви.</span>
+  </div>}
+
+  {!plain && slug !== undefined && (
+    <div class="adm-field">
+      <label for="slug">Адреса сторінки</label>
+      <div class="adm-address">
+        <span>{base}</span>
+        <input class="adm-input" id="slug" name="slug" value={slug} data-saved={slug} maxlength="90" required spellcheck="false" autocapitalize="off" />
+      </div>
+      <span class="adm-hint">Латинські літери, цифри й дефіси. {wasPublic && 'Якщо змінити адресу, стара сама вестиме на нову, тож посилання не зламаються.'}</span>
+      {wasPublic && <p class="adm-note adm-note--warn" data-slug-warning hidden>Адреса зміниться. Google певний час показуватиме стару — це нормально. Без потреби адресу краще не чіпати.</p>}
+    </div>
+  )}
+
+  <label class="adm-check">
+    <input type="checkbox" name="noindex" checked={seo.noindex ?? false} />
+    <span>Не показувати цю сторінку в пошукових системах <span class="adm-hint">— сторінка працює, але Google і sitemap.xml її оминають.</span></span>
+  </label>
+</section>
+
+<script>
+  for (const box of document.querySelectorAll<HTMLElement>('[data-seo]')) {
+    const field = <T extends HTMLElement>(sel: string) => box.querySelector<T>(sel);
+    const title = field<HTMLInputElement>('#seoTitle')!;
+    const text = field<HTMLTextAreaElement>('#seoDescription')!;
+    const slug = field<HTMLInputElement>('#slug');
+    const warning = field<HTMLElement>('[data-slug-warning]');
+
+    const refresh = () => {
+      field('[data-snippet-title]')!.textContent = title.value.trim() || box.dataset.autoTitle || '';
+      field('[data-snippet-text]')!.textContent = text.value.trim() || box.dataset.autoDescription || '';
+      if (slug) {
+        const shown = field('[data-snippet-slug]');
+        if (shown) shown.textContent = slug.value.trim() || '…';
+        if (warning) warning.hidden = slug.value.trim() === slug.dataset.saved;
+      }
+      for (const [input, best] of [[title, 60], [text, 160]] as const) {
+        const n = input.value.trim().length;
+        const out = field(`[data-count="${input.id}"]`)!;
+        out.textContent = n ? `Зараз ${n}.` : '';
+        out.classList.toggle('adm-over', n > best);
+      }
+    };
+    box.addEventListener('input', refresh);
+    refresh();
+  }
+</script>

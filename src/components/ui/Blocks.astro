@@ -3,6 +3,8 @@
 import { Image } from 'astro:assets';
 import type { Block } from '@/lib/content';
 import { getImage } from '@/lib/content';
+import BookButton from './BookButton.astro';
+import Icon from './Icon.astro';
 
 interface Props {
   blocks: Block[];
@@ -29,8 +31,22 @@ const H = `h${headingLevel}` as 'h3' | 'h4';
     return img ? (
       <figure class="blocks__fig">
         <Image src={img} alt={b.alt || ''} widths={[480, 800, 1200]} sizes="(min-width: 64rem) 46rem, 100vw" loading="lazy" decoding="async" />
+        {b.caption && <figcaption>{b.caption}</figcaption>}
       </figure>
     ) : null;
+  }
+  if (b.t === 'btn') {
+    const external = /^https?:/i.test(b.href);
+    return (
+      <p class="blocks__cta">
+        {b.href === 'book'
+          ? <BookButton label={b.label} icon source="text" />
+          : <a class="btn" href={b.href} target={external ? '_blank' : undefined} rel={external ? 'noopener' : undefined}>{b.label}{external && <Icon name="external" size={16} />}</a>}
+      </p>
+    );
+  }
+  if (b.t === 'note') {
+    return <aside class="blocks__note"><Icon name="info" size={20} /><p>{b.x}</p></aside>;
   }
   if (b.t === 'table') {
     return (
@@ -46,6 +62,11 @@ const H = `h${headingLevel}` as 'h3' | 'h4';
 
 <style>
   .blocks__fig :global(img) { border-radius: var(--r-sm); width: 100%; height: auto; }
+  .blocks__fig figcaption { margin-top: var(--s-2); font-size: var(--fs-small); color: var(--text-muted); }
+  .blocks__cta :global(a.btn) { color: var(--btn-fg); }
+  .blocks__note { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-3); padding: var(--s-4) var(--s-5); background: var(--sage-100); border-left: 3px solid var(--moss); border-radius: var(--r-sm); }
+  .blocks__note :global(svg) { color: var(--pine-500); margin-top: 0.2em; }
+  .blocks__note p { margin: 0; }
   .blocks__table { overflow-x: auto; }
   .blocks__table table { width: 100%; font-size: var(--fs-small); }
   .blocks__table th, .blocks__table td { text-align: left; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--line); }
