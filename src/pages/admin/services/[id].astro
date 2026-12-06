@@ -288,6 +288,7 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
     </form>
 
     <EntryRail form="service" status={status} updatedAt={entry?.updatedAt ?? new Date()} history={history} what="послугу"
+      previewHref={entry ? `/admin/preview/services/${entry.id}/` : undefined}
       deleteQuestion={entry ? `Видалити послугу «${title}» назавжди? Разом із цінами та сторінкою на сайті, повернути її буде неможливо.` : undefined} />
   </div>
 </AdminLayout>

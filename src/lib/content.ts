@@ -193,11 +193,12 @@ export interface Service extends ServiceMeta {
 }
 
 export function getServices(): Service[] {
-  return SERVICES.map((meta) => {
-    // A service created in the admin panel has only what its editor fills in — the rest stays empty.
-    const content = { ...EMPTY_SERVICE, ...state.services[meta.slug] };
-    return { ...meta, content, cover: getImage('services', content.cover) };
-  });
+  return SERVICES.map((meta) => toService(meta, state.services[meta.slug]));
+}
+/** A service created in the admin panel has only what its editor fills in — the rest stays empty. */
+export function toService(meta: ServiceMeta, saved?: Partial<ServiceContent>): Service {
+  const content = { ...EMPTY_SERVICE, ...saved };
+  return { ...meta, content, cover: getImage('services', content.cover) };
 }
 
 export const getService = (slug: string) => getServices().find((s) => s.slug === slug);
@@ -218,19 +219,23 @@ const shortName = (full: string) => {
   return [last, first && `${first[0]}.`, middle && `${middle[0]}.`].filter(Boolean).join(' ');
 };
 
+export function toDoctor(slug: string, group: DoctorGroupId, data: DoctorContent, services: string[]): Doctor {
+  return {
+    ...EMPTY_BODY,
+    ...data,
+    slug,
+    group,
+    groupTitle: (DOCTOR_GROUPS.find((g) => g.id === group) ?? DOCTOR_GROUPS.at(-1)!).title,
+    image: getImage('doctors', data.photo),
+    services,
+    shortName: shortName(data.name),
+  };
+}
+
 export function getDoctors(): Doctor[] {
   if (doctorCache) return doctorCache;
   doctorCache = state.doctors
-    .map(({ slug, group, data }) => ({
-      ...EMPTY_BODY,
-      ...data,
-      slug,
-      group,
-      groupTitle: (DOCTOR_GROUPS.find((g) => g.id === group) ?? DOCTOR_GROUPS.at(-1)!).title,
-      image: getImage('doctors', data.photo),
-      services: SERVICES.filter((s) => s.doctors.includes(slug)).map((s) => s.slug),
-      shortName: shortName(data.name),
-    }))
+    .map(({ slug, group, data }) => toDoctor(slug, group, data, SERVICES.filter((s) => s.doctors.includes(slug)).map((s) => s.slug)))
     .sort((a, b) => a.name.localeCompare(b.name, 'uk'));
   return doctorCache;
 }

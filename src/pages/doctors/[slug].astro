@@ -16,7 +16,8 @@ import { LOCATIONS, PHONES } from '@/data/site';
 import { physicianSchema } from '@/lib/schema';
 
 // Hidden or unknown profile → the regular "page not found".
-const d = getDoctor(Astro.params.slug ?? '');
+// Astro.locals.preview is set by /admin/preview/… for a signed-in editor.
+const d = Astro.locals.preview?.doctor ?? getDoctor(Astro.params.slug ?? '');
 if (!d) return new Response(null, { status: 404 });
 const site = Astro.site!;
 
@@ -84,7 +85,7 @@ const description = truncate(d.summary || `${d.name} — ${d.specialty.toLowerCa
 
       <article class="doc__main">
         <p class="eyebrow">{prettySpecialty(d.specialty)}</p>
-        <h1 class="doc__name">{getSeo(Astro.url.pathname).h1 ?? d.name}</h1>
+        <h1 class="doc__name">{(Astro.locals.preview?.seo ?? getSeo(Astro.url.pathname)).h1 ?? d.name}</h1>
         {d.summary && <p class="lead doc__lead">{d.summary}</p>}
 
         {services.length > 0 && (

@@ -17,7 +17,8 @@ import { categoryById, serviceBySlug, serviceUrl } from '@/data/services';
 import { LOCATIONS, PHONES, SITE, mapsDirections } from '@/data/site';
 import { faqSchema, serviceSchema } from '@/lib/schema';
 
-const s = getService(Astro.params.slug ?? '');
+// Astro.locals.preview is set by /admin/preview/… for a signed-in editor.
+const s = Astro.locals.preview?.service ?? getService(Astro.params.slug ?? '');
 if (!s) return new Response(null, { status: 404 });
 const c = s.content;
 const site = Astro.site!;
@@ -68,7 +69,7 @@ if (c.faq.length) schemas.push(faqSchema(c.faq.map((f) => ({ q: f.q, a: blocksTo
       <div class="svc-hero__grid">
         <div class="svc-hero__copy">
           <p class="eyebrow"><a href={`/services/#${cat.id}`}>{cat.title}</a></p>
-          <h1 class="svc-hero__title">{getSeo(Astro.url.pathname).h1 ?? s.title}</h1>
+          <h1 class="svc-hero__title">{(Astro.locals.preview?.seo ?? getSeo(Astro.url.pathname)).h1 ?? s.title}</h1>
           <p class="lead svc-hero__lead">{s.summary}</p>
 
           <ul role="list" class="svc-hero__meta">

@@ -252,6 +252,7 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
     </form>
 
     <EntryRail form="doctor" status={status} updatedAt={entry?.updatedAt ?? new Date()} history={history} what="профіль"
+      previewHref={entry ? `/admin/preview/doctors/${entry.id}/` : undefined}
       deleteQuestion={entry ? `Видалити профіль «${title}» назавжди? Лікар зникне з сайту і з усіх послуг, повернути його буде неможливо.` : undefined} />
   </div>
 </AdminLayout>
