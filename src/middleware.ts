@@ -1,7 +1,8 @@
 import { defineMiddleware } from 'astro:middleware';
 import { getSessionUser } from '@/server/auth';
-import { ensureContent } from '@/server/store';
+import { ensureContent, findRedirect } from '@/server/store';
 import { cachedImage } from '@/server/image-cache';
+import { renderUpload } from '@/server/uploads';
 import { INDEXING } from '@/data/site';
 
 const LOGIN = '/admin/login/';
@@ -9,7 +10,13 @@ const LOGIN = '/admin/login/';
 export const onRequest = defineMiddleware(async (context, next) => {
   const path = context.url.pathname;
 
-  if (path === '/_image' || path === '/_image/') return cachedImage(context.url, next);
+  if (path === '/_image' || path === '/_image/') {
+    // Uploaded photos live outside the build, so they are resized here; everything else goes to Astro.
+    const uploaded = context.url.searchParams.get('href')?.startsWith('/media/');
+    return cachedImage(context.url, uploaded ? () => renderUpload(context.url) : next);
+  }
+  // Uploaded originals (/media/…) need no content and no session.
+  if (path.startsWith('/media/')) return next();
 
   // ——— Admin panel: signed-in users only ———
   if (path.startsWith('/admin')) {
@@ -29,6 +36,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   // ——— Public site: make sure the current content is in memory, then render ———
   await ensureContent();
+  // Old addresses (previous site, renamed pages) go to the new ones for good.
+  const moved = findRedirect(path);
+  if (moved) return context.redirect(moved.includes('#') || !context.url.search ? moved : moved + context.url.search, 301);
   const response = await next();
   response.headers.set('X-Content-Type-Options', 'nosniff');
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');

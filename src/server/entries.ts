@@ -1,6 +1,7 @@
 /** Reading and saving entries. Every save writes a revision, so history and restore come for free. */
 import { and, asc, count, desc, eq, inArray, isNotNull } from 'drizzle-orm';
-import { invalidateContent } from './store';
+import { invalidateContent, PUBLIC_BASE } from './store';
+import { normalizePath, putRedirect } from './redirects';
 import { formatWhen } from './admin';
 import { entries, getDb, revisions, serviceDoctors, users, type EntryType, type Snapshot, type Status } from './db';
 
@@ -42,6 +43,8 @@ export interface EntryChange {
   /** Scheduled publication / end of a promo. Left out = keep what the entry has. */
   publishAt?: Date | null;
   expiresAt?: Date | null;
+  /** New page address. The old one starts redirecting to it. Left out = keep. */
+  slug?: string;
 }
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
@@ -50,10 +53,19 @@ export async function saveEntry(entry: Entry, change: EntryChange, userId: numbe
   const now = new Date();
   const publishAt = change.publishAt === undefined ? entry.publishAt : change.publishAt;
   const expiresAt = change.expiresAt === undefined ? entry.expiresAt : change.expiresAt;
+  const slug = change.slug ?? entry.slug;
+  const moved = slug !== entry.slug;
+  // Code and other entries refer to a doctor or a service by its first address — remember it.
+  if (moved) change.data = { key: entry.slug, ...change.data };
   await getDb().transaction(async (tx) => {
     await tx.update(entries)
-      .set({ title: change.title, status: change.status, data: change.data, publishAt, expiresAt, updatedAt: now, updatedBy: userId })
+      .set({ slug, title: change.title, status: change.status, data: change.data, publishAt, expiresAt, updatedAt: now, updatedBy: userId })
       .where(eq(entries.id, entry.id));
+    // A draft was never public, so nobody can have its old address.
+    if (moved && entry.status !== 'draft') {
+      const base = PUBLIC_BASE[entry.type];
+      await putRedirect(tx, normalizePath(`${base}${entry.slug}`), `${base}${slug}/`, userId);
+    }
 
     if (entry.type === 'doctor' || entry.type === 'service') {
       const mine = entry.type === 'doctor' ? serviceDoctors.doctorId : serviceDoctors.serviceId;
@@ -71,7 +83,7 @@ export async function saveEntry(entry: Entry, change: EntryChange, userId: numbe
     }
 
     const snapshot: Snapshot = {
-      slug: entry.slug,
+      slug,
       title: change.title,
       status: change.status,
       publishAt: iso(publishAt),

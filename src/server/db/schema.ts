@@ -86,3 +86,14 @@ export const revisions = mysqlTable('revisions', {
   note: varchar('note', { length: 255 }).notNull().default(''),
   snapshot: json<Snapshot>('snapshot').notNull(),
 }, (t) => [index('revisions_entry').on(t.entryId, t.createdAt)]);
+
+/** Permanent (301) redirects: old addresses of the previous site and addresses changed in the admin panel. */
+export const redirects = mysqlTable('redirects', {
+  id: int('id').autoincrement().primaryKey(),
+  /** Path without the trailing slash, lower-case: "/poslugi/mrt". */
+  fromPath: varchar('from_path', { length: 255 }).notNull().unique(),
+  /** Path on this site, as it should be opened: "/services/mrt-3t/". */
+  toPath: varchar('to_path', { length: 255 }).notNull(),
+  createdAt: datetime('created_at').notNull(),
+  createdBy: int('created_by').references(() => users.id, { onDelete: 'set null' }),
+});

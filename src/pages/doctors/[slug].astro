@@ -9,7 +9,7 @@ import Faq from '@/components/ui/Faq.astro';
 import PriceList from '@/components/ui/PriceList.astro';
 import DoctorCard from '@/components/cards/DoctorCard.astro';
 import ContentSections from '@/components/sections/ContentSections.astro';
-import { getDoctor, getDoctors, doctorUrl, prettySpecialty, truncate } from '@/lib/content';
+import { getDoctor, getDoctors, doctorUrl, prettySpecialty, truncate, getSeo } from '@/lib/content';
 import { groupSections } from '@/lib/sections';
 import { serviceBySlug, serviceUrl, categoryById } from '@/data/services';
 import { PHONES } from '@/data/site';
@@ -69,7 +69,7 @@ const description = truncate(d.summary || `${d.name} — ${d.specialty.toLowerCa
 
       <article class="doc__main">
         <p class="eyebrow">{prettySpecialty(d.specialty)}</p>
-        <h1 class="doc__name">{d.name}</h1>
+        <h1 class="doc__name">{getSeo(Astro.url.pathname).h1 ?? d.name}</h1>
         {d.summary && <p class="lead doc__lead">{d.summary}</p>}
 
         {services.length > 0 && (

@@ -1,13 +1,18 @@
 ---
 import AdminLayout from '@/components/admin/AdminLayout.astro';
 import EntryRail from '@/components/admin/EntryRail.astro';
+import ImageField from '@/components/admin/ImageField.astro';
+import SeoFields from '@/components/admin/SeoFields.astro';
 import Icon from '@/components/ui/Icon.astro';
 import { getEntry, getLinks, listEntries, listRevisions, restoreFromForm, saveEntry } from '@/server/entries';
 import { ints, str } from '@/server/admin';
 import { STATUSES, type Status } from '@/server/db';
 import { CATEGORIES } from '@/data/services';
 import { LOCATIONS } from '@/data/site';
-import type { PriceGroup } from '@/lib/content';
+import { getImage, type PriceGroup } from '@/lib/content';
+import { readImageField } from '@/server/uploads';
+import { readSlug, withSeo } from '@/server/seo';
+import type { SeoData } from '@/lib/content';
 
 export const prerender = false;
 
@@ -20,7 +25,7 @@ interface ServiceData {
   locations?: string[];
   facts?: Fact[];
   featured?: boolean;
-  content?: { seoDescription?: string; prices?: PriceGroup[]; priceNote?: string; [key: string]: unknown };
+  content?: { seoDescription?: string; prices?: PriceGroup[]; priceNote?: string; cover?: string | null; [key: string]: unknown };
   [key: string]: unknown;
 }
 
@@ -78,8 +83,10 @@ if (Astro.request.method === 'POST') {
   const facts = readFacts(String(form.get('facts') ?? '[]'));
   const priceNote = str(form, 'priceNote', 600);
   const newPrices = readPrices(String(form.get('prices') ?? ''));
+  const cover = await readImageField(form, 'cover', data.content?.cover);
 
-  const { menuTitle: _m, facts: _f, featured: _ft, ...rest } = data;
+  const address = await readSlug(entry, form);
+  const { menuTitle: _m, facts: _f, featured: _ft, ...rest } = withSeo(data, form);
   const { priceNote: _p, ...content } = data.content ?? {};
   data = {
     ...rest,
@@ -92,25 +99,29 @@ if (Astro.request.method === 'POST') {
     locations: form.getAll('locations').map(String).filter((id) => LOCATIONS.some((l) => l.id === id)),
     content: {
       ...content,
+      ...(cover.ok ? { cover: cover.file } : {}),
       seoDescription: str(form, 'seoDescription', 300),
       prices: newPrices ?? data.content?.prices ?? [],
       ...(priceNote ? { priceNote } : {}),
     },
   };
 
-  if (!newPrices) error = 'Не вдалося прочитати ціни, тому нічого не збережено. Оновіть сторінку й спробуйте ще раз.';
+  if (!cover.ok) error = cover.error;
+  else if (!address.ok) error = address.error;
+  else if (!newPrices) error = 'Не вдалося прочитати ціни, тому нічого не збережено. Оновіть сторінку й спробуйте ще раз.';
   else if (title.length < 2) error = 'Вкажіть назву послуги.';
   else if (!data.summary) error = 'Додайте короткий опис послуги — його видно в каталозі та пошуку.';
   else {
-    await saveEntry(entry, { title, status, data, links }, user.id);
-    return Astro.redirect(`${self}?saved=1`);
+    const moved = address.slug !== entry.slug;
+    await saveEntry(entry, { title, status, data, links, slug: address.slug }, user.id, moved ? 'Змінено адресу сторінки' : '');
+    return Astro.redirect(`${self}?saved=1${moved ? '&moved=1' : ''}`);
   }
 }
 
 const [doctors, history] = await Promise.all([listEntries('doctor'), listRevisions(entry.id, 8)]);
 const prices = data.content?.prices ?? [];
 const q = Astro.url.searchParams;
-const notice = q.has('saved') ? 'Зміни збережено. На сайті вже нова версія.' : q.has('restored') ? 'Попередню версію відновлено.' : undefined;
+const notice = q.has('moved') ? 'Зміни збережено. Адресу сторінки змінено — стара адреса сама веде на нову.' : q.has('saved') ? 'Зміни збережено. На сайті вже нова версія.' : q.has('restored') ? 'Попередню версію відновлено.' : undefined;
 if (q.has('missing')) error = 'Цю версію не знайдено. Оновіть сторінку й спробуйте ще раз.';
 ---
 <AdminLayout title={title} section="services" back={{ href: '/admin/services/', label: 'Усі послуги' }} notice={notice} error={error || undefined}>
@@ -119,7 +130,7 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
   </a>
 
   <div class="adm-edit">
-    <form method="post" id="service" class="adm-fields" data-guard>
+    <form method="post" id="service" class="adm-fields" enctype="multipart/form-data">
       <section class="adm-panel adm-panel--pad adm-fields">
         <div class="adm-row">
           <div class="adm-field">
@@ -153,6 +164,8 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
             ))}
           </fieldset>
         </div>
+        <ImageField name="cover" label="Фото послуги" current={getImage('services', data.content?.cover)}
+          hint="Горизонтальне фото для сторінки послуги: кабінет, обладнання, процедура. JPG або PNG." />
         <label class="adm-check">
           <input type="checkbox" name="featured" checked={data.featured ?? false} />
           <span>Виділяти серед напрямів на головній сторінці</span>
@@ -222,16 +235,11 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
           <textarea class="adm-textarea" id="keywords" name="keywords" maxlength="800" style="min-height:4.5rem">{(data.keywords ?? []).join(', ')}</textarea>
           <span class="adm-hint">Через кому. За цими словами послугу знаходить пошук на сайті.</span>
         </div>
-        <div class="adm-field">
-          <label for="seoDescription">Опис сторінки для Google</label>
-          <textarea class="adm-textarea" id="seoDescription" name="seoDescription" maxlength="300" style="min-height:5rem">{data.content?.seoDescription ?? ''}</textarea>
-          <span class="adm-hint">Найкраще — до 160 символів. Якщо порожньо, береться короткий опис.</span>
-        </div>
-        <div class="adm-field">
-          <label for="slug">Адреса сторінки</label>
-          <input class="adm-input" id="slug" value={`/services/${entry.slug}/`} readonly />
-        </div>
       </section>
+
+      <SeoFields seo={data.seo as SeoData | undefined} description={data.content?.seoDescription ?? ''}
+        autoTitle={`${title} у Житомирі — медичний центр «ХІЛІНГ»`} autoH1={title}
+        autoDescription={data.summary ?? ''} base="/services/" slug={entry.slug} />
     </form>
 
     <EntryRail form="service" status={status} updatedAt={entry.updatedAt} history={history} what="послугу" />

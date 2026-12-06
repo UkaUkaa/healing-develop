@@ -9,14 +9,30 @@
  *     switch on time without anyone pressing a button.
  */
 import { and, eq, gt, isNull, lte, or } from 'drizzle-orm';
-import { entries, getDb, serviceDoctors } from './db';
-import { setContent, type ContentState, type DoctorContent, type NewsContent, type Promo, type PromoContent, type ServiceContent } from '@/lib/content';
+import { entries, getDb, redirects, serviceDoctors, type EntryType } from './db';
+import { setContent, type ContentState, type DoctorContent, type NewsContent, type Promo, type PromoContent, type SeoData, type ServiceContent } from '@/lib/content';
 import { FOOTER_LINKS, MAIN_NAV, type NavItem } from '@/data/navigation';
-import { SERVICES, type ServiceMeta } from '@/data/services';
+import { SERVICES, SERVICE_ALIASES, type ServiceMeta } from '@/data/services';
 import { DOCTOR_GROUPS, type DoctorGroupId } from '@/data/doctors';
 
 const MAX_AGE_MS = 30_000;
 const PROMO_LINK: NavItem = { label: 'Акції', href: '/promo/' };
+
+/** Where entries of each type live on the public site. */
+export const PUBLIC_BASE: Record<EntryType, string> = { doctor: '/doctors/', service: '/services/', news: '/news/', promo: '/promo/', page: '/' };
+
+let redirectMap = new Map<string, string>();
+
+/** Address this path permanently moved to, if any. */
+export function findRedirect(pathname: string): string | undefined {
+  if (!redirectMap.size) return undefined;
+  let path = pathname;
+  try { path = decodeURIComponent(path); } catch { /* keep */ }
+  path = path.replace(/\/+$/, '').toLowerCase();
+  const to = redirectMap.get(path);
+  // Never send a page to itself.
+  return to && to.split('#')[0].replace(/\/+$/, '').toLowerCase() !== path ? to : undefined;
+}
 
 let loadedAt = 0;
 let loading: Promise<void> | null = null;
@@ -39,19 +55,33 @@ export const toPromo = (r: Pick<typeof entries.$inferSelect, 'slug' | 'title' | 
 async function load() {
   const db = getDb();
   const now = new Date();
-  const [rows, links] = await Promise.all([
+  const [rows, links, moved] = await Promise.all([
     db.select().from(entries).where(and(
       eq(entries.status, 'published'),
       or(isNull(entries.publishAt), lte(entries.publishAt, now)),
       or(isNull(entries.expiresAt), gt(entries.expiresAt, now)),
     )),
     db.select().from(serviceDoctors),
+    db.select({ from: redirects.fromPath, to: redirects.toPath }).from(redirects),
   ]);
+  redirectMap = new Map(moved.map((r) => [r.from, r.to]));
+
+  const seo: Record<string, SeoData> = {};
+  const aliases = { doctor: {} as Record<string, string>, service: {} as Record<string, string> };
+  for (const r of rows) {
+    const { seo: own, key } = r.data as { seo?: SeoData; key?: string };
+    if (own) seo[`${PUBLIC_BASE[r.type]}${r.slug}/`] = own;
+    if (key && key !== r.slug && (r.type === 'doctor' || r.type === 'service')) aliases[r.type][key] = r.slug;
+  }
+  for (const k of Object.keys(SERVICE_ALIASES)) delete SERVICE_ALIASES[k];
+  Object.assign(SERVICE_ALIASES, aliases.service);
 
   const doctorRows = rows.filter((r) => r.type === 'doctor');
   const slugById = new Map(doctorRows.map((r) => [r.id, r.slug]));
 
   const state: ContentState = {
+    seo,
+    doctorAliases: aliases.doctor,
     services: {},
     doctors: doctorRows.map((r) => {
       const { group, ...data } = r.data as { group?: string };

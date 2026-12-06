@@ -4,7 +4,7 @@ import Breadcrumbs from '@/components/navigation/Breadcrumbs.astro';
 import Icon from '@/components/ui/Icon.astro';
 import BookButton from '@/components/ui/BookButton.astro';
 import Blocks from '@/components/ui/Blocks.astro';
-import { formatPromoEnd, getPromos, promoUrl, truncate } from '@/lib/content';
+import { formatPromoEnd, getPromos, promoUrl, truncate, getSeo } from '@/lib/content';
 import { serviceBySlug, serviceUrl } from '@/data/services';
 import { PHONES } from '@/data/site';
 
@@ -28,7 +28,7 @@ const crumbs = [
       <div>
         <header class="promo__head">
           {p.endsAt && <p class="promo__until"><Icon name="clock" size={18} /> Акція діє {formatPromoEnd(p.endsAt)}</p>}
-          <h1>{p.title}</h1>
+          <h1>{(Astro.locals.preview?.seo ?? getSeo(Astro.url.pathname)).h1 ?? p.title}</h1>
           {p.summary && <p class="lead">{p.summary}</p>}
         </header>
         <div class="prose">

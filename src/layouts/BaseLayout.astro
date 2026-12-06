@@ -12,6 +12,7 @@ import MobileBar from '@/components/layout/MobileBar.astro';
 import BookingDialog from '@/components/forms/BookingDialog.astro';
 import { INDEXING, SITE } from '@/data/site';
 import { breadcrumbSchema, type JsonLd } from '@/lib/schema';
+import { getSeo } from '@/lib/content';
 import type { Crumb } from '@/components/navigation/Breadcrumbs.astro';
 
 interface Props {
@@ -28,11 +29,14 @@ interface Props {
   noindex?: boolean;
 }
 
-const { title, description, fullTitle, image, imageAlt, type = 'website', breadcrumbs, jsonLd = [], noindex = false } = Astro.props;
+const { title, description, fullTitle, image, imageAlt, type = 'website', breadcrumbs, jsonLd = [] } = Astro.props;
+// Title and indexing set by an editor in the admin panel win over what the template proposes.
+const seo = Astro.locals.preview?.seo ?? getSeo(Astro.url.pathname);
+const noindex = Astro.props.noindex || seo.noindex || false;
 
 const site = Astro.site ?? new URL('https://healing.zt.ua');
 const canonical = new URL(Astro.url.pathname, site).href;
-const pageTitle = fullTitle ?? `${title} — медичний центр «ХІЛІНГ»`;
+const pageTitle = seo.title ?? fullTitle ?? `${title} — медичний центр «ХІЛІНГ»`;
 const robots = INDEXING && !noindex ? 'index, follow, max-image-preview:large' : 'noindex, nofollow';
 
 let ogImage = new URL('/og-default.jpg', site).href;
@@ -68,7 +72,7 @@ if (breadcrumbs?.length) schemas.push(breadcrumbSchema(site, breadcrumbs));
     <meta property="og:type" content={type} />
     <meta property="og:locale" content={SITE.locale} />
     <meta property="og:site_name" content={SITE.legalName} />
-    <meta property="og:title" content={fullTitle ?? title} />
+    <meta property="og:title" content={seo.title ?? fullTitle ?? title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />

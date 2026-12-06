@@ -11,7 +11,7 @@ import PriceList from '@/components/ui/PriceList.astro';
 import DoctorCard from '@/components/cards/DoctorCard.astro';
 import ContentSections from '@/components/sections/ContentSections.astro';
 import BookingSection from '@/components/sections/BookingSection.astro';
-import { getService, doctorsFor, getImage, blocksToText, truncate, doctorUrl, prettySpecialty, pluralUk } from '@/lib/content';
+import { getService, doctorsFor, getImage, blocksToText, truncate, doctorUrl, prettySpecialty, pluralUk, getSeo } from '@/lib/content';
 import { groupSections, tocLabel } from '@/lib/sections';
 import { categoryById, serviceBySlug, serviceUrl } from '@/data/services';
 import { LOCATIONS, PHONES, SITE, mapsDirections } from '@/data/site';
@@ -68,7 +68,7 @@ if (c.faq.length) schemas.push(faqSchema(c.faq.map((f) => ({ q: f.q, a: blocksTo
       <div class="svc-hero__grid">
         <div class="svc-hero__copy">
           <p class="eyebrow"><a href={`/services/#${cat.id}`}>{cat.title}</a></p>
-          <h1 class="svc-hero__title">{s.title}</h1>
+          <h1 class="svc-hero__title">{getSeo(Astro.url.pathname).h1 ?? s.title}</h1>
           <p class="lead svc-hero__lead">{s.summary}</p>
 
           <ul role="list" class="svc-hero__meta">

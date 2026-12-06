@@ -2,13 +2,18 @@
 import AdminLayout from '@/components/admin/AdminLayout.astro';
 import BodyEditor from '@/components/admin/BodyEditor.astro';
 import EntryRail from '@/components/admin/EntryRail.astro';
+import ImageField from '@/components/admin/ImageField.astro';
+import SeoFields from '@/components/admin/SeoFields.astro';
 import Icon from '@/components/ui/Icon.astro';
 import { createEntry, deleteEntry, getEntry, listEntries, listRevisions, restoreFromForm, saveEntry } from '@/server/entries';
 import { dateToKyivInput, kyivInputToDate, str, visibility } from '@/server/admin';
 import { fromFlat, readFlat, toFlat } from '@/server/body';
 import { isKind, KINDS } from '@/server/kinds';
 import { STATUSES, type Status } from '@/server/db';
-import { NEWS_CATEGORIES, type Block, type Section } from '@/lib/content';
+import { getImage, NEWS_CATEGORIES, type Block, type Section } from '@/lib/content';
+import { readImageField } from '@/server/uploads';
+import { readSlug, withSeo } from '@/server/seo';
+import { truncate, type SeoData } from '@/lib/content';
 
 export const prerender = false;
 
@@ -25,7 +30,7 @@ if (!isNew && !entry) return Astro.redirect(list);
 
 type Data = {
   intro?: Block[]; sections?: Section[]; seoDescription?: string;
-  published?: string; categoryId?: string;      // news
+  published?: string; categoryId?: string; cover?: string | null;   // news
   summary?: string; service?: string;            // promo
   [key: string]: unknown;
 };
@@ -58,13 +63,16 @@ if (Astro.request.method === 'POST') {
   const read = readFlat(String(form.get('body') ?? ''));
   if (read) blocks = read;
 
-  const common = { ...data, ...fromFlat(blocks), seoDescription: str(form, 'seoDescription', 300) };
+  const cover = isNews ? await readImageField(form, 'cover', data.cover) : null;
+  const common = { ...withSeo(data, form), ...fromFlat(blocks), seoDescription: str(form, 'seoDescription', 300) };
+  const address = entry ? await readSlug(entry, form) : undefined;
   if (isNews) {
     const published = str(form, 'published', 10);
     const categoryId = str(form, 'categoryId', 32);
     data = {
-      source: '', sourceDateLabel: '', order: 0, cover: null, faq: [], prices: [],
+      source: '', sourceDateLabel: '', order: 0, faq: [], prices: [],
       ...common,
+      cover: cover?.ok ? cover.file : data.cover ?? null,
       published: /^\d{4}(-\d{2}(-\d{2})?)?$/.test(published) ? published : today,
       categoryId: NEWS_CATEGORIES.some((c) => c.id === categoryId) ? categoryId : NEWS_CATEGORIES.at(-1)!.id,
     };
@@ -77,15 +85,19 @@ if (Astro.request.method === 'POST') {
     data = { faq: [], prices: [], ...rest, summary: str(form, 'summary', 400), ...(service ? { service } : {}) };
   }
 
-  if (!read) error = 'Не вдалося прочитати текст, тому нічого не збережено. Оновіть сторінку й спробуйте ще раз.';
+  if (cover && !cover.ok) error = cover.error;
+  else if (address && !address.ok) error = address.error;
+  else if (!read) error = 'Не вдалося прочитати текст, тому нічого не збережено. Оновіть сторінку й спробуйте ще раз.';
   else if (title.length < 3) error = 'Вкажіть заголовок.';
   else if (!isNews && !data.summary) error = 'Додайте короткий опис акції — його видно у списку акцій.';
   else if (!isNews && status === 'published' && expiresAt && expiresAt <= new Date()) error = 'Дата завершення вже минула. Вкажіть майбутню дату або залиште поле порожнім.';
   else {
     const created = !entry;
     entry ??= await createEntry(k.type, title, user.id);
-    await saveEntry(entry, { title, status, data, links: [], publishAt, expiresAt }, user.id, created ? 'Створено' : '');
-    return Astro.redirect(`${list}${entry.id}/?${created ? 'created' : 'saved'}=1`);
+    const slug = address?.ok ? address.slug : entry.slug;
+    const moved = slug !== entry.slug;
+    await saveEntry(entry, { title, status, data, links: [], publishAt, expiresAt, slug }, user.id, created ? 'Створено' : moved ? 'Змінено адресу сторінки' : '');
+    return Astro.redirect(`${list}${entry.id}/?${created ? 'created' : 'saved'}=1${moved && entry.status !== 'draft' ? '&moved=1' : ''}`);
   }
 }
 
@@ -94,6 +106,7 @@ const services = isNews ? [] : await listEntries('service');
 const q = Astro.url.searchParams;
 const v = entry ? visibility({ status: entry.status, publishAt: entry.publishAt, expiresAt: entry.expiresAt }) : null;
 const notice = q.has('created') ? `Створено. ${v?.key === 'published' ? 'Уже на сайті.' : v?.key === 'scheduled' ? `${v.label}.` : 'Поки що це чернетка — на сайті її не видно.'}`
+  : q.has('moved') ? 'Зміни збережено. Адресу сторінки змінено — стара адреса сама веде на нову.'
   : q.has('saved') ? `Зміни збережено. ${v?.key === 'published' ? 'На сайті вже нова версія.' : v?.key === 'scheduled' ? `${v.label}.` : v?.key === 'ended' ? 'Акція завершилась і на сайті не показується.' : 'На сайті не показується.'}`
   : q.has('restored') ? 'Попередню версію відновлено.' : undefined;
 if (q.has('missing')) error = 'Цю версію не знайдено. Оновіть сторінку й спробуйте ще раз.';
@@ -106,7 +119,7 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
   )}
 
   <div class="adm-edit">
-    <form method="post" id="post" class="adm-fields">
+    <form method="post" id="post" class="adm-fields" enctype="multipart/form-data">
       <section class="adm-panel adm-panel--pad adm-fields">
         <div class="adm-field">
           <label for="title">Заголовок</label>
@@ -144,7 +157,7 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
                 <label for="service">Послуга</label>
                 <select class="adm-select" id="service" name="service">
                   <option value="">Не прив’язувати</option>
-                  {services.map((s) => <option value={s.slug} selected={s.slug === data.service}>{s.title}</option>)}
+                  {services.map((s) => <option value={s.slug} selected={s.slug === data.service || (s.data as { key?: string }).key === data.service}>{s.title}</option>)}
                 </select>
                 <span class="adm-hint">На сторінці акції з’явиться кнопка запису на цю послугу.</span>
               </div>
@@ -152,27 +165,19 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
           </>
         )}
 
+        {isNews && (
+          <ImageField name="cover" label="Обкладинка" current={getImage('news', data.cover)}
+            hint="Горизонтальне фото для списку новин і початку статті. Необов’язково." />
+        )}
+
         <BodyEditor name="body" blocks={blocks} label={isNews ? 'Текст новини' : 'Умови та подробиці'}
           hint="Текст можна вставити з Word або іншого сайту — зайве оформлення зникне саме." />
       </section>
 
-      <section class="adm-panel adm-panel--pad adm-fields">
-        <div>
-          <h2>Для пошукових систем</h2>
-          <p class="adm-hint">Опис, який Google показує під назвою сторінки.</p>
-        </div>
-        <div class="adm-field">
-          <label for="seoDescription">Опис сторінки</label>
-          <textarea class="adm-textarea" id="seoDescription" name="seoDescription" maxlength="300" style="min-height:5rem">{data.seoDescription ?? ''}</textarea>
-          <span class="adm-hint">Найкраще — до 160 символів. Якщо порожньо, береться початок тексту.</span>
-        </div>
-        {entry && (
-          <div class="adm-field">
-            <label for="slug">Адреса сторінки</label>
-            <input class="adm-input" id="slug" value={`${k.publicBase}${entry.slug}/`} readonly />
-          </div>
-        )}
-      </section>
+      <SeoFields seo={data.seo as SeoData | undefined} description={data.seoDescription ?? ''}
+        autoTitle={`${title || (isNews ? 'Заголовок новини' : 'Назва акції')} — медичний центр «ХІЛІНГ»`} autoH1={title}
+        autoDescription={data.summary || truncate(blocks.map((b) => ('x' in b ? b.x : '')).filter(Boolean).join(' '), 160)}
+        base={k.publicBase} slug={entry?.slug} wasPublic={entry ? entry.status !== 'draft' : false} />
     </form>
 
     <EntryRail form="post" status={status} updatedAt={entry?.updatedAt ?? new Date()} history={history} what={k.one}

@@ -1,9 +1,10 @@
 import type { APIRoute } from 'astro';
-import { doctorUrl, getDoctors, getNews, getPromos, newsUrl, promoUrl } from '@/lib/content';
+import { hiddenFromSearch, doctorUrl, getDoctors, getNews, getPromos, newsUrl, promoUrl } from '@/lib/content';
 import { SERVICES, serviceUrl } from '@/data/services';
 
 /** Built from what is published right now: a hidden page leaves the sitemap immediately. */
 export const GET: APIRoute = ({ site }) => {
+  const hidden = hiddenFromSearch();
   const paths = [
     '/', '/services/', '/doctors/', '/news/', '/about/', '/contacts/', '/privacy/',
     ...SERVICES.map((s) => serviceUrl(s.slug)),
@@ -11,7 +12,7 @@ export const GET: APIRoute = ({ site }) => {
     ...getNews().map((n) => newsUrl(n.slug)),
     ...(getPromos().length ? ['/promo/'] : []),
     ...getPromos().map((p) => promoUrl(p.slug)),
-  ];
+  ].filter((p) => !hidden.has(p));
   const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths
     .map((p) => `  <url><loc>${new URL(p, site).href}</loc></url>`)
     .join('\n')}\n</urlset>\n`;

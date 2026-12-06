@@ -6,7 +6,7 @@ import Icon from '@/components/ui/Icon.astro';
 import Blocks from '@/components/ui/Blocks.astro';
 import BookButton from '@/components/ui/BookButton.astro';
 import NewsCard from '@/components/cards/NewsCard.astro';
-import { getNews, newsUrl, formatPublished, truncate, blocksToText, getDoctors, doctorUrl, prettySpecialty } from '@/lib/content';
+import { getNews, newsUrl, formatPublished, truncate, blocksToText, getDoctors, doctorUrl, prettySpecialty, getSeo } from '@/lib/content';
 import { serviceBySlug, serviceUrl } from '@/data/services';
 import { articleSchema } from '@/lib/schema';
 
@@ -51,7 +51,7 @@ const crumbs = [
         <span aria-hidden="true">·</span>
         <time datetime={n.published}>{formatPublished(n.published)}</time>
       </p>
-      <h1 class="art__title">{n.title}</h1>
+      <h1 class="art__title">{(Astro.locals.preview?.seo ?? getSeo(Astro.url.pathname)).h1 ?? n.title}</h1>
       {n.excerpt && <p class="lead art__lead">{n.excerpt}</p>}
     </header>
 

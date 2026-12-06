@@ -448,7 +448,12 @@ export const SERVICES: ServiceMeta[] = [
   },
 ];
 
-export const serviceBySlug = (slug: string) => SERVICES.find((s) => s.slug === slug);
+/** First address of a service → its current one, for services renamed in the admin panel (filled by src/server/store.ts). */
+export const SERVICE_ALIASES: Record<string, string> = {};
+export const serviceBySlug = (slug: string) => {
+  const current = SERVICE_ALIASES[slug] ?? slug;
+  return SERVICES.find((s) => s.slug === current);
+};
 export const servicesIn = (cat: CategoryId) => SERVICES.filter((s) => s.category === cat);
 export const categoryById = (id: CategoryId) => CATEGORIES.find((c) => c.id === id)!;
 export const serviceUrl = (slug: string) => `/services/${slug}/`;

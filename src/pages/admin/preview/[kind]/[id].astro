@@ -6,7 +6,7 @@
 import { getEntry } from '@/server/entries';
 import { isKind, KINDS } from '@/server/kinds';
 import { ensureContent, toPromo } from '@/server/store';
-import { toNewsItem, type NewsContent } from '@/lib/content';
+import { toNewsItem, type NewsContent, type SeoData } from '@/lib/content';
 
 export const prerender = false;
 
@@ -16,8 +16,9 @@ const entry = await getEntry(KINDS[kind].type, Number(Astro.params.id));
 if (!entry) return Astro.redirect(`/admin/${kind}/`);
 
 await ensureContent();
+const seo = (entry.data as { seo?: SeoData }).seo ?? {};
 Astro.locals.preview = kind === 'news'
-  ? { news: toNewsItem(entry.slug, { ...entry.data, title: entry.title } as NewsContent) }
-  : { promo: toPromo(entry) };
+  ? { seo, news: toNewsItem(entry.slug, { ...entry.data, title: entry.title } as NewsContent) }
+  : { seo, promo: toPromo(entry) };
 return Astro.rewrite(`${KINDS[kind].publicBase}${entry.slug}/`);
 ---

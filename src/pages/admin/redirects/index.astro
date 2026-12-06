@@ -1,0 +1,84 @@
+---
+/** Old address → new address. Covers the move from the previous site and pages renamed here. */
+import AdminLayout from '@/components/admin/AdminLayout.astro';
+import Icon from '@/components/ui/Icon.astro';
+import { addRedirect, deleteRedirect, listRedirects } from '@/server/redirects';
+import { formatWhen, pluralUk, str } from '@/server/admin';
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+const self = '/admin/redirects/';
+let error = '';
+let from = '';
+let to = '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  if (form.get('_action') === 'delete') {
+    await deleteRedirect(Number(form.get('id')));
+    return Astro.redirect(`${self}?deleted=1`);
+  }
+  from = str(form, 'from', 400);
+  to = str(form, 'to', 400);
+  const hosts = [Astro.url.hostname, ...(Astro.site ? [Astro.site.hostname] : [])];
+  const problem = await addRedirect(from, to, user.id, hosts);
+  if (!problem) return Astro.redirect(`${self}?added=1`);
+  error = problem;
+}
+
+const list = await listRedirects();
+/** Stored without the closing slash; pages (not files like old.html) are shown with it. */
+const shown = (path: string) => (path.split('/').at(-1)!.includes('.') ? path : `${path}/`);
+const q = Astro.url.searchParams;
+const notice = q.has('added') ? 'Перенаправлення додано. Воно вже працює.' : q.has('deleted') ? 'Перенаправлення прибрано.' : undefined;
+---
+<AdminLayout title="Перенаправлення" section="redirects" notice={notice} error={error || undefined}>
+  <p slot="lead">Коли сторінка переїхала на іншу адресу, відвідувач і Google зі старої адреси самі потрапляють на нову.</p>
+
+  <form method="post" class="adm-panel adm-panel--pad adm-fields" style="margin-bottom: var(--s-5)">
+    <div>
+      <h2>Додати перенаправлення</h2>
+      <p class="adm-hint">Можна вставити повне посилання зі старого сайту — зайве відкинеться саме.</p>
+    </div>
+    <div class="adm-redirect-form">
+      <div class="adm-field">
+        <label for="from">Стара адреса</label>
+        <input class="adm-input" id="from" name="from" value={from} required maxlength="400" placeholder="/poslugi/mrt/" spellcheck="false" autocapitalize="off" />
+      </div>
+      <div class="adm-field">
+        <label for="to">Нова адреса на цьому сайті</label>
+        <input class="adm-input" id="to" name="to" value={to} required maxlength="400" placeholder="/services/mrt-3t/" spellcheck="false" autocapitalize="off" />
+      </div>
+      <button class="adm-btn" type="submit"><Icon name="plus" size={18} /> Додати</button>
+    </div>
+  </form>
+
+  <div class="adm-panel">
+    {list.length === 0 ? (
+      <p class="adm-empty">Перенаправлень ще немає. Вони з’являються самі, коли ви змінюєте адресу сторінки, або їх можна додати вручну.</p>
+    ) : (
+      <ul class="adm-list">
+        {list.map((r) => (
+          <li class="adm-redirect">
+            <span><code>{shown(r.fromPath)}</code><small>{r.author ?? 'Система'}, {formatWhen(r.createdAt)}</small></span>
+            <Icon name="arrow-right" size={18} />
+            <a href={r.toPath} target="_blank" rel="noopener"><code>{r.toPath}</code></a>
+            <form method="post" data-confirm={`Прибрати перенаправлення з ${shown(r.fromPath)}? Стара адреса перестане відкриватися.`}>
+              <input type="hidden" name="_action" value="delete" />
+              <input type="hidden" name="id" value={r.id} />
+              <button class="adm-link adm-link--danger" type="submit">Прибрати</button>
+            </form>
+          </li>
+        ))}
+      </ul>
+    )}
+  </div>
+  {list.length > 0 && <p class="adm-hint" style="margin-top: var(--s-3)">Усього: {list.length} {pluralUk(list.length, ['перенаправлення', 'перенаправлення', 'перенаправлень'])}.</p>}
+</AdminLayout>
+
+<script>
+  for (const form of document.querySelectorAll<HTMLFormElement>('form[data-confirm]')) {
+    form.addEventListener('submit', (e) => { if (!confirm(form.dataset.confirm)) e.preventDefault(); });
+  }
+</script>

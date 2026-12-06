@@ -81,13 +81,26 @@ export interface Promo extends PromoContent {
 }
 
 // ——— Current content (set by src/server/store.ts) ———
+/** What an editor typed for search engines; every field is optional. */
+export interface SeoData {
+  /** Full <title>, used as typed. */
+  title?: string;
+  /** Main heading of the page when it should differ from the name. */
+  h1?: string;
+  noindex?: boolean;
+}
+
 export interface ContentState {
+  /** Page path ("/news/x/") → its search-engine settings. */
+  seo: Record<string, SeoData>;
+  /** First address of a doctor → the current one, after a rename. */
+  doctorAliases: Record<string, string>;
   services: Record<string, ServiceContent>;
   doctors: { slug: string; group: DoctorGroupId; data: DoctorContent }[];
   news: { slug: string; data: NewsContent }[];
   promos: Promo[];
 }
-let state: ContentState = { services: {}, doctors: [], news: [], promos: [] };
+let state: ContentState = { seo: {}, doctorAliases: {}, services: {}, doctors: [], news: [], promos: [] };
 let doctorCache: Doctor[] | null = null;
 let newsCache: NewsItem[] | null = null;
 
@@ -97,6 +110,12 @@ export function setContent(next: ContentState) {
   newsCache = null;
 }
 
+const NO_SEO: SeoData = {};
+/** Search-engine settings of the page at this path (empty object when nothing was set). */
+export const getSeo = (pathname: string): SeoData => state.seo[pathname] ?? NO_SEO;
+/** Paths editors closed from search engines. */
+export const hiddenFromSearch = () => new Set(Object.entries(state.seo).filter(([, s]) => s.noindex).map(([path]) => path));
+
 const EMPTY_BODY = { intro: [], sections: [], faq: [], prices: [] };
 const EMPTY_SERVICE: ServiceContent = {
   source: '', seoTitle: '', seoDescription: '', sourceLead: '', cover: null, locationsMentioned: [], ...EMPTY_BODY,
@@ -104,8 +123,14 @@ const EMPTY_SERVICE: ServiceContent = {
 
 const imageFiles = import.meta.glob<ImageMetadata>('/src/assets/**/*.{jpg,jpeg,png,webp}', { eager: true, import: 'default' });
 
+/** Photos uploaded in the admin panel are stored as "<id>-<width>x<height>.webp" (see src/server/uploads.ts). */
+const UPLOADED = /^[a-z0-9]{16}-(\d{1,5})x(\d{1,5})\.webp$/;
+
+/** Image by the name kept in an entry: a file from src/assets (demo content) or an uploaded photo. */
 export function getImage(dir: 'services' | 'doctors' | 'news' | 'site', file: string | null | undefined): ImageMetadata | undefined {
   if (!file) return undefined;
+  const size = UPLOADED.exec(file);
+  if (size) return { src: `/media/${file}`, width: Number(size[1]), height: Number(size[2]), format: 'webp' };
   return imageFiles[`/src/assets/${dir}/${file}`];
 }
 
@@ -157,7 +182,10 @@ export function getDoctors(): Doctor[] {
   return doctorCache;
 }
 
-export const getDoctor = (slug: string) => getDoctors().find((d) => d.slug === slug);
+export const getDoctor = (slug: string) => {
+  const current = state.doctorAliases[slug] ?? slug;
+  return getDoctors().find((d) => d.slug === current);
+};
 export const doctorUrl = (slug: string) => `/doctors/${slug}/`;
 export const doctorsFor = (slugs: string[]) =>
   slugs.map((s) => getDoctor(s)).filter((d): d is Doctor => Boolean(d));

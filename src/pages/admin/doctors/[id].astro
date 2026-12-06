@@ -1,12 +1,15 @@
 ---
-import { Image } from 'astro:assets';
 import AdminLayout from '@/components/admin/AdminLayout.astro';
 import EntryRail from '@/components/admin/EntryRail.astro';
+import ImageField from '@/components/admin/ImageField.astro';
+import SeoFields from '@/components/admin/SeoFields.astro';
 import Icon from '@/components/ui/Icon.astro';
 import { getEntry, getLinks, listEntries, listRevisions, restoreFromForm, saveEntry } from '@/server/entries';
 import { ints, pluralUk, str } from '@/server/admin';
 import { STATUSES, type Status } from '@/server/db';
-import { getImage } from '@/lib/content';
+import { readImageField } from '@/server/uploads';
+import { getImage, prettySpecialty, type SeoData } from '@/lib/content';
+import { readSlug, withSeo } from '@/server/seo';
 import { DOCTOR_GROUPS } from '@/data/doctors';
 import { CATEGORIES } from '@/data/services';
 
@@ -54,8 +57,11 @@ if (Astro.request.method === 'POST') {
     ? { years, over, label: `${over ? 'Понад ' : ''}${years} ${pluralUk(years, ['рік', 'роки', 'років'])} досвіду` }
     : null;
 
+  const photo = await readImageField(form, 'photo', data.photo);
+  const address = await readSlug(entry, form);
   data = {
-    ...data,
+    ...withSeo(data, form),
+    ...(photo.ok ? { photo: photo.file } : {}),
     specialty,
     group: DOCTOR_GROUPS.some((g) => g.id === group) ? group : 'other',
     summary: str(form, 'summary', 1200),
@@ -63,11 +69,14 @@ if (Astro.request.method === 'POST') {
     experience,
   };
 
-  if (title.length < 3) error = 'Вкажіть прізвище та ім’я лікаря.';
+  if (!photo.ok) error = photo.error;
+  else if (!address.ok) error = address.error;
+  else if (title.length < 3) error = 'Вкажіть прізвище та ім’я лікаря.';
   else if (!specialty) error = 'Вкажіть спеціальність лікаря.';
   else {
-    await saveEntry(entry, { title, status, data, links }, user.id);
-    return Astro.redirect(`${self}?saved=1`);
+    const moved = address.slug !== entry.slug;
+    await saveEntry(entry, { title, status, data, links, slug: address.slug }, user.id, moved ? 'Змінено адресу сторінки' : '');
+    return Astro.redirect(`${self}?saved=1${moved ? '&moved=1' : ''}`);
   }
 }
 
@@ -75,7 +84,7 @@ const [services, history] = await Promise.all([listEntries('service'), listRevis
 const photo = getImage('doctors', data.photo);
 const initials = title.split(' ').slice(0, 2).map((p) => p[0]).join('');
 const q = Astro.url.searchParams;
-const notice = q.has('saved') ? 'Зміни збережено.' : q.has('restored') ? 'Попередню версію відновлено.' : undefined;
+const notice = q.has('moved') ? 'Зміни збережено. Адресу сторінки змінено — стара адреса сама веде на нову.' : q.has('saved') ? 'Зміни збережено.' : q.has('restored') ? 'Попередню версію відновлено.' : undefined;
 if (q.has('missing')) error = 'Цю версію не знайдено. Оновіть сторінку й спробуйте ще раз.';
 ---
 <AdminLayout title={title} section="doctors" back={{ href: '/admin/doctors/', label: 'Усі лікарі' }} notice={notice} error={error || undefined}>
@@ -84,14 +93,10 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
   </a>
 
   <div class="adm-edit">
-    <form method="post" id="doctor" class="adm-fields">
+    <form method="post" id="doctor" class="adm-fields" enctype="multipart/form-data">
       <section class="adm-panel adm-panel--pad adm-fields">
-        <div class="adm-profile">
-          {photo
-            ? <Image src={photo} alt="" width={160} height={160} style="object-fit:cover;object-position:top" />
-            : <span class="adm-avatar" aria-hidden="true">{initials}</span>}
-          <p class="adm-hint">{photo ? 'Заміна фото з’явиться на наступному етапі.' : 'Фото ще немає. Завантаження з’явиться на наступному етапі.'}</p>
-        </div>
+        <ImageField name="photo" label="Фото лікаря" current={photo} shape="portrait" placeholder={initials}
+          hint="Портрет у вертикальному форматі, JPG або PNG. Розмір підлаштується сам." />
         <div class="adm-field">
           <label for="title">Прізвище, ім’я, по батькові</label>
           <input class="adm-input" id="title" name="title" value={title} required maxlength="160" />
@@ -149,21 +154,9 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
         </div>
       </section>
 
-      <section class="adm-panel adm-panel--pad adm-fields">
-        <div>
-          <h2>Для пошукових систем</h2>
-          <p class="adm-hint">Опис, який Google показує під назвою сторінки.</p>
-        </div>
-        <div class="adm-field">
-          <label for="seoDescription">Опис сторінки</label>
-          <textarea class="adm-textarea" id="seoDescription" name="seoDescription" maxlength="300" style="min-height:5rem">{data.seoDescription ?? ''}</textarea>
-          <span class="adm-hint">Найкраще — до 160 символів.</span>
-        </div>
-        <div class="adm-field">
-          <label for="slug">Адреса сторінки</label>
-          <input class="adm-input" id="slug" value={`/doctors/${entry.slug}/`} readonly />
-        </div>
-      </section>
+      <SeoFields seo={data.seo as SeoData | undefined} description={data.seoDescription ?? ''}
+        autoTitle={`${title} — ${prettySpecialty(data.specialty ?? '').toLowerCase()} — медичний центр «ХІЛІНГ»`} autoH1={title}
+        autoDescription={data.summary ?? ''} base="/doctors/" slug={entry.slug} />
     </form>
 
     <EntryRail form="doctor" status={status} updatedAt={entry.updatedAt} history={history} what="профіль" />
