@@ -15,7 +15,6 @@ const notice = q.has('created') ? 'Користувача додано. Пере
 const initials = (name: string) => name.split(' ').slice(0, 2).map((p) => p[0]).join('').toUpperCase();
 ---
 <AdminLayout title="Користувачі" section="users" notice={notice}>
-  <p slot="lead">Люди, які можуть входити в це керування сайтом.</p>
   <a slot="actions" class="adm-btn" href="/admin/users/new/"><Icon name="plus" size={18} /> Додати користувача</a>
 
   <div class="adm-panel">

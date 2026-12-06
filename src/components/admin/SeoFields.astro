@@ -21,7 +21,7 @@ interface Props {
 const { seo = {}, description, autoTitle, autoH1, autoDescription = '', base, slug, wasPublic = true, plain = false } = Astro.props;
 const host = (Astro.site ?? Astro.url).host;
 ---
-<section class="adm-panel adm-panel--pad adm-fields" data-seo data-auto-title={autoTitle} data-auto-description={autoDescription}>
+<section class="adm-panel adm-panel--pad adm-fields" data-tab="Пошук" data-seo data-auto-title={autoTitle} data-auto-description={autoDescription}>
   <div>
     <h2>Для пошукових систем</h2>
     <p class="adm-hint">Так сторінка виглядатиме в результатах Google. Порожні поля сайт заповнює сам.</p>
@@ -36,12 +36,12 @@ const host = (Astro.site ?? Astro.url).host;
   <div class="adm-field">
     <label for="seoTitle">Назва в пошуку</label>
     <input class="adm-input" id="seoTitle" name="seoTitle" value={seo.title ?? ''} maxlength="160" placeholder={autoTitle} />
-    <span class="adm-hint">Найкраще — до 60 символів. <span data-count="seoTitle"></span></span>
+    <span class="adm-hint">До 60 символів. <span data-count="seoTitle"></span></span>
   </div>
   <div class="adm-field">
     <label for="seoDescription">Опис у пошуку</label>
     <textarea class="adm-textarea" id="seoDescription" name="seoDescription" maxlength="300" style="min-height:5rem">{description}</textarea>
-    <span class="adm-hint">Найкраще — до 160 символів. <span data-count="seoDescription"></span></span>
+    <span class="adm-hint">До 160 символів. <span data-count="seoDescription"></span></span>
   </div>
   {!plain && <div class="adm-field">
     <label for="seoH1">Головний заголовок на сторінці</label>

@@ -16,8 +16,7 @@ const initials = (name: string) => name.split(' ').slice(0, 2).map((p) => p[0]).
 <AdminLayout title="Лікарі" section="doctors" notice={Astro.url.searchParams.has('deleted') ? 'Профіль лікаря видалено.' : undefined}>
   <a slot="actions" class="adm-btn" href="/admin/doctors/new/"><Icon name="plus" size={18} /> Додати лікаря</a>
   <p slot="lead">
-    {doctors.length} {pluralUk(doctors.length, ['профіль', 'профілі', 'профілів'])}{hidden > 0 && `, з них ${hidden} не на сайті`}.
-    Натисніть на лікаря, щоб змінити дані.
+    {doctors.length} {pluralUk(doctors.length, ['профіль', 'профілі', 'профілів'])}{hidden > 0 && `, з них ${hidden} не на сайті`}
   </p>
 
   <div class="adm-tools">

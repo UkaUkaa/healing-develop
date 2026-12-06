@@ -59,9 +59,7 @@ const hidden = services.filter((s) => s.status !== 'published').length;
 <AdminLayout title="Послуги та ціни" section="services" notice={Astro.url.searchParams.has('deleted') ? 'Послугу видалено.' : undefined}>
   <a slot="actions" class="adm-btn" href="/admin/services/new/"><Icon name="plus" size={18} /> Додати послугу</a>
   <p slot="lead">
-    {services.length} {pluralUk(services.length, ['послуга', 'послуги', 'послуг'])}{hidden > 0 && `, з них ${hidden} не на сайті`}.
-    Ціни редагуються всередині послуги й одразу оновлюються всюди на сайті.
-    Стрілки ліворуч змінюють порядок послуг у меню та каталозі.
+    {services.length} {pluralUk(services.length, ['послуга', 'послуги', 'послуг'])}{hidden > 0 && `, з них ${hidden} не на сайті`}
   </p>
 
   <div class="adm-tools">

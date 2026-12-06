@@ -142,7 +142,7 @@ const publicHref = sys ? sys.path : entry && v?.key === 'published' ? `/${entry.
   )}
 
   <div class="adm-edit">
-    <form method="post" id="page" class="adm-fields" enctype="multipart/form-data">
+    <form method="post" id="page" class="adm-fields" data-tabs="Вміст|Пошук" enctype="multipart/form-data">
       {isHome ? (
         <>
           <HomeFields home={home} doctors={homeDoctors} links={homeLinks} />

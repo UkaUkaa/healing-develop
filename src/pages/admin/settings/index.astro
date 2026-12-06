@@ -78,10 +78,9 @@ if (Astro.request.method === 'POST') {
 const notice = Astro.url.searchParams.has('saved') ? 'Зміни збережено. Сайт уже показує нові дані.' : undefined;
 ---
 <AdminLayout title="Налаштування сайту" section="settings" notice={notice} error={error || undefined}>
-  <p slot="lead">Телефони, адреси й лічильники відвідувань. Зміна тут одразу оновлює шапку, підвал, сторінку контактів і всі картки.</p>
 
   <div class="adm-edit">
-    <form method="post" id="site" class="adm-fields">
+    <form method="post" id="site" class="adm-fields" data-tabs="Телефони|Адреси|Пошта і соцмережі|Лічильники">
       <section class="adm-panel adm-panel--pad adm-fields">
         <div>
           <h2>Телефони</h2>
@@ -114,7 +113,7 @@ const notice = Astro.url.searchParams.has('saved') ? 'Зміни збереже�
       {LOCATIONS.map((l, n) => {
         const loc = cfg.locations[l.id];
         return (
-          <section class="adm-panel adm-panel--pad adm-fields">
+          <section class="adm-panel adm-panel--pad adm-fields" data-tab="Адреси">
             <h2>{n === 0 ? 'Перший центр' : 'Другий центр'}</h2>
             <div class="adm-row">
               <div class="adm-field">
@@ -147,7 +146,7 @@ const notice = Astro.url.searchParams.has('saved') ? 'Зміни збереже�
         );
       })}
 
-      <section class="adm-panel adm-panel--pad adm-fields">
+      <section class="adm-panel adm-panel--pad adm-fields" data-tab="Пошта і соцмережі">
         <h2>Пошта і соцмережі</h2>
         <div class="adm-row">
           <div class="adm-field">
@@ -173,7 +172,7 @@ const notice = Astro.url.searchParams.has('saved') ? 'Зміни збереже�
         <p class="adm-hint">Куди надходять заявки з форми запису, задається окремо — у розділі «Форма запису».</p>
       </section>
 
-      <section class="adm-panel adm-panel--pad adm-fields">
+      <section class="adm-panel adm-panel--pad adm-fields" data-tab="Лічильники">
         <div>
           <h2>Лічильники відвідувань</h2>
           <p class="adm-hint">Вставте ідентифікатор із кабінету Google — код на сайт додасться сам. Порожнє поле означає, що лічильник вимкнено.</p>
@@ -200,10 +199,9 @@ const notice = Astro.url.searchParams.has('saved') ? 'Зміни збереже�
     <aside class="adm-edit__rail">
       <section class="adm-panel adm-panel--pad adm-fields">
         <div class="adm-savebar">
-          <button class="adm-btn adm-btn--wide" type="submit" form="site">Зберегти зміни</button>
+          <button class="adm-btn adm-btn--wide" type="submit" form="site">Зберегти</button>
           <a class="adm-btn adm-btn--quiet adm-btn--wide" href="/contacts/" target="_blank" rel="noopener">Сторінка контактів</a>
         </div>
-        <span class="adm-hint">Назви центру, ліцензія та перелік послуг за адресами тут не змінюються.</span>
       </section>
     </aside>
   </div>

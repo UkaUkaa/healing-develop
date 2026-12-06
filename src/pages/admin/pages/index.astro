@@ -14,7 +14,6 @@ const builtIn = SYSTEM_PAGES.map((s) => ({ ...s, entry: all.find((p) => p.slug =
 const q = Astro.url.searchParams;
 ---
 <AdminLayout title="Сторінки" section="pages" notice={q.has('deleted') ? 'Сторінку видалено.' : undefined}>
-  <p slot="lead">Текстові сторінки на кшталт «Політика конфіденційності» або «Вакансії», а також назви й описи основних сторінок сайту для Google.</p>
   <a slot="actions" class="adm-btn" href="/admin/pages/new/"><Icon name="plus" size={18} /> Додати сторінку</a>
 
   <section class="adm-group">
@@ -44,8 +43,7 @@ const q = Astro.url.searchParams;
 
   <section class="adm-group">
     <h2 class="adm-h2">Основні сторінки сайту</h2>
-    <p class="adm-hint" style="margin-bottom: var(--s-3)">Їхній вигляд є частиною дизайну. Тут можна змінити, як їх показує Google: назву, опис, показ у пошуку.</p>
-    <div class="adm-panel">
+        <div class="adm-panel">
       <ul class="adm-list">
         {builtIn.map((s) => {
           const seo = (s.entry!.data as { seo?: { title?: string; noindex?: boolean }; seoDescription?: string });

@@ -51,7 +51,7 @@ const notice = q.has('saved') ? 'Зміни збережено. Форма на 
 const lastFailed = events[0] && !events[0].ok;
 ---
 <AdminLayout title="Форма запису" section="forms" notice={notice} error={error || undefined}>
-  <p slot="lead">Заявки з кнопки «Записатися» надходять листом на вказану пошту. На сайті вони не зберігаються.</p>
+  <p slot="lead">Заявки надходять листом на вказану пошту.</p>
 
   {!ready ? (
     <p class="adm-note adm-note--warn adm-note--block"><Icon name="info" size={18} />
@@ -108,7 +108,7 @@ const lastFailed = events[0] && !events[0].ok;
     <aside class="adm-edit__rail">
       <section class="adm-panel adm-panel--pad adm-fields">
         <div class="adm-savebar">
-          <button class="adm-btn adm-btn--wide" type="submit" form="booking">Зберегти зміни</button>
+          <button class="adm-btn adm-btn--wide" type="submit" form="booking">Зберегти</button>
           <a class="adm-btn adm-btn--quiet adm-btn--wide" href="/appointment/" target="_blank" rel="noopener">Форма на сайті</a>
         </div>
         {ready && (

@@ -134,7 +134,7 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
   )}
 
   <div class="adm-edit">
-    <form method="post" id="doctor" class="adm-fields" enctype="multipart/form-data">
+    <form method="post" id="doctor" class="adm-fields" data-tabs="Основне|Про лікаря|Запитання|Послуги|Пошук" enctype="multipart/form-data">
       <section class="adm-panel adm-panel--pad adm-fields">
         <ImageField name="photo" label="Фото лікаря" current={photo} shape="portrait" placeholder={initials}
           hint="Портрет у вертикальному форматі, JPG або PNG. Розмір підлаштується сам." />
@@ -207,7 +207,7 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
         </fieldset>
       </section>
 
-      <section class="adm-panel adm-panel--pad adm-fields">
+      <section class="adm-panel adm-panel--pad adm-fields" data-tab="Про лікаря">
         <div>
           <h2>Докладно про лікаря</h2>
           <p class="adm-hint">Освіта, досвід, з чим допомагає, де приймає. «Заголовок» починає новий розділ на сторінці лікаря.</p>
@@ -216,7 +216,7 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
           hint="Текст можна вставити з Word або іншого сайту — зайве оформлення зникне саме." />
       </section>
 
-      <section class="adm-panel adm-panel--pad adm-fields">
+      <section class="adm-panel adm-panel--pad adm-fields" data-tab="Запитання">
         <div>
           <h2>Часті запитання</h2>
           <p class="adm-hint">Запитання, які пацієнти ставлять цьому лікареві найчастіше. На його сторінці вони розкриваються по натисканню.</p>
@@ -224,7 +224,7 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
         <FaqField name="faq" items={data.faq ?? []} />
       </section>
 
-      <section class="adm-panel adm-panel--pad adm-fields">
+      <section class="adm-panel adm-panel--pad adm-fields" data-tab="Послуги">
         <div>
           <h2>Послуги, у яких приймає</h2>
           <p class="adm-hint">Лікар з’явиться на сторінках позначених послуг, а послуги — у його профілі.</p>
