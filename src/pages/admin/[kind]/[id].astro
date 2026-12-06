@@ -31,7 +31,7 @@ if (!isNew && !entry) return Astro.redirect(list);
 type Data = {
   intro?: Block[]; sections?: Section[]; seoDescription?: string;
   published?: string; categoryId?: string; cover?: string | null;   // news
-  summary?: string; service?: string;            // promo
+  summary?: string; service?: string; afterEnd?: 'hide' | 'show';   // promo
   [key: string]: unknown;
 };
 
@@ -63,7 +63,7 @@ if (Astro.request.method === 'POST') {
   const read = readFlat(String(form.get('body') ?? ''));
   if (read) blocks = read;
 
-  const cover = isNews ? await readImageField(form, 'cover', data.cover) : null;
+  const cover = await readImageField(form, 'cover', data.cover);
   const common = { ...withSeo(data, form), ...fromFlat(blocks, data.sections), seoDescription: str(form, 'seoDescription', 300) };
   const address = entry ? await readSlug(entry, form) : undefined;
   if (isNews) {
@@ -72,7 +72,7 @@ if (Astro.request.method === 'POST') {
     data = {
       source: '', sourceDateLabel: '', order: 0, faq: [], prices: [],
       ...common,
-      cover: cover?.ok ? cover.file : data.cover ?? null,
+      cover: cover.ok ? cover.file : data.cover ?? null,
       published: /^\d{4}(-\d{2}(-\d{2})?)?$/.test(published) ? published : today,
       categoryId: NEWS_CATEGORIES.some((c) => c.id === categoryId) ? categoryId : NEWS_CATEGORIES.at(-1)!.id,
     };
@@ -82,15 +82,19 @@ if (Astro.request.method === 'POST') {
     expiresAt = until ? kyivInputToDate(`${until}T23:59`) : null;
     const { service: _s, ...rest } = common;
     const service = str(form, 'service', 160);
-    data = { faq: [], prices: [], ...rest, summary: str(form, 'summary', 400), ...(service ? { service } : {}) };
+    data = {
+      faq: [], prices: [], ...rest, summary: str(form, 'summary', 400), ...(service ? { service } : {}),
+      cover: cover.ok ? cover.file : data.cover ?? null,
+      afterEnd: form.get('afterEnd') === 'show' ? 'show' : 'hide',
+    };
   }
 
-  if (cover && !cover.ok) error = cover.error;
+  if (!cover.ok) error = cover.error;
   else if (address && !address.ok) error = address.error;
   else if (!read) error = 'Не вдалося прочитати текст, тому нічого не збережено. Оновіть сторінку й спробуйте ще раз.';
   else if (title.length < 3) error = 'Вкажіть заголовок.';
   else if (!isNews && !data.summary) error = 'Додайте короткий опис акції — його видно у списку акцій.';
-  else if (!isNews && status === 'published' && expiresAt && expiresAt <= new Date()) error = 'Дата завершення вже минула. Вкажіть майбутню дату або залиште поле порожнім.';
+  else if (!isNews && status === 'published' && data.afterEnd !== 'show' && expiresAt && expiresAt <= new Date()) error = 'Дата завершення вже минула. Вкажіть майбутню дату, залиште поле порожнім або оберіть «Залишити на сайті як завершену».';
   else {
     const created = !entry;
     entry ??= await createEntry(k.type, title, user.id);
@@ -107,12 +111,12 @@ const q = Astro.url.searchParams;
 const v = entry ? visibility({ status: entry.status, publishAt: entry.publishAt, expiresAt: entry.expiresAt }) : null;
 const notice = q.has('created') ? `Створено. ${v?.key === 'published' ? 'Уже на сайті.' : v?.key === 'scheduled' ? `${v.label}.` : 'Поки що це чернетка — на сайті її не видно.'}`
   : q.has('moved') ? 'Зміни збережено. Адресу сторінки змінено — стара адреса сама веде на нову.'
-  : q.has('saved') ? `Зміни збережено. ${v?.key === 'published' ? 'На сайті вже нова версія.' : v?.key === 'scheduled' ? `${v.label}.` : v?.key === 'ended' ? 'Акція завершилась і на сайті не показується.' : 'На сайті не показується.'}`
+  : q.has('saved') ? `Зміни збережено. ${v?.key === 'published' ? 'На сайті вже нова версія.' : v?.key === 'scheduled' ? `${v.label}.` : v?.key === 'ended' ? (data.afterEnd === 'show' ? 'Акція завершилась — на сайті вона позначена як завершена.' : 'Акція завершилась і на сайті не показується.') : 'На сайті не показується.'}`
   : q.has('restored') ? 'Попередню версію відновлено.' : undefined;
 if (q.has('missing')) error = 'Цю версію не знайдено. Оновіть сторінку й спробуйте ще раз.';
 ---
 <AdminLayout title={isNew ? k.fresh : title} section={k.section} back={{ href: list, label: k.all }} notice={notice} error={error || undefined}>
-  {entry && v?.key === 'published' && (
+  {entry && (v?.key === 'published' || (v?.key === 'ended' && data.afterEnd === 'show')) && (
     <a slot="actions" class="adm-btn adm-btn--quiet" href={`${k.publicBase}${entry.slug}/`} target="_blank" rel="noopener">
       <Icon name="eye" size={18} /> Сторінка на сайті
     </a>
@@ -150,25 +154,36 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
             <div class="adm-row">
               <div class="adm-field">
                 <label for="expiresOn">Діє до (включно)</label>
-                <input class="adm-input" id="expiresOn" name="expiresOn" type="date" value={dateToKyivInput(expiresAt, false)} min={today} />
-                <span class="adm-hint">Наступного дня акція сама зникне з сайту. Порожньо — без терміну.</span>
+                <input class="adm-input" id="expiresOn" name="expiresOn" type="date" value={dateToKyivInput(expiresAt, false)} />
+                <span class="adm-hint">Порожньо — акція без терміну.</span>
               </div>
               <div class="adm-field">
                 <label for="service">Послуга</label>
                 <select class="adm-select" id="service" name="service">
                   <option value="">Не прив’язувати</option>
-                  {services.map((s) => <option value={s.slug} selected={s.slug === data.service || (s.data as { key?: string }).key === data.service}>{s.title}</option>)}
+                  {services.map((s) => <option value={s.slug} selected={!!data.service && (s.slug === data.service || (s.data as { key?: string }).key === data.service)}>{s.title}</option>)}
                 </select>
                 <span class="adm-hint">На сторінці акції з’явиться кнопка запису на цю послугу.</span>
               </div>
             </div>
+            <fieldset class="adm-choice">
+              <legend>Коли акція завершиться</legend>
+              <label>
+                <input type="radio" name="afterEnd" value="hide" checked={data.afterEnd !== 'show'} />
+                <b>Прибрати з сайту</b>
+                <small>Наступного дня після дати завершення сторінка акції зникне сама.</small>
+              </label>
+              <label>
+                <input type="radio" name="afterEnd" value="show" checked={data.afterEnd === 'show'} />
+                <b>Залишити на сайті як завершену</b>
+                <small>Сторінка залишиться з позначкою «Акція завершилась», без кнопки запису. У списку вона перейде до завершених.</small>
+              </label>
+            </fieldset>
           </>
         )}
 
-        {isNews && (
-          <ImageField name="cover" label="Обкладинка" current={getImage('news', data.cover)}
-            hint="Горизонтальне фото для списку новин і початку статті. Необов’язково." />
-        )}
+        <ImageField name="cover" label="Обкладинка" current={getImage('news', data.cover)}
+          hint={isNews ? 'Горизонтальне фото для списку новин і початку статті. Необов’язково.' : 'Горизонтальне фото для списку акцій і початку сторінки. Необов’язково.'} />
 
         <BodyEditor name="body" blocks={blocks} label={isNews ? 'Текст новини' : 'Умови та подробиці'}
           hint="Текст можна вставити з Word або іншого сайту — зайве оформлення зникне саме." />

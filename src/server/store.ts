@@ -8,9 +8,9 @@
  *   – at least once every 30 seconds, so scheduled publications and ended promos
  *     switch on time without anyone pressing a button.
  */
-import { and, eq, gt, isNull, lte, or } from 'drizzle-orm';
+import { and, eq, isNull, lte, or } from 'drizzle-orm';
 import { entries, getDb, redirects, serviceDoctors, settings, type EntryType } from './db';
-import { DEFAULT_BOOKING, setContent, type BookingSettings, type ContentState, type DoctorContent, type NewsContent, type PageContent, type Promo, type PromoContent, type SeoData, type ServiceContent } from '@/lib/content';
+import { DEFAULT_BOOKING, getImage, setContent, type BookingSettings, type ContentState, type DoctorContent, type NewsContent, type PageContent, type Promo, type PromoContent, type SeoData, type ServiceContent } from '@/lib/content';
 import { FOOTER_LINKS, MAIN_NAV, type NavItem } from '@/data/navigation';
 import { SERVICES, SERVICE_ALIASES, type ServiceMeta } from '@/data/services';
 import { DOCTOR_GROUPS, type DoctorGroupId } from '@/data/doctors';
@@ -53,21 +53,25 @@ export const toPromo = (r: Pick<typeof entries.$inferSelect, 'slug' | 'title' | 
   intro: [], sections: [], faq: [], prices: [], summary: '', seoDescription: '',
   ...(r.data as Partial<PromoContent>),
   slug: r.slug, title: r.title, endsAt: r.expiresAt?.toISOString() ?? null,
+  ended: !!r.expiresAt && r.expiresAt <= new Date(),
+  image: getImage('news', (r.data as Partial<PromoContent>).cover),
 });
 
 async function load() {
   const db = getDb();
   const now = new Date();
-  const [rows, links, moved, saved] = await Promise.all([
+  const [all, links, moved, saved] = await Promise.all([
     db.select().from(entries).where(and(
       eq(entries.status, 'published'),
       or(isNull(entries.publishAt), lte(entries.publishAt, now)),
-      or(isNull(entries.expiresAt), gt(entries.expiresAt, now)),
     )),
     db.select().from(serviceDoctors),
     db.select({ from: redirects.fromPath, to: redirects.toPath }).from(redirects),
     db.select().from(settings),
   ]);
+  // Past its end date an entry leaves the site — except a promo its editor chose to keep as "ended".
+  const rows = all.filter((r) => !r.expiresAt || r.expiresAt > now
+    || (r.type === 'promo' && (r.data as Partial<PromoContent>).afterEnd === 'show'));
   const setting = (key: string) => saved.find((r) => r.key === key)?.value;
   applySite(mergeSite(setting('site') as Partial<SiteSettings> | undefined));
   redirectMap = new Map(moved.map((r) => [r.from, r.to]));
@@ -143,7 +147,7 @@ async function load() {
   for (const [nav, after] of [[MAIN_NAV, '/news/'], [FOOTER_LINKS, '/news/']] as [NavItem[], string][]) {
     const at = nav.findIndex((n) => n.href === PROMO_LINK.href);
     if (at >= 0) nav.splice(at, 1);
-    if (state.promos.length) nav.splice(nav.findIndex((n) => n.href === after) + 1, 0, PROMO_LINK);
+    if (state.promos.some((p) => !p.ended)) nav.splice(nav.findIndex((n) => n.href === after) + 1, 0, PROMO_LINK);
   }
   setContent(state);
   loadedAt = Date.now();

@@ -1,16 +1,17 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Breadcrumbs from '@/components/navigation/Breadcrumbs.astro';
+import { Image } from 'astro:assets';
 import Icon from '@/components/ui/Icon.astro';
 import BookButton from '@/components/ui/BookButton.astro';
 import Blocks from '@/components/ui/Blocks.astro';
-import { formatPromoEnd, getPromos, promoUrl, truncate, getSeo } from '@/lib/content';
+import { formatPromoEnd, getPromo, promoUrl, truncate, getSeo } from '@/lib/content';
 import { serviceBySlug, serviceUrl } from '@/data/services';
 import { PHONES } from '@/data/site';
 
-// A promo that has ended (or is hidden) is not in the list any more → regular "page not found".
+// A hidden promo, or one that ended and was not left on the site, is not in the list → regular "page not found".
 // Astro.locals.preview is set by /admin/preview/… for a signed-in editor.
-const p = Astro.locals.preview?.promo ?? getPromos().find((x) => x.slug === Astro.params.slug);
+const p = Astro.locals.preview?.promo ?? getPromo(Astro.params.slug!);
 if (!p) return new Response(null, { status: 404 });
 
 const service = p.service ? serviceBySlug(p.service) : undefined;
@@ -21,16 +22,23 @@ const crumbs = [
   { name: p.title, href: promoUrl(p.slug) },
 ];
 ---
-<BaseLayout title={p.title} description={description} type="article" breadcrumbs={crumbs}>
+<BaseLayout title={p.title} description={description} type="article" breadcrumbs={crumbs} image={p.image} imageAlt={p.title}>
   <article class="container promo">
     <Breadcrumbs items={crumbs} />
     <div class="promo__grid">
       <div>
         <header class="promo__head">
-          {p.endsAt && <p class="promo__until"><Icon name="clock" size={18} /> Акція діє {formatPromoEnd(p.endsAt)}</p>}
+          {p.ended
+            ? <p class="promo__until promo__until--ended"><Icon name="clock" size={18} /> Акція завершилась — {formatPromoEnd(p.endsAt, 'діяла до ')}</p>
+            : p.endsAt && <p class="promo__until"><Icon name="clock" size={18} /> Акція діє {formatPromoEnd(p.endsAt)}</p>}
           <h1>{(Astro.locals.preview?.seo ?? getSeo(Astro.url.pathname)).h1 ?? p.title}</h1>
           {p.summary && <p class="lead">{p.summary}</p>}
         </header>
+        {p.image && (
+          <figure class="promo__cover">
+            <Image src={p.image} alt="" widths={[640, 960, 1280]} sizes="(min-width: 64rem) 46rem, 100vw" loading="eager" fetchpriority="high" />
+          </figure>
+        )}
         <div class="prose">
           <Blocks blocks={p.intro} />
           {p.sections.map((s) => (
@@ -49,7 +57,9 @@ const crumbs = [
               Послуга: <a href={serviceUrl(service.slug)}>{service.title}</a>
             </p>
           )}
-          <BookButton service={service?.slug} label="Записатися за акцією" icon block source="promo" />
+          {p.ended
+            ? <p class="promo__over">Ця акція вже завершилась. Записатися можна за звичайною ціною{service ? ' — вона на сторінці послуги' : ''}.</p>
+            : <BookButton service={service?.slug} label="Записатися за акцією" icon block source="promo" />}
           <a href={PHONES.main.href} class="promo__phone"><Icon name="phone" size={16} /> <span class="tabular">{PHONES.main.display}</span></a>
         </div>
         <a href="/promo/" class="link-arrow">Усі акції <Icon name="arrow-right" /></a>
@@ -64,6 +74,10 @@ const crumbs = [
   .promo__head { margin-bottom: var(--s-6); max-width: 46rem; }
   .promo__head .lead { margin-top: var(--s-4); }
   .promo__until { display: inline-flex; align-items: center; gap: var(--s-2); margin-bottom: var(--s-4); padding: 0.35rem 0.8rem; background: var(--sage-100); color: var(--pine-600); border-radius: var(--r-pill); font-size: var(--fs-small); font-weight: 600; }
+  .promo__until--ended { background: var(--line); color: var(--text-muted); }
+  .promo__cover { margin: 0 0 var(--s-6); }
+  .promo__cover :global(img) { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-sm); }
+  .promo__over { color: var(--text-muted); }
   .promo__aside { display: grid; gap: var(--s-5); align-content: start; }
   .promo__box { display: grid; gap: var(--s-4); padding: var(--s-5); background: var(--paper); border: 1px solid var(--line); border-top: 3px solid var(--moss); border-radius: var(--r-md); }
   .promo__service { font-size: var(--fs-small); color: var(--text-muted); }

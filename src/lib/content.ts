@@ -78,12 +78,18 @@ export interface PromoContent extends Body {
   seoDescription: string;
   /** Service the promo belongs to (slug), if any. */
   service?: string;
+  cover?: string | null;
+  /** After the end date: disappear from the site (default) or stay as an ended promo. */
+  afterEnd?: 'hide' | 'show';
 }
 export interface Promo extends PromoContent {
   slug: string;
   title: string;
   /** End of the promo, ISO. */
   endsAt: string | null;
+  /** The end date has passed; the promo stays on the site only as an archive page. */
+  ended: boolean;
+  image?: ImageMetadata;
 }
 
 // ——— Current content (set by src/server/store.ts) ———
@@ -285,12 +291,15 @@ export function getNews(): NewsItem[] {
 
 // ——— Promos ———
 /** Running promos, the one ending soonest first. */
-export const getPromos = (): Promo[] => state.promos;
+export const getPromos = (): Promo[] => state.promos.filter((p) => !p.ended);
+/** Promos that ended but were left on the site, the latest first. */
+export const getEndedPromos = (): Promo[] => state.promos.filter((p) => p.ended).reverse();
+export const getPromo = (slug: string) => state.promos.find((p) => p.slug === slug);
 export const promoUrl = (slug: string) => `/promo/${slug}/`;
 /** "до 31 грудня 2026 р." in Kyiv time. */
-export function formatPromoEnd(iso: string | null) {
+export function formatPromoEnd(iso: string | null, prefix = 'до ') {
   if (!iso) return '';
-  return `до ${new Intl.DateTimeFormat('uk-UA', { timeZone: 'Europe/Kyiv', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso))}`;
+  return `${prefix}${new Intl.DateTimeFormat('uk-UA', { timeZone: 'Europe/Kyiv', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso))}`;
 }
 
 export const newsUrl = (slug: string) => `/news/${slug}/`;

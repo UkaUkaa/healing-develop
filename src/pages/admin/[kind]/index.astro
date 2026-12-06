@@ -42,7 +42,7 @@ const notice = q.has('deleted') ? 'Видалено.' : undefined;
                   <span class="adm-item__title" style="display:block">{e.title}</span>
                   <span class="adm-item__sub" style="display:block">{sub} — змінено {formatWhen(e.updatedAt)}</span>
                 </span>
-                <span class:list={['adm-status', `adm-status--${v.key}`]}>{v.label}</span>
+                <span class:list={['adm-status', `adm-status--${v.key}`]}>{v.label}{v.key === 'ended' && (e.data as { afterEnd?: string }).afterEnd === 'show' ? ', видно на сайті' : ''}</span>
                 <span class="adm-item__go"><Icon name="chevron-right" size={18} /></span>
               </a>
             </li>
