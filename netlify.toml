@@ -2,10 +2,10 @@
 # Needs an external MySQL database — set DATABASE_URL and the other variables from .env.example in
 # Site configuration → Environment variables. Photos uploaded in the admin panel are kept in Netlify Blobs.
 [build]
-  # Each step is safe to repeat: tables are created or updated, demo content and the first administrator
-  # are added only if they are missing.
-  command = "npm run db:migrate && npm run content:import && npm run admin:create && npm run build:fast"
+  # Tables are created or updated on every deploy. Content and users are NOT touched here: an empty database
+  # is filled once by hand with `npm run content:import` and `npm run admin:create` (see README).
+  command = "npm run db:migrate && npm run build:fast"
   publish = "dist"
 
 [build.environment]
-  NODE_VERSION = "22"
+  NODE_VERSION = "24"
