@@ -165,7 +165,8 @@ export interface Service extends ServiceMeta {
 
 export function getServices(): Service[] {
   return SERVICES.map((meta) => {
-    const content = state.services[meta.slug] ?? EMPTY_SERVICE;
+    // A service created in the admin panel has only what its editor fills in — the rest stays empty.
+    const content = { ...EMPTY_SERVICE, ...state.services[meta.slug] };
     return { ...meta, content, cover: getImage('services', content.cover) };
   });
 }

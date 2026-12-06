@@ -1,5 +1,8 @@
 ---
-/** Text editor for articles: paragraphs, two heading levels and lists — nothing that can break the page design. */
+/**
+ * Text editor for articles and page texts: paragraphs, headings and lists — nothing that can break the page design.
+ * Images and tables of imported pages cannot be edited here; they show as a grey placeholder that keeps their place.
+ */
 import type { Block } from '@/lib/content';
 
 interface Props { name: string; blocks: Block[]; label: string; hint?: string }
@@ -12,6 +15,7 @@ const { name, blocks, label, hint } = Astro.props;
       <button type="button" data-cmd="paragraph">Звичайний текст</button>
       <button type="button" data-cmd="h2">Заголовок</button>
       <button type="button" data-cmd="h3">Підзаголовок</button>
+      <button type="button" data-cmd="h4">Малий заголовок</button>
       <span class="adm-body__sep" aria-hidden="true"></span>
       <button type="button" data-cmd="bullet">Список</button>
       <button type="button" data-cmd="ordered">Нумерований список</button>
@@ -26,7 +30,7 @@ const { name, blocks, label, hint } = Astro.props;
 </div>
 
 <script>
-  import { Editor, type JSONContent } from '@tiptap/core';
+  import { Editor, Node, type JSONContent } from '@tiptap/core';
   import StarterKit from '@tiptap/starter-kit';
 
   type Block =
@@ -40,14 +44,32 @@ const { name, blocks, label, hint } = Astro.props;
 
   const toHtml = (blocks: Block[]) => blocks.map((b) => {
     if (b.t === 'p') return `<p>${esc(b.x)}</p>`;
-    if (b.t === 'h') return `<h${b.l === 3 ? 3 : 2}>${esc(b.x)}</h${b.l === 3 ? 3 : 2}>`;
+    if (b.t === 'h') { const l = b.l === 3 || b.l === 4 ? b.l : 2; return `<h${l}>${esc(b.x)}</h${l}>`; }
     if (b.t === 'ul') { const tag = b.ordered ? 'ol' : 'ul'; return `<${tag}>${b.items.map((i) => `<li><p>${esc(i)}</p></li>`).join('')}</${tag}>`; }
     return '';
   }).join('');
 
-  const toBlocks = (doc: JSONContent): Block[] => (doc.content ?? []).flatMap((n): Block[] => {
+  /** Stand-in for a block the editor cannot show. It only remembers which one it is. */
+  const Kept = Node.create({
+    name: 'kept',
+    group: 'block',
+    atom: true,
+    selectable: true,
+    draggable: true,
+    addAttributes() {
+      return {
+        i: { default: 0, parseHTML: (el) => Number(el.getAttribute('data-kept')) },
+        label: { default: '', parseHTML: (el) => el.textContent ?? '' },
+      };
+    },
+    parseHTML() { return [{ tag: 'div[data-kept]' }]; },
+    renderHTML({ node }) { return ['div', { 'data-kept': String(node.attrs.i), class: 'adm-body__kept', contenteditable: 'false' }, node.attrs.label]; },
+  });
+
+  const toBlocks = (doc: JSONContent, kept: Block[]): Block[] => (doc.content ?? []).flatMap((n): Block[] => {
+    if (n.type === 'kept') return kept[n.attrs?.i] ? [kept[n.attrs?.i]] : [];
     if (n.type === 'paragraph') return [{ t: 'p', x: text(n) }];
-    if (n.type === 'heading') return [{ t: 'h', l: n.attrs?.level === 3 ? 3 : 2, x: text(n) }];
+    if (n.type === 'heading') return [{ t: 'h', l: n.attrs?.level === 3 || n.attrs?.level === 4 ? n.attrs.level : 2, x: text(n) }];
     if (n.type === 'bulletList' || n.type === 'orderedList') {
       return [{ t: 'ul', items: (n.content ?? []).map(text), ...(n.type === 'orderedList' ? { ordered: true } : {}) }];
     }
@@ -57,19 +79,27 @@ const { name, blocks, label, hint } = Astro.props;
   for (const root of document.querySelectorAll<HTMLElement>('[data-body-editor]')) {
     const field = root.querySelector<HTMLInputElement>('input[type=hidden]')!;
     const initial: Block[] = JSON.parse(field.value || '[]');
-    // Blocks the editor cannot show (images, tables) are kept and put back after the text on save.
+    // Blocks the editor cannot show (images, tables) become placeholders and go back untouched on save.
     const kept = initial.filter((b) => b.t === 'img' || b.t === 'table');
+    const html = toHtml(initial.map((b): Block => {
+      const i = kept.indexOf(b);
+      return i < 0 ? b : { t: 'p', x: `\u0000${i}` };
+    })).replace(/<p>\u0000(\d+)<\/p>/g, (_, i) => {
+      const b = kept[Number(i)];
+      const label = b.t === 'img' ? `Зображення${b.alt ? `: ${b.alt}` : ''}` : 'Таблиця';
+      return `<div data-kept="${i}">${esc(`${label} — тут не редагується, але залишиться на сторінці`)}</div>`;
+    });
 
     const editor = new Editor({
       element: root.querySelector<HTMLElement>('[data-mount]')!,
-      extensions: [StarterKit.configure({
-        heading: { levels: [2, 3] },
+      extensions: [Kept, StarterKit.configure({
+        heading: { levels: [2, 3, 4] },
         bold: false, italic: false, strike: false, underline: false, code: false, codeBlock: false,
         blockquote: false, horizontalRule: false, link: false, hardBreak: false,
       })],
-      content: toHtml(initial),
+      content: html,
       onUpdate: ({ editor }) => {
-        field.value = JSON.stringify([...toBlocks(editor.getJSON()), ...kept]);
+        field.value = JSON.stringify(toBlocks(editor.getJSON(), kept));
         field.dispatchEvent(new Event('input', { bubbles: true }));
       },
       onSelectionUpdate: mark,
@@ -83,6 +113,7 @@ const { name, blocks, label, hint } = Astro.props;
         paragraph: editor.isActive('paragraph') && !editor.isActive('bulletList') && !editor.isActive('orderedList'),
         h2: editor.isActive('heading', { level: 2 }),
         h3: editor.isActive('heading', { level: 3 }),
+        h4: editor.isActive('heading', { level: 4 }),
         bullet: editor.isActive('bulletList'),
         ordered: editor.isActive('orderedList'),
       };
@@ -97,6 +128,7 @@ const { name, blocks, label, hint } = Astro.props;
           paragraph: () => chain.setParagraph().run(),
           h2: () => chain.toggleHeading({ level: 2 }).run(),
           h3: () => chain.toggleHeading({ level: 3 }).run(),
+          h4: () => chain.toggleHeading({ level: 4 }).run(),
           bullet: () => chain.toggleBulletList().run(),
           ordered: () => chain.toggleOrderedList().run(),
           undo: () => chain.undo().run(),

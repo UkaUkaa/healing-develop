@@ -64,7 +64,7 @@ if (Astro.request.method === 'POST') {
   if (read) blocks = read;
 
   const cover = isNews ? await readImageField(form, 'cover', data.cover) : null;
-  const common = { ...withSeo(data, form), ...fromFlat(blocks), seoDescription: str(form, 'seoDescription', 300) };
+  const common = { ...withSeo(data, form), ...fromFlat(blocks, data.sections), seoDescription: str(form, 'seoDescription', 300) };
   const address = entry ? await readSlug(entry, form) : undefined;
   if (isNews) {
     const published = str(form, 'published', 10);

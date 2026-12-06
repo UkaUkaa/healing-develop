@@ -271,6 +271,9 @@ a.adm-tile:hover { border-color: var(--pine-500); }
 .adm-body__text .ProseMirror > * + * { margin-top: 0.85em; }
 .adm-body__text h2 { font-size: 1.35rem; font-weight: 650; color: var(--ink); margin-top: 1.5em; line-height: 1.25; }
 .adm-body__text h3 { font-size: 1.1rem; font-weight: 650; color: var(--ink); margin-top: 1.3em; }
+.adm-body__text h4 { font-size: 1rem; font-weight: 650; color: var(--ink); margin-top: 1.2em; }
+.adm-body__kept { padding: var(--s-3) var(--s-4); border: 1px dashed var(--line-strong); border-radius: var(--r-md); background: var(--sage-50); color: var(--text-muted); font-size: var(--fs-small); cursor: default; user-select: none; }
+.adm-body__kept.ProseMirror-selectednode { border-color: var(--pine-500); border-style: solid; }
 .adm-body__text ul, .adm-body__text ol { padding-left: 1.4rem; margin-bottom: 0; }
 .adm-body__text li + li { margin-top: 0.3em; }
 .adm-body__text li p { margin: 0; }
