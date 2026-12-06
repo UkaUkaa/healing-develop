@@ -15,6 +15,7 @@ import { SYSTEM_PAGES, systemPage } from '@/server/pages';
 import { readHome } from '@/server/home';
 import { readAbout } from '@/server/about';
 import { mergeAbout, type AboutContent } from '@/data/about';
+import { HEADS, type PageHead } from '@/data/heads';
 import { mergeHome, type HomeContent } from '@/data/home';
 import { STATUSES, type Status } from '@/server/db';
 import { truncate, type Block, type Section, type SeoData } from '@/lib/content';
@@ -29,7 +30,7 @@ if (!isNew && !entry) return Astro.redirect(list);
 
 type Data = {
   system?: string; summary?: string; intro?: Block[]; sections?: Section[];
-  seoDescription?: string; inFooter?: boolean; seo?: SeoData; home?: Partial<HomeContent>; about?: Partial<AboutContent>; [key: string]: unknown;
+  seoDescription?: string; inFooter?: boolean; seo?: SeoData; home?: Partial<HomeContent>; about?: Partial<AboutContent>; head?: Partial<PageHead>; [key: string]: unknown;
 };
 let data = (entry?.data ?? {}) as Data;
 const sys = data.system && entry ? systemPage(entry.slug) : undefined;
@@ -38,6 +39,9 @@ const isHome = sys?.path === '/';
 const isAbout = sys?.path === '/about/';
 let home = mergeHome(data.home);
 let about = mergeAbout(data.about);
+// List pages and "Контакти": only their heading texts.
+const headSpec = sys ? HEADS[sys.path] : undefined;
+let head: PageHead | undefined = headSpec ? { ...headSpec.defaults, ...data.head } : undefined;
 
 let error = '';
 let title = entry?.title ?? '';
@@ -62,7 +66,12 @@ if (Astro.request.method === 'POST') {
     const read = isHome ? await readHome(form, home) : isAbout ? await readAbout(form, about) : undefined;
     if (read && 'home' in read) home = read.home;
     if (read && 'about' in read) about = read.about;
-    data = { ...withSeo(data, new FormData()), system: sys.path, ...(isHome ? { home } : {}), ...(isAbout ? { about } : {}) };
+    if (headSpec && head) {
+      // The title is required; the other texts may be emptied, and then they are simply not shown.
+      head = { title: str(form, 'head_title', 120) || head.title };
+      for (const key of ['lead', 'note', 'extra'] as const) if (headSpec.labels[key]) head[key] = str(form, `head_${key}`, 500);
+    }
+    data = { ...withSeo(data, new FormData()), system: sys.path, ...(isHome ? { home } : {}), ...(isAbout ? { about } : {}), ...(head ? { head } : {}) };
     const seoTitle = str(form, 'seoTitle', 160);
     const seo: SeoData = { ...(seoTitle ? { title: seoTitle } : {}), ...(form.get('noindex') === 'on' ? { noindex: true } : {}) };
     const seoDescription = str(form, 'seoDescription', 300);
@@ -148,8 +157,35 @@ const publicHref = sys ? sys.path : entry && v?.key === 'published' ? `/${entry.
         </>
       ) : sys ? (
         <>
-          <p class="adm-note adm-note--warn adm-note--block"><Icon name="info" size={18} />
-            <span>Це одна з основних сторінок сайту: її вигляд і зміст є частиною дизайну. Тут змінюється лише те, як її показують пошукові системи.</span></p>
+          {headSpec && head ? (
+            <section class="adm-panel adm-panel--pad adm-fields">
+              <div>
+                <h2>Тексти на сторінці</h2>
+                <p class="adm-hint">Решта сторінки збирається сама — з лікарів, послуг, новин і «Налаштувань сайту».</p>
+              </div>
+              <div class="adm-field">
+                <label for="head_title">Заголовок</label>
+                <input class="adm-input" id="head_title" name="head_title" value={head.title} required maxlength="120" />
+              </div>
+              {(['lead', 'note', 'extra'] as const).filter((k) => headSpec.labels[k]).map((k) => (
+                <div class="adm-field">
+                  <label for={`head_${k}`}>{headSpec.labels[k]}</label>
+                  {k === 'extra'
+                    ? <input class="adm-input" id={`head_${k}`} name={`head_${k}`} value={head![k] ?? ''} maxlength="120" />
+                    : <textarea class="adm-textarea" id={`head_${k}`} name={`head_${k}`} maxlength="500" style="min-height:4.5rem">{head![k] ?? ''}</textarea>}
+                </div>
+              ))}
+              {/[{*\[]/.test(Object.values(headSpec.defaults).join(' ')) && (
+                <p class="adm-hint">
+                  Позначки в тексті: <code>{'{лікарів}'}</code> і <code>{'{послуг}'}</code> самі замінюються на кількість,
+                  <code>*текст*</code> виділяється кольором, посилання пишеться так: <code>[послуг](/services/)</code>.
+                </p>
+              )}
+            </section>
+          ) : (
+            <p class="adm-note adm-note--warn adm-note--block"><Icon name="info" size={18} />
+              <span>Це одна з основних сторінок сайту: її вигляд і зміст є частиною дизайну. Тут змінюється лише те, як її показують пошукові системи.</span></p>
+          )}
           <SeoFields seo={data.seo} description={data.seoDescription ?? ''} autoTitle={sys.title} autoH1="" autoDescription={sys.description}
             base={sys.path} plain />
         </>
@@ -182,7 +218,7 @@ const publicHref = sys ? sys.path : entry && v?.key === 'published' ? `/${entry.
     </form>
 
     {sys
-      ? <EntryRail form="page" status="published" updatedAt={entry!.updatedAt} history={history} what={isHome || isAbout ? 'сторінку' : 'налаштування'} fixed />
+      ? <EntryRail form="page" status="published" updatedAt={entry!.updatedAt} history={history} what={isHome || isAbout || headSpec ? 'сторінку' : 'налаштування'} fixed />
       : <EntryRail form="page" status={status} updatedAt={entry?.updatedAt ?? new Date()} history={history} what="сторінку"
           allowDraft schedule={dateToKyivInput(publishAt)}
           previewHref={entry ? `/admin/preview/pages/${entry.id}/` : undefined}

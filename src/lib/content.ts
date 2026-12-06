@@ -7,6 +7,7 @@ import type { ImageMetadata } from 'astro';
 import { SERVICES, type ServiceMeta } from '@/data/services';
 import { DEFAULT_HOME, type HomeContent } from '@/data/home';
 import { DEFAULT_ABOUT, type AboutContent } from '@/data/about';
+import { HEADS, type PageHead } from '@/data/heads';
 import { PHONES } from '@/data/site';
 import { DOCTOR_GROUPS, type DoctorGroupId } from '@/data/doctors';
 
@@ -150,8 +151,9 @@ export interface ContentState {
   promos: Promo[];
   home: HomeContent;
   about: AboutContent;
+  heads: Record<string, Partial<PageHead>>;
 }
-let state: ContentState = { booking: DEFAULT_BOOKING, pages: [], seo: {}, doctorAliases: {}, services: {}, doctors: [], news: [], promos: [], home: DEFAULT_HOME, about: DEFAULT_ABOUT };
+let state: ContentState = { booking: DEFAULT_BOOKING, pages: [], seo: {}, doctorAliases: {}, services: {}, doctors: [], news: [], promos: [], home: DEFAULT_HOME, about: DEFAULT_ABOUT, heads: {} };
 let doctorCache: Doctor[] | null = null;
 let newsCache: NewsItem[] | null = null;
 
@@ -302,6 +304,8 @@ export function getNews(): NewsItem[] {
 // ——— Home page ———
 export const getHome = (): HomeContent => state.home;
 export const getAbout = (): AboutContent => state.about;
+/** Heading texts of a built-in list page: what the editor saved over the defaults. */
+export const getHead = (path: string): PageHead => ({ ...HEADS[path]?.defaults, ...state.heads[path] } as PageHead);
 /** Photo of a home section: "site/file.jpg" for the ones shipped with the site, a bare name for uploads. */
 export function homeImage(value: string | null | undefined) {
   if (!value) return undefined;
@@ -311,6 +315,8 @@ export function homeImage(value: string | null | undefined) {
 /** Values for the {…} marks in home page texts. */
 export const homeVars = () => ({
   'лікарів': getDoctors().length,
+  'спеціалістів': pluralUk(getDoctors().length, ['спеціаліст', 'спеціалісти', 'спеціалістів']),
+  'послуг': SERVICES.length,
   'напрямів': SERVICES.filter((s) => s.category !== 'support').length,
   'телефон': PHONES.main.display,
 });

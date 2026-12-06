@@ -7,6 +7,11 @@ import { CATEGORIES, SERVICES, servicesIn, serviceUrl } from '@/data/services';
 import { locationById, PHONES } from '@/data/site';
 import { normalize } from '@/lib/search';
 import { doctorsFor } from '@/lib/content';
+import { getHead, homeVars } from '@/lib/content';
+import { rich } from '@/lib/rich';
+
+const head = getHead('/services/');
+const vars = homeVars();
 
 const crumbs = [
   { name: 'Головна', href: '/' },
@@ -23,11 +28,8 @@ const crumbs = [
       <Breadcrumbs items={crumbs} />
       <div class="cat-hero__grid">
         <div>
-          <h1>Послуги та напрями</h1>
-          <p class="lead cat-hero__lead">
-            {SERVICES.length} напрямів — від МРТ і аналізів до операцій на хребті та дитячих спеціалістів.
-            Знайдіть послугу за назвою або оберіть категорію.
-          </p>
+          <h1 set:html={rich(head.title, vars)} />
+          {head.lead && <p class="lead cat-hero__lead" set:html={rich(head.lead, vars)} />}
         </div>
         <a href="#guide" class="cat-hero__guide">
           <Icon name="stethoscope" size={22} />

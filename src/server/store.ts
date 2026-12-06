@@ -14,6 +14,7 @@ import { DEFAULT_BOOKING, getImage, setContent, type BookingSettings, type Conte
 import { FOOTER_LINKS, MAIN_NAV, type NavItem } from '@/data/navigation';
 import { mergeHome, type HomeContent } from '@/data/home';
 import { mergeAbout, type AboutContent } from '@/data/about';
+import type { PageHead } from '@/data/heads';
 import { SERVICES, SERVICE_ALIASES, type ServiceMeta } from '@/data/services';
 import { DOCTOR_GROUPS, type DoctorGroupId } from '@/data/doctors';
 import { applySite, mergeSite, type SiteSettings } from './site-settings';
@@ -90,10 +91,12 @@ async function load() {
   const pages: PageContent[] = [];
   let home = mergeHome();
   let about = mergeAbout();
+  const heads: Record<string, Partial<PageHead>> = {};
   const footer: NavItem[] = [];
   for (const r of rows.filter((x) => x.type === 'page').sort((a, b) => a.id - b.id)) {
     const d = r.data as { system?: string; seo?: SeoData; seoDescription?: string; summary?: string; inFooter?: boolean } & Partial<PageContent>;
     if (d.system) {
+      if ((d as { head?: object }).head) heads[d.system] = (d as { head: Partial<PageHead> }).head;
       if (d.system === '/') home = mergeHome((d as { home?: Partial<HomeContent> }).home);
       if (d.system === '/about/') about = mergeAbout((d as { about?: Partial<AboutContent> }).about);
       seo[d.system] = { ...d.seo, ...(d.seoDescription ? { description: d.seoDescription } : {}) };
@@ -116,6 +119,7 @@ async function load() {
     pages,
     home,
     about,
+    heads,
     booking: { ...DEFAULT_BOOKING, ...(setting('booking') as Partial<BookingSettings> | undefined) },
     seo,
     doctorAliases: aliases.doctor,

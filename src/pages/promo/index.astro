@@ -4,6 +4,11 @@ import Breadcrumbs from '@/components/navigation/Breadcrumbs.astro';
 import { Image } from 'astro:assets';
 import Icon from '@/components/ui/Icon.astro';
 import { formatPromoEnd, getEndedPromos, getPromos, promoUrl } from '@/lib/content';
+import { getHead, homeVars } from '@/lib/content';
+import { rich } from '@/lib/rich';
+
+const head = getHead('/promo/');
+const vars = homeVars();
 
 const promos = getPromos();
 const ended = getEndedPromos();
@@ -20,12 +25,12 @@ const crumbs = [
   <div class="container promos">
     <Breadcrumbs items={crumbs} />
     <header class="promos__head">
-      <h1>Акції</h1>
-      <p class="lead">Чинні спеціальні пропозиції центру. Умови кожної акції — на її сторінці.</p>
+      <h1 set:html={rich(head.title, vars)} />
+      {head.lead && <p class="lead" set:html={rich(head.lead, vars)} />}
     </header>
 
     {promos.length === 0 ? (
-      <p class="promos__empty">Зараз чинних акцій немає. Актуальні ціни — на сторінках <a href="/services/">послуг</a>.</p>
+      <p class="promos__empty" set:html={rich(head.note ?? '', vars)} />
     ) : (
       <ul role="list" class="promos__list">
         {promos.map((p) => (

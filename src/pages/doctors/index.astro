@@ -3,10 +3,15 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import Breadcrumbs from '@/components/navigation/Breadcrumbs.astro';
 import Icon from '@/components/ui/Icon.astro';
 import DoctorCard from '@/components/cards/DoctorCard.astro';
-import { getDoctors, pluralUk } from '@/lib/content';
+import { getDoctors } from '@/lib/content';
 import { DOCTOR_GROUPS } from '@/data/doctors';
 import { normalize } from '@/lib/search';
 import { serviceBySlug } from '@/data/services';
+import { getHead, homeVars } from '@/lib/content';
+import { rich } from '@/lib/rich';
+
+const head = getHead('/doctors/');
+const vars = homeVars();
 
 const doctors = getDoctors();
 const groups = DOCTOR_GROUPS.map((g) => ({ ...g, count: doctors.filter((d) => d.group === g.id).length })).filter((g) => g.count);
@@ -24,11 +29,8 @@ const crumbs = [
     <div class="container">
       <Breadcrumbs items={crumbs} />
       <div class="dr-hero__grid">
-        <h1>Лікарі центру</h1>
-        <p class="lead">
-          {doctors.length} {pluralUk(doctors.length, ['спеціаліст', 'спеціалісти', 'спеціалістів'])} — від нейрохірургів і кардіохірурга до педіатра та логопеда.
-          Оберіть напрям або знайдіть лікаря за прізвищем.
-        </p>
+        <h1 set:html={rich(head.title, vars)} />
+        {head.lead && <p class="lead" set:html={rich(head.lead, vars)} />}
       </div>
     </div>
   </header>
