@@ -4,6 +4,36 @@ import { ensureContent, findRedirect } from '@/server/store';
 import { cachedImage } from '@/server/image-cache';
 import { renderUpload } from '@/server/uploads';
 import { INDEXING } from '@/data/site';
+import { brotliCompress, constants, gzip } from 'node:zlib';
+import { promisify } from 'node:util';
+
+const brotli = promisify(brotliCompress);
+const gz = promisify(gzip);
+const COMPRESSIBLE = /^(text\/|application\/(json|xml|manifest\+json)|image\/svg\+xml)/;
+
+/**
+ * Pages carry their styles and icons inline, so the HTML is large (≈270 KB for the home page)
+ * and shrinks about six times when compressed. Done here so it does not depend on the hosting proxy;
+ * a proxy that compresses on its own leaves an already encoded response alone.
+ */
+async function compressed(request: Request, response: Response): Promise<Response> {
+  const accepts = request.headers.get('accept-encoding') ?? '';
+  const type = response.headers.get('content-type') ?? '';
+  if (response.status !== 200 || !response.body || request.method !== 'GET') return response;
+  if (response.headers.has('content-encoding') || !COMPRESSIBLE.test(type)) return response;
+  const encoding = /\bbr\b/.test(accepts) ? 'br' : /\bgzip\b/.test(accepts) ? 'gzip' : null;
+  if (!encoding) return response;
+  const raw = Buffer.from(await response.arrayBuffer());
+  const headers = new Headers(response.headers);
+  headers.append('Vary', 'Accept-Encoding');
+  if (raw.length < 1024) return new Response(raw, { status: 200, headers });
+  const body = encoding === 'br'
+    ? await brotli(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 5, [constants.BROTLI_PARAM_SIZE_HINT]: raw.length } })
+    : await gz(raw);
+  headers.set('Content-Encoding', encoding);
+  headers.set('Content-Length', String(body.length));
+  return new Response(new Uint8Array(body), { status: 200, headers });
+}
 
 const LOGIN = '/admin/login/';
 
@@ -44,5 +74,5 @@ export const onRequest = defineMiddleware(async (context, next) => {
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   // Demo / staging: keep the whole site out of search engines (SITE_INDEXING=true switches it on).
   if (!INDEXING) response.headers.set('X-Robots-Tag', 'noindex, nofollow');
-  return response;
+  return compressed(context.request, response);
 });
