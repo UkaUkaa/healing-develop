@@ -6,16 +6,14 @@ import Icon from '@/components/ui/Icon.astro';
 import Blocks from '@/components/ui/Blocks.astro';
 import BookButton from '@/components/ui/BookButton.astro';
 import NewsCard from '@/components/cards/NewsCard.astro';
-import { getNews, newsUrl, formatPublished, truncate, blocksToText, getDoctors, doctorUrl, prettySpecialty, type NewsItem } from '@/lib/content';
+import { getNews, newsUrl, formatPublished, truncate, blocksToText, getDoctors, doctorUrl, prettySpecialty } from '@/lib/content';
 import { serviceBySlug, serviceUrl } from '@/data/services';
 import { articleSchema } from '@/lib/schema';
 
-export function getStaticPaths() {
-  return getNews().map((item) => ({ params: { slug: item.slug }, props: { item } }));
-}
-interface Props { item: NewsItem }
-const { item: n } = Astro.props;
 const all = getNews();
+// Astro.locals.preview is set by /admin/preview/… for a signed-in editor looking at an unpublished item.
+const n = Astro.locals.preview?.news ?? all.find((x) => x.slug === Astro.params.slug);
+if (!n) return new Response(null, { status: 404 });
 const related = all.filter((x) => x.slug !== n.slug && x.category.id === n.category.id).slice(0, 3);
 const more = related.length ? related : all.filter((x) => x.slug !== n.slug).slice(0, 3);
 
@@ -97,7 +95,7 @@ const crumbs = [
             </ul>
           </div>
         )}
-        <p class="art__source">Матеріал опубліковано на сайті центру: <a href={n.source} target="_blank" rel="noopener">healing.zt.ua</a></p>
+        {n.source && <p class="art__source">Матеріал опубліковано на сайті центру: <a href={n.source} target="_blank" rel="noopener">healing.zt.ua</a></p>}
       </aside>
     </div>
   </article>

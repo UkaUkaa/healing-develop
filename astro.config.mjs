@@ -1,8 +1,7 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
-import sitemap from '@astrojs/sitemap';
+import node from '@astrojs/node';
 import { loadEnv } from 'vite';
-import { htaccess } from './integrations/htaccess.mjs';
 
 const env = loadEnv(process.env.NODE_ENV ?? 'production', process.cwd(), '');
 
@@ -13,7 +12,9 @@ const INDEXING = env.SITE_INDEXING === 'true';
 
 export default defineConfig({
   site: SITE_URL,
-  output: 'static',
+  // Every page is rendered by Node on request, from the content in the database (see src/server/store.ts).
+  output: 'server',
+  adapter: node({ mode: 'standalone' }),
   trailingSlash: 'always',
   build: {
     format: 'directory',
@@ -33,10 +34,4 @@ export default defineConfig({
       __SITE_INDEXING__: JSON.stringify(INDEXING),
     },
   },
-  integrations: [
-    sitemap({
-      filter: (page) => !/\/(404|appointment)\/?$/.test(page),
-    }),
-    htaccess({ indexing: INDEXING }),
-  ],
 });

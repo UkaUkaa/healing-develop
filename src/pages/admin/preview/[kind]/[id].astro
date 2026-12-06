@@ -1,0 +1,23 @@
+---
+/**
+ * Shows a saved but unpublished news item or promo exactly as the public page will render it.
+ * Lives under /admin, so only a signed-in user can open it.
+ */
+import { getEntry } from '@/server/entries';
+import { isKind, KINDS } from '@/server/kinds';
+import { ensureContent, toPromo } from '@/server/store';
+import { toNewsItem, type NewsContent } from '@/lib/content';
+
+export const prerender = false;
+
+const kind = Astro.params.kind;
+if (!isKind(kind)) return Astro.redirect('/admin/');
+const entry = await getEntry(KINDS[kind].type, Number(Astro.params.id));
+if (!entry) return Astro.redirect(`/admin/${kind}/`);
+
+await ensureContent();
+Astro.locals.preview = kind === 'news'
+  ? { news: toNewsItem(entry.slug, { ...entry.data, title: entry.title } as NewsContent) }
+  : { promo: toPromo(entry) };
+return Astro.rewrite(`${KINDS[kind].publicBase}${entry.slug}/`);
+---

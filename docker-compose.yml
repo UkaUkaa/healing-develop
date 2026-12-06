@@ -1,0 +1,16 @@
+# Local development database only (production uses the MySQL database from the hosting panel).
+services:
+  db:
+    image: mariadb:11.4  # Hostinger databases are MariaDB
+    ports:
+      - "127.0.0.1:3307:3306"
+    environment:
+      MARIADB_DATABASE: healing
+      MARIADB_USER: healing
+      MARIADB_PASSWORD: healing-dev
+      MARIADB_ROOT_PASSWORD: healing-dev-root
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - healing-db:/var/lib/mysql
+volumes:
+  healing-db:

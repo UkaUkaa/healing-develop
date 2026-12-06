@@ -11,18 +11,14 @@ import PriceList from '@/components/ui/PriceList.astro';
 import DoctorCard from '@/components/cards/DoctorCard.astro';
 import ContentSections from '@/components/sections/ContentSections.astro';
 import BookingSection from '@/components/sections/BookingSection.astro';
-import { getServices, doctorsFor, getImage, blocksToText, truncate, doctorUrl, prettySpecialty, pluralUk, type Service } from '@/lib/content';
+import { getService, doctorsFor, getImage, blocksToText, truncate, doctorUrl, prettySpecialty, pluralUk } from '@/lib/content';
 import { groupSections, tocLabel } from '@/lib/sections';
 import { categoryById, serviceBySlug, serviceUrl } from '@/data/services';
 import { LOCATIONS, PHONES, SITE, mapsDirections } from '@/data/site';
 import { faqSchema, serviceSchema } from '@/lib/schema';
 
-export function getStaticPaths() {
-  return getServices().map((service) => ({ params: { slug: service.slug }, props: { service } }));
-}
-
-interface Props { service: Service }
-const { service: s } = Astro.props;
+const s = getService(Astro.params.slug ?? '');
+if (!s) return new Response(null, { status: 404 });
 const c = s.content;
 const site = Astro.site!;
 const cat = categoryById(s.category);

@@ -2,7 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const DIST = path.resolve('dist');
+// With the Node adapter the prerendered pages live in dist/client (dist/server is the admin panel runtime).
+const DIST = fs.existsSync(path.resolve('dist/client')) ? path.resolve('dist/client') : path.resolve('dist');
 const files = [];
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => {
   const p = path.join(d, e.name);

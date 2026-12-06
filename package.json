@@ -5,20 +5,34 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
-    "build": "astro check && astro build && node scripts/check-links.mjs",
+    "build": "astro check && astro build",
     "build:fast": "astro build",
     "preview": "astro preview",
     "check": "astro check",
-    "check:links": "node scripts/check-links.mjs"
+    "check:links": "node scripts/check-links.mjs",
+    "start": "node ./dist/server/entry.mjs",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "admin:create": "tsx scripts/create-admin.ts",
+    "content:import": "tsx scripts/import-content.ts"
   },
   "dependencies": {
-    "@astrojs/sitemap": "^3.7.4",
+    "@astrojs/node": "^11.1.15",
     "@fontsource-variable/onest": "^5.3.1",
     "@fontsource-variable/source-serif-4": "^5.3.1",
-    "astro": "^7.4.5"
+    "@tiptap/core": "^3.35.1",
+    "@tiptap/starter-kit": "^3.35.1",
+    "astro": "^7.4.5",
+    "drizzle-orm": "^0.45.4",
+    "mysql2": "^3.26.1"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.15",
     "typescript": "^6.0.3"
+  },
+  "engines": {
+    "node": ">=22.23"
   }
 }

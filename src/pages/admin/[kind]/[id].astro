@@ -1,0 +1,192 @@
+---
+import AdminLayout from '@/components/admin/AdminLayout.astro';
+import BodyEditor from '@/components/admin/BodyEditor.astro';
+import EntryRail from '@/components/admin/EntryRail.astro';
+import Icon from '@/components/ui/Icon.astro';
+import { createEntry, deleteEntry, getEntry, listEntries, listRevisions, restoreFromForm, saveEntry } from '@/server/entries';
+import { dateToKyivInput, kyivInputToDate, str, visibility } from '@/server/admin';
+import { fromFlat, readFlat, toFlat } from '@/server/body';
+import { isKind, KINDS } from '@/server/kinds';
+import { STATUSES, type Status } from '@/server/db';
+import { NEWS_CATEGORIES, type Block, type Section } from '@/lib/content';
+
+export const prerender = false;
+
+const kind = Astro.params.kind;
+if (!isKind(kind)) return Astro.redirect('/admin/');
+const k = KINDS[kind];
+const isNews = kind === 'news';
+const list = `/admin/${kind}/`;
+
+const user = Astro.locals.user!;
+const isNew = Astro.params.id === 'new';
+let entry = isNew ? undefined : await getEntry(k.type, Number(Astro.params.id));
+if (!isNew && !entry) return Astro.redirect(list);
+
+type Data = {
+  intro?: Block[]; sections?: Section[]; seoDescription?: string;
+  published?: string; categoryId?: string;      // news
+  summary?: string; service?: string;            // promo
+  [key: string]: unknown;
+};
+
+let error = '';
+let data = (entry?.data ?? {}) as Data;
+let title = entry?.title ?? '';
+let status: Status = entry?.status ?? 'draft';
+let publishAt = entry?.publishAt ?? null;
+let expiresAt = entry?.expiresAt ?? null;
+let blocks = toFlat(data);
+const today = dateToKyivInput(new Date(), false);
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = form.get('_action');
+  if (entry && action === 'restore') {
+    const ok = await restoreFromForm(entry, form, user.id);
+    return Astro.redirect(`${list}${entry.id}/?${ok ? 'restored' : 'missing'}=1`);
+  }
+  if (entry && action === 'delete') {
+    await deleteEntry(entry);
+    return Astro.redirect(`${list}?deleted=1`);
+  }
+
+  title = str(form, 'title', 200);
+  const rawStatus = str(form, 'status', 16) as Status;
+  status = STATUSES.includes(rawStatus) ? rawStatus : status;
+  publishAt = kyivInputToDate(str(form, 'publishAt', 20));
+  const read = readFlat(String(form.get('body') ?? ''));
+  if (read) blocks = read;
+
+  const common = { ...data, ...fromFlat(blocks), seoDescription: str(form, 'seoDescription', 300) };
+  if (isNews) {
+    const published = str(form, 'published', 10);
+    const categoryId = str(form, 'categoryId', 32);
+    data = {
+      source: '', sourceDateLabel: '', order: 0, cover: null, faq: [], prices: [],
+      ...common,
+      published: /^\d{4}(-\d{2}(-\d{2})?)?$/.test(published) ? published : today,
+      categoryId: NEWS_CATEGORIES.some((c) => c.id === categoryId) ? categoryId : NEWS_CATEGORIES.at(-1)!.id,
+    };
+  } else {
+    // "Діє до" is a day: the promo runs until the end of that day in Kyiv.
+    const until = str(form, 'expiresOn', 10);
+    expiresAt = until ? kyivInputToDate(`${until}T23:59`) : null;
+    const { service: _s, ...rest } = common;
+    const service = str(form, 'service', 160);
+    data = { faq: [], prices: [], ...rest, summary: str(form, 'summary', 400), ...(service ? { service } : {}) };
+  }
+
+  if (!read) error = 'Не вдалося прочитати текст, тому нічого не збережено. Оновіть сторінку й спробуйте ще раз.';
+  else if (title.length < 3) error = 'Вкажіть заголовок.';
+  else if (!isNews && !data.summary) error = 'Додайте короткий опис акції — його видно у списку акцій.';
+  else if (!isNews && status === 'published' && expiresAt && expiresAt <= new Date()) error = 'Дата завершення вже минула. Вкажіть майбутню дату або залиште поле порожнім.';
+  else {
+    const created = !entry;
+    entry ??= await createEntry(k.type, title, user.id);
+    await saveEntry(entry, { title, status, data, links: [], publishAt, expiresAt }, user.id, created ? 'Створено' : '');
+    return Astro.redirect(`${list}${entry.id}/?${created ? 'created' : 'saved'}=1`);
+  }
+}
+
+const history = entry ? await listRevisions(entry.id, 8) : [];
+const services = isNews ? [] : await listEntries('service');
+const q = Astro.url.searchParams;
+const v = entry ? visibility({ status: entry.status, publishAt: entry.publishAt, expiresAt: entry.expiresAt }) : null;
+const notice = q.has('created') ? `Створено. ${v?.key === 'published' ? 'Уже на сайті.' : v?.key === 'scheduled' ? `${v.label}.` : 'Поки що це чернетка — на сайті її не видно.'}`
+  : q.has('saved') ? `Зміни збережено. ${v?.key === 'published' ? 'На сайті вже нова версія.' : v?.key === 'scheduled' ? `${v.label}.` : v?.key === 'ended' ? 'Акція завершилась і на сайті не показується.' : 'На сайті не показується.'}`
+  : q.has('restored') ? 'Попередню версію відновлено.' : undefined;
+if (q.has('missing')) error = 'Цю версію не знайдено. Оновіть сторінку й спробуйте ще раз.';
+---
+<AdminLayout title={isNew ? k.fresh : title} section={k.section} back={{ href: list, label: k.all }} notice={notice} error={error || undefined}>
+  {entry && v?.key === 'published' && (
+    <a slot="actions" class="adm-btn adm-btn--quiet" href={`${k.publicBase}${entry.slug}/`} target="_blank" rel="noopener">
+      <Icon name="eye" size={18} /> Сторінка на сайті
+    </a>
+  )}
+
+  <div class="adm-edit">
+    <form method="post" id="post" class="adm-fields">
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div class="adm-field">
+          <label for="title">Заголовок</label>
+          <input class="adm-input" id="title" name="title" value={title} required maxlength="200" autofocus={isNew} />
+        </div>
+
+        {isNews ? (
+          <div class="adm-row">
+            <div class="adm-field">
+              <label for="published">Дата</label>
+              <input class="adm-input" id="published" name="published" type="date" value={/^\d{4}-\d{2}-\d{2}$/.test(data.published ?? '') ? data.published : data.published ? `${data.published}${data.published.length === 4 ? '-01-01' : '-01'}` : today} />
+              <span class="adm-hint">Показується біля заголовка; новіші новини стоять вище.</span>
+            </div>
+            <div class="adm-field">
+              <label for="categoryId">Рубрика</label>
+              <select class="adm-select" id="categoryId" name="categoryId">
+                {NEWS_CATEGORIES.map((c) => <option value={c.id} selected={c.id === (data.categoryId ?? (isNew ? 'health' : undefined))}>{c.title}</option>)}
+              </select>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div class="adm-field">
+              <label for="summary">Коротко про акцію</label>
+              <textarea class="adm-textarea" id="summary" name="summary" maxlength="400" style="min-height:5.5rem" required>{data.summary ?? ''}</textarea>
+              <span class="adm-hint">Одне-два речення: що пропонуємо і кому. Видно у списку акцій і під заголовком.</span>
+            </div>
+            <div class="adm-row">
+              <div class="adm-field">
+                <label for="expiresOn">Діє до (включно)</label>
+                <input class="adm-input" id="expiresOn" name="expiresOn" type="date" value={dateToKyivInput(expiresAt, false)} min={today} />
+                <span class="adm-hint">Наступного дня акція сама зникне з сайту. Порожньо — без терміну.</span>
+              </div>
+              <div class="adm-field">
+                <label for="service">Послуга</label>
+                <select class="adm-select" id="service" name="service">
+                  <option value="">Не прив’язувати</option>
+                  {services.map((s) => <option value={s.slug} selected={s.slug === data.service}>{s.title}</option>)}
+                </select>
+                <span class="adm-hint">На сторінці акції з’явиться кнопка запису на цю послугу.</span>
+              </div>
+            </div>
+          </>
+        )}
+
+        <BodyEditor name="body" blocks={blocks} label={isNews ? 'Текст новини' : 'Умови та подробиці'}
+          hint="Текст можна вставити з Word або іншого сайту — зайве оформлення зникне саме." />
+      </section>
+
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div>
+          <h2>Для пошукових систем</h2>
+          <p class="adm-hint">Опис, який Google показує під назвою сторінки.</p>
+        </div>
+        <div class="adm-field">
+          <label for="seoDescription">Опис сторінки</label>
+          <textarea class="adm-textarea" id="seoDescription" name="seoDescription" maxlength="300" style="min-height:5rem">{data.seoDescription ?? ''}</textarea>
+          <span class="adm-hint">Найкраще — до 160 символів. Якщо порожньо, береться початок тексту.</span>
+        </div>
+        {entry && (
+          <div class="adm-field">
+            <label for="slug">Адреса сторінки</label>
+            <input class="adm-input" id="slug" value={`${k.publicBase}${entry.slug}/`} readonly />
+          </div>
+        )}
+      </section>
+    </form>
+
+    <EntryRail form="post" status={status} updatedAt={entry?.updatedAt ?? new Date()} history={history} what={k.one}
+      allowDraft schedule={dateToKyivInput(publishAt)}
+      previewHref={entry ? `/admin/preview/${kind}/${entry.id}/` : undefined}
+      deleteQuestion={entry ? `Видалити ${k.one} «${title}» назавжди? Повернути її буде неможливо.` : undefined} />
+  </div>
+</AdminLayout>
+
+<script>
+  // Leaving with unsaved text asks first.
+  const form = document.querySelector<HTMLFormElement>('#post')!;
+  let dirty = false;
+  form.addEventListener('input', () => { dirty = true; });
+  form.addEventListener('submit', () => { dirty = false; });
+  window.addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
+</script>

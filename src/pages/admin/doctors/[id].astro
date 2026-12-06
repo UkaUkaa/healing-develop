@@ -1,0 +1,171 @@
+---
+import { Image } from 'astro:assets';
+import AdminLayout from '@/components/admin/AdminLayout.astro';
+import EntryRail from '@/components/admin/EntryRail.astro';
+import Icon from '@/components/ui/Icon.astro';
+import { getEntry, getLinks, listEntries, listRevisions, restoreFromForm, saveEntry } from '@/server/entries';
+import { ints, pluralUk, str } from '@/server/admin';
+import { STATUSES, type Status } from '@/server/db';
+import { getImage } from '@/lib/content';
+import { DOCTOR_GROUPS } from '@/data/doctors';
+import { CATEGORIES } from '@/data/services';
+
+export const prerender = false;
+
+interface DoctorData {
+  specialty?: string;
+  photo?: string | null;
+  group?: string;
+  summary?: string;
+  seoDescription?: string;
+  experience?: { years: number; over: boolean; label: string } | null;
+  [key: string]: unknown;
+}
+
+const user = Astro.locals.user!;
+const entry = await getEntry('doctor', Number(Astro.params.id));
+if (!entry) return Astro.redirect('/admin/doctors/');
+const self = `/admin/doctors/${entry.id}/`;
+
+let error = '';
+let data = entry.data as DoctorData;
+let title = entry.title;
+let status: Status = entry.status;
+let links = await getLinks(entry);
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  if (form.get('_action') === 'restore') {
+    const ok = await restoreFromForm(entry, form, user.id);
+    return Astro.redirect(`${self}?${ok ? 'restored' : 'missing'}=1`);
+  }
+
+  title = str(form, 'title', 160);
+  const specialty = str(form, 'specialty', 160);
+  const group = str(form, 'group', 32);
+  const rawStatus = str(form, 'status', 16) as Status;
+  status = STATUSES.includes(rawStatus) ? rawStatus : entry.status;
+  links = ints(form, 'services');
+
+  const yearsRaw = str(form, 'years', 3);
+  const years = Number(yearsRaw);
+  const over = form.get('over') === 'on';
+  const experience = yearsRaw && Number.isInteger(years) && years > 0 && years < 80
+    ? { years, over, label: `${over ? 'Понад ' : ''}${years} ${pluralUk(years, ['рік', 'роки', 'років'])} досвіду` }
+    : null;
+
+  data = {
+    ...data,
+    specialty,
+    group: DOCTOR_GROUPS.some((g) => g.id === group) ? group : 'other',
+    summary: str(form, 'summary', 1200),
+    seoDescription: str(form, 'seoDescription', 300),
+    experience,
+  };
+
+  if (title.length < 3) error = 'Вкажіть прізвище та ім’я лікаря.';
+  else if (!specialty) error = 'Вкажіть спеціальність лікаря.';
+  else {
+    await saveEntry(entry, { title, status, data, links }, user.id);
+    return Astro.redirect(`${self}?saved=1`);
+  }
+}
+
+const [services, history] = await Promise.all([listEntries('service'), listRevisions(entry.id, 8)]);
+const photo = getImage('doctors', data.photo);
+const initials = title.split(' ').slice(0, 2).map((p) => p[0]).join('');
+const q = Astro.url.searchParams;
+const notice = q.has('saved') ? 'Зміни збережено.' : q.has('restored') ? 'Попередню версію відновлено.' : undefined;
+if (q.has('missing')) error = 'Цю версію не знайдено. Оновіть сторінку й спробуйте ще раз.';
+---
+<AdminLayout title={title} section="doctors" back={{ href: '/admin/doctors/', label: 'Усі лікарі' }} notice={notice} error={error || undefined}>
+  <a slot="actions" class="adm-btn adm-btn--quiet" href={`/doctors/${entry.slug}/`} target="_blank" rel="noopener">
+    <Icon name="eye" size={18} /> Сторінка на сайті
+  </a>
+
+  <div class="adm-edit">
+    <form method="post" id="doctor" class="adm-fields">
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div class="adm-profile">
+          {photo
+            ? <Image src={photo} alt="" width={160} height={160} style="object-fit:cover;object-position:top" />
+            : <span class="adm-avatar" aria-hidden="true">{initials}</span>}
+          <p class="adm-hint">{photo ? 'Заміна фото з’явиться на наступному етапі.' : 'Фото ще немає. Завантаження з’явиться на наступному етапі.'}</p>
+        </div>
+        <div class="adm-field">
+          <label for="title">Прізвище, ім’я, по батькові</label>
+          <input class="adm-input" id="title" name="title" value={title} required maxlength="160" />
+        </div>
+        <div class="adm-row">
+          <div class="adm-field">
+            <label for="specialty">Спеціальність</label>
+            <input class="adm-input" id="specialty" name="specialty" value={data.specialty ?? ''} required maxlength="160" />
+          </div>
+          <div class="adm-field">
+            <label for="group">Напрям</label>
+            <select class="adm-select" id="group" name="group">
+              {DOCTOR_GROUPS.map((g) => <option value={g.id} selected={g.id === (data.group ?? 'other')}>{g.title}</option>)}
+            </select>
+            <span class="adm-hint">За напрямом лікаря знаходять у фільтрі на сторінці «Лікарі».</span>
+          </div>
+        </div>
+        <div class="adm-row">
+          <div class="adm-field">
+            <label for="years">Досвід, років</label>
+            <input class="adm-input" id="years" name="years" type="number" min="1" max="79" inputmode="numeric" value={data.experience?.years ?? ''} />
+            <span class="adm-hint">Залиште порожнім, якщо не вказуємо.</span>
+          </div>
+          <label class="adm-check" style="align-self:center">
+            <input type="checkbox" name="over" checked={data.experience?.over ?? false} />
+            <span>Писати «понад» <span class="adm-hint">(наприклад, «Понад 15 років досвіду»)</span></span>
+          </label>
+        </div>
+        <div class="adm-field">
+          <label for="summary">Коротко про лікаря</label>
+          <textarea class="adm-textarea" id="summary" name="summary" maxlength="1200">{data.summary ?? ''}</textarea>
+          <span class="adm-hint">Два-три речення під прізвищем на сторінці лікаря та в картках.</span>
+        </div>
+      </section>
+
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div>
+          <h2>Послуги, у яких приймає</h2>
+          <p class="adm-hint">Лікар з’явиться на сторінках позначених послуг, а послуги — у його профілі.</p>
+        </div>
+        <div class="adm-services">
+          {CATEGORIES.map((c) => {
+            const items = services.filter((s) => (s.data as { category?: string }).category === c.id);
+            return items.length > 0 && (
+              <div>
+                <h3>{c.title}</h3>
+                <ul>
+                  {items.map((s) => (
+                    <li><label class="adm-check"><input type="checkbox" name="services" value={s.id} checked={links.includes(s.id)} /> <span>{s.title}</span></label></li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div>
+          <h2>Для пошукових систем</h2>
+          <p class="adm-hint">Опис, який Google показує під назвою сторінки.</p>
+        </div>
+        <div class="adm-field">
+          <label for="seoDescription">Опис сторінки</label>
+          <textarea class="adm-textarea" id="seoDescription" name="seoDescription" maxlength="300" style="min-height:5rem">{data.seoDescription ?? ''}</textarea>
+          <span class="adm-hint">Найкраще — до 160 символів.</span>
+        </div>
+        <div class="adm-field">
+          <label for="slug">Адреса сторінки</label>
+          <input class="adm-input" id="slug" value={`/doctors/${entry.slug}/`} readonly />
+        </div>
+      </section>
+    </form>
+
+    <EntryRail form="doctor" status={status} updatedAt={entry.updatedAt} history={history} what="профіль" />
+  </div>
+</AdminLayout>

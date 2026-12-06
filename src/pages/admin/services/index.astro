@@ -1,0 +1,91 @@
+---
+import AdminLayout from '@/components/admin/AdminLayout.astro';
+import Icon from '@/components/ui/Icon.astro';
+import { listEntries } from '@/server/entries';
+import { pluralUk, STATUS_LABEL } from '@/server/admin';
+import { getDb, serviceDoctors } from '@/server/db';
+import { CATEGORIES } from '@/data/services';
+import type { PriceGroup } from '@/lib/content';
+
+export const prerender = false;
+
+interface ServiceData { category?: string; order?: number; summary?: string; content?: { prices?: PriceGroup[] } }
+
+const [all, links] = await Promise.all([listEntries('service'), getDb().select().from(serviceDoctors)]);
+const services = all
+  .map((e) => {
+    const data = e.data as ServiceData;
+    return {
+      ...e,
+      category: data.category ?? 'specialists',
+      order: data.order ?? 9999,
+      prices: (data.content?.prices ?? []).reduce((n, g) => n + g.items.length, 0),
+      doctors: links.filter((l) => l.serviceId === e.id).length,
+    };
+  })
+  .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title, 'uk'));
+const hidden = services.filter((s) => s.status !== 'published').length;
+---
+<AdminLayout title="Послуги та ціни" section="services">
+  <p slot="lead">
+    {services.length} {pluralUk(services.length, ['послуга', 'послуги', 'послуг'])}{hidden > 0 && `, з них ${hidden} не на сайті`}.
+    Ціни редагуються всередині послуги й одразу оновлюються всюди на сайті.
+  </p>
+
+  <div class="adm-tools">
+    <label class="adm-search">
+      <Icon name="search" size={18} />
+      <input class="adm-input" type="search" id="q" placeholder="Пошук послуги" aria-label="Пошук послуги" autocomplete="off" />
+    </label>
+  </div>
+
+  {CATEGORIES.map((c) => {
+    const items = services.filter((s) => s.category === c.id);
+    return items.length > 0 && (
+      <section class="adm-group" data-group>
+        <h2 class="adm-h2">{c.title}</h2>
+        <div class="adm-panel">
+          <ul class="adm-list">
+            {items.map((s) => (
+              <li data-text={s.title.toLowerCase()}>
+                <a class="adm-item adm-item--plain" href={`/admin/services/${s.id}/`}>
+                  <span>
+                    <span class="adm-item__title" style="display:block">{s.title}</span>
+                    <span class="adm-item__sub" style="display:block">
+                      {s.prices > 0 ? `${s.prices} ${pluralUk(s.prices, ['ціна', 'ціни', 'цін'])}` : 'Цін немає'}
+                      {' — '}
+                      {s.doctors > 0 ? `${s.doctors} ${pluralUk(s.doctors, ['лікар', 'лікарі', 'лікарів'])}` : 'лікарів не вказано'}
+                    </span>
+                  </span>
+                  <span class:list={['adm-status', `adm-status--${s.status}`]}>{STATUS_LABEL[s.status]}</span>
+                  <span class="adm-item__go"><Icon name="chevron-right" size={18} /></span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    );
+  })}
+  <p class="adm-empty" id="empty" hidden>Такої послуги не знайдено. Спробуйте іншу назву.</p>
+</AdminLayout>
+
+<script>
+  const q = document.querySelector<HTMLInputElement>('#q')!;
+  const groups = [...document.querySelectorAll<HTMLElement>('[data-group]')];
+  const empty = document.querySelector<HTMLElement>('#empty')!;
+  q.addEventListener('input', () => {
+    const text = q.value.trim().toLowerCase();
+    let shown = 0;
+    for (const group of groups) {
+      let inGroup = 0;
+      for (const li of group.querySelectorAll<HTMLLIElement>('li')) {
+        li.hidden = Boolean(text) && !li.dataset.text!.includes(text);
+        if (!li.hidden) inGroup++;
+      }
+      group.hidden = inGroup === 0;
+      shown += inGroup;
+    }
+    empty.hidden = shown > 0;
+  });
+</script>

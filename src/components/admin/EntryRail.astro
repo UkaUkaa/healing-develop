@@ -1,0 +1,92 @@
+---
+/** Right column of every editor: where the page is shown, the save button and the change history. */
+import { formatWhen, STATUS_HINT, STATUS_LABEL } from '@/server/admin';
+import { STATUSES, type Status } from '@/server/db';
+
+interface Props {
+  /** id of the <form> the status and the save button belong to. */
+  form: string;
+  status: Status;
+  updatedAt: Date;
+  history: { id: number; createdAt: Date; note: string; author: string | null }[];
+  /** What gets restored, for the confirmation question ("профіль", "послугу"). */
+  what: string;
+  /** Offer "Чернетка" as a choice (news and promos). */
+  allowDraft?: boolean;
+  /** Show the "publish later" field; the value is Kyiv time for <input type="datetime-local">. */
+  schedule?: string;
+  /** Link that shows the saved state exactly as it will look on the site. */
+  previewHref?: string;
+  /** Show "Видалити" with this question in the confirmation. */
+  deleteQuestion?: string;
+}
+const { form, status, updatedAt, history, what, allowDraft = false, schedule, previewHref, deleteQuestion } = Astro.props;
+const isNew = history.length === 0;
+---
+<aside class="adm-edit__rail">
+  <section class="adm-panel adm-panel--pad adm-fields">
+    <fieldset class="adm-choice">
+      <legend>Де показувати</legend>
+      {STATUSES.filter((s) => allowDraft || s !== 'draft' || status === 'draft').map((s) => (
+        <label>
+          <input type="radio" name="status" value={s} checked={s === status} form={form} />
+          <b>{STATUS_LABEL[s]}</b>
+          <small>{STATUS_HINT[s]}</small>
+        </label>
+      ))}
+    </fieldset>
+    {schedule !== undefined && (
+      <div class="adm-field">
+        <label for="publishAt">Опублікувати пізніше</label>
+        <input class="adm-input" id="publishAt" name="publishAt" type="datetime-local" value={schedule} form={form} />
+        <span class="adm-hint">За київським часом. Працює зі станом «На сайті». Порожньо — показувати одразу.</span>
+      </div>
+    )}
+    <div class="adm-savebar">
+      <button class="adm-btn adm-btn--wide" type="submit" form={form}>{isNew ? 'Створити' : 'Зберегти зміни'}</button>
+      {previewHref && <a class="adm-btn adm-btn--quiet adm-btn--wide" href={previewHref} target="_blank" rel="noopener">Попередній перегляд</a>}
+      {!isNew && <span class="adm-hint">Остання зміна: {formatWhen(updatedAt)}{previewHref && '. Перегляд показує збережену версію.'}</span>}
+    </div>
+  </section>
+
+  {!isNew && <section class="adm-panel adm-panel--pad">
+    <h2>Історія змін</h2>
+    <ul class="adm-history" data-what={what}>
+      {history.map((h, i) => (
+        <li>
+          <b>{formatWhen(h.createdAt)}</b>
+          <small>{h.author ?? 'Система'}{h.note ? ` — ${h.note}` : ''}</small>
+          {i > 0 && (
+            <form method="post">
+              <input type="hidden" name="_action" value="restore" />
+              <input type="hidden" name="revision" value={h.id} />
+              <button class="adm-link" type="submit">Відновити</button>
+            </form>
+          )}
+        </li>
+      ))}
+    </ul>
+  </section>}
+
+  {deleteQuestion && (
+    <form method="post" class="adm-danger-zone" data-confirm={deleteQuestion}>
+      <input type="hidden" name="_action" value="delete" />
+      <button class="adm-link adm-link--danger" type="submit" style="justify-self:start">Видалити назавжди</button>
+      <span class="adm-hint">Разом з історією змін. Якщо сторінка ще може знадобитися — краще оберіть «Приховано».</span>
+    </form>
+  )}
+</aside>
+
+<script>
+  // Restoring replaces the current state — ask once before doing it.
+  for (const list of document.querySelectorAll<HTMLElement>('.adm-history')) {
+    for (const form of list.querySelectorAll('form')) {
+      form.addEventListener('submit', (e) => {
+        if (!confirm(`Повернути ${list.dataset.what} до цієї версії? Поточний стан залишиться в історії.`)) e.preventDefault();
+      });
+    }
+  }
+  for (const form of document.querySelectorAll<HTMLFormElement>('form[data-confirm]')) {
+    form.addEventListener('submit', (e) => { if (!confirm(form.dataset.confirm)) e.preventDefault(); });
+  }
+</script>

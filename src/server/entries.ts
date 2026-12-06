@@ -1,0 +1,164 @@
+/** Reading and saving entries. Every save writes a revision, so history and restore come for free. */
+import { and, asc, count, desc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { invalidateContent } from './store';
+import { formatWhen } from './admin';
+import { entries, getDb, revisions, serviceDoctors, users, type EntryType, type Snapshot, type Status } from './db';
+
+export type Entry = typeof entries.$inferSelect;
+
+export const listEntries = (type: EntryType) =>
+  getDb().select().from(entries).where(eq(entries.type, type)).orderBy(asc(entries.title));
+
+export async function getEntry(type: EntryType, id: number) {
+  if (!Number.isInteger(id)) return undefined;
+  const [row] = await getDb().select().from(entries).where(and(eq(entries.id, id), eq(entries.type, type))).limit(1);
+  return row;
+}
+
+export async function countByType() {
+  const rows = await getDb().select({ type: entries.type, n: count() }).from(entries).groupBy(entries.type);
+  return Object.fromEntries(rows.map((r) => [r.type, r.n])) as Partial<Record<EntryType, number>>;
+}
+
+/** Ids on the other side of the doctor ↔ service link. */
+export async function getLinks(entry: Pick<Entry, 'id' | 'type'>): Promise<number[]> {
+  const db = getDb();
+  if (entry.type === 'doctor') {
+    const rows = await db.select({ id: serviceDoctors.serviceId }).from(serviceDoctors).where(eq(serviceDoctors.doctorId, entry.id));
+    return rows.map((r) => r.id);
+  }
+  if (entry.type === 'service') {
+    const rows = await db.select({ id: serviceDoctors.doctorId }).from(serviceDoctors).where(eq(serviceDoctors.serviceId, entry.id));
+    return rows.map((r) => r.id);
+  }
+  return [];
+}
+
+export interface EntryChange {
+  title: string;
+  status: Status;
+  data: Record<string, unknown>;
+  links: number[];
+  /** Scheduled publication / end of a promo. Left out = keep what the entry has. */
+  publishAt?: Date | null;
+  expiresAt?: Date | null;
+}
+
+const iso = (d: Date | null) => (d ? d.toISOString() : null);
+
+export async function saveEntry(entry: Entry, change: EntryChange, userId: number | null, note = '') {
+  const now = new Date();
+  const publishAt = change.publishAt === undefined ? entry.publishAt : change.publishAt;
+  const expiresAt = change.expiresAt === undefined ? entry.expiresAt : change.expiresAt;
+  await getDb().transaction(async (tx) => {
+    await tx.update(entries)
+      .set({ title: change.title, status: change.status, data: change.data, publishAt, expiresAt, updatedAt: now, updatedBy: userId })
+      .where(eq(entries.id, entry.id));
+
+    if (entry.type === 'doctor' || entry.type === 'service') {
+      const mine = entry.type === 'doctor' ? serviceDoctors.doctorId : serviceDoctors.serviceId;
+      await tx.delete(serviceDoctors).where(eq(mine, entry.id));
+      const other: EntryType = entry.type === 'doctor' ? 'service' : 'doctor';
+      const valid = change.links.length
+        ? await tx.select({ id: entries.id }).from(entries).where(and(eq(entries.type, other), inArray(entries.id, change.links)))
+        : [];
+      if (valid.length) {
+        await tx.insert(serviceDoctors).values(
+          valid.map((v) => (entry.type === 'doctor' ? { doctorId: entry.id, serviceId: v.id } : { serviceId: entry.id, doctorId: v.id })),
+        );
+      }
+      change.links = valid.map((v) => v.id);
+    }
+
+    const snapshot: Snapshot = {
+      slug: entry.slug,
+      title: change.title,
+      status: change.status,
+      publishAt: iso(publishAt),
+      expiresAt: iso(expiresAt),
+      data: change.data,
+      links: change.links,
+    };
+    await tx.insert(revisions).values({ entryId: entry.id, userId, createdAt: now, note, snapshot });
+  });
+  // The public site must show the change on the very next page view.
+  invalidateContent();
+}
+
+const TRANSLIT: Record<string, string> = {
+  а: 'a', б: 'b', в: 'v', г: 'h', ґ: 'g', д: 'd', е: 'e', є: 'ie', ж: 'zh', з: 'z', и: 'y', і: 'i', ї: 'i', й: 'i',
+  к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch',
+  ш: 'sh', щ: 'shch', ь: '', ю: 'iu', я: 'ia', ы: 'y', э: 'e', ё: 'e', ъ: '',
+};
+
+/** "Знижка на МРТ у грудні" → "znyzhka-na-mrt-u-hrudni" (page address). */
+export function slugify(text: string) {
+  return text.toLowerCase()
+    .replace(/[а-яіїєґё]/g, (c) => TRANSLIT[c] ?? '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 90)
+    .replace(/-+$/, '');
+}
+
+/** Creates an empty draft with a free address; the caller fills it with saveEntry(). */
+export async function createEntry(type: EntryType, title: string, userId: number): Promise<Entry> {
+  const db = getDb();
+  const base = slugify(title) || type;
+  const taken = new Set((await db.select({ slug: entries.slug }).from(entries).where(eq(entries.type, type))).map((r) => r.slug));
+  let slug = base;
+  for (let i = 2; taken.has(slug); i++) slug = `${base}-${i}`;
+  const now = new Date();
+  const [res] = await db.insert(entries).values({ type, slug, title, status: 'draft', data: {}, createdAt: now, updatedAt: now, updatedBy: userId });
+  return (await getEntry(type, res.insertId))!;
+}
+
+/** Removes an entry together with its history. Cannot be undone. */
+export async function deleteEntry(entry: Entry) {
+  await getDb().delete(entries).where(eq(entries.id, entry.id));
+  invalidateContent();
+}
+
+export const listRevisions = (entryId: number, limit = 30) =>
+  getDb()
+    .select({ id: revisions.id, createdAt: revisions.createdAt, note: revisions.note, author: users.name })
+    .from(revisions)
+    .leftJoin(users, eq(users.id, revisions.userId))
+    .where(eq(revisions.entryId, entryId))
+    .orderBy(desc(revisions.id))
+    .limit(limit);
+
+/** Puts one entry back to a saved version. Other entries are not touched. */
+export async function restoreRevision(entry: Entry, revisionId: number, userId: number, label: string) {
+  const [rev] = await getDb().select().from(revisions).where(and(eq(revisions.id, revisionId), eq(revisions.entryId, entry.id))).limit(1);
+  if (!rev) return false;
+  const s = rev.snapshot;
+  await saveEntry(entry, {
+    title: s.title, status: s.status, data: s.data, links: s.links ?? [],
+    publishAt: s.publishAt ? new Date(s.publishAt) : null,
+    expiresAt: s.expiresAt ? new Date(s.expiresAt) : null,
+  }, userId, `Відновлено версію від ${label}`);
+  return true;
+}
+
+/** Handles the "Відновити" button of the history list. */
+export async function restoreFromForm(entry: Entry, form: FormData, userId: number) {
+  const id = Number(form.get('revision'));
+  const [rev] = await getDb().select({ createdAt: revisions.createdAt }).from(revisions)
+    .where(and(eq(revisions.id, id), eq(revisions.entryId, entry.id))).limit(1);
+  return rev ? restoreRevision(entry, id, userId, formatWhen(rev.createdAt)) : false;
+}
+
+export const recentChanges = (limit = 8) =>
+  getDb()
+    .select({
+      id: revisions.id, createdAt: revisions.createdAt, note: revisions.note, author: users.name,
+      entryId: entries.id, type: entries.type, title: entries.title,
+    })
+    .from(revisions)
+    .innerJoin(entries, eq(entries.id, revisions.entryId))
+    .leftJoin(users, eq(users.id, revisions.userId))
+    // Changes made by people; the initial import is not interesting here.
+    .where(isNotNull(revisions.userId))
+    .orderBy(desc(revisions.id))
+    .limit(limit);

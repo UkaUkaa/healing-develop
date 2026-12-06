@@ -1,0 +1,55 @@
+---
+import AdminLayout from '@/components/admin/AdminLayout.astro';
+import Icon from '@/components/ui/Icon.astro';
+import { listEntries } from '@/server/entries';
+import { formatWhen, pluralUk, visibility } from '@/server/admin';
+import { isKind, KINDS } from '@/server/kinds';
+import { formatPublished, formatPromoEnd } from '@/lib/content';
+
+export const prerender = false;
+
+const kind = Astro.params.kind;
+if (!isKind(kind)) return Astro.redirect('/admin/');
+const k = KINDS[kind];
+
+const items = (await listEntries(k.type)).sort((a, b) =>
+  kind === 'news'
+    ? String((b.data as { published?: string }).published ?? '').localeCompare(String((a.data as { published?: string }).published ?? '')) || b.id - a.id
+    : b.id - a.id,
+);
+const q = Astro.url.searchParams;
+const notice = q.has('deleted') ? 'Видалено.' : undefined;
+---
+<AdminLayout title={k.title} section={k.section} notice={notice}>
+  <p slot="lead">{k.lead}</p>
+  <a slot="actions" class="adm-btn" href={`/admin/${kind}/new/`}><Icon name="plus" size={18} /> {k.add}</a>
+
+  <div class="adm-panel">
+    {items.length === 0 ? (
+      <p class="adm-empty">{k.empty}</p>
+    ) : (
+      <ul class="adm-list">
+        {items.map((e) => {
+          const v = visibility(e);
+          const published = (e.data as { published?: string }).published;
+          const sub = kind === 'news'
+            ? (published ? formatPublished(published) : 'Без дати')
+            : (e.expiresAt ? `Діє ${formatPromoEnd(e.expiresAt.toISOString())}` : 'Без дати завершення');
+          return (
+            <li>
+              <a class="adm-item adm-item--plain" href={`/admin/${kind}/${e.id}/`}>
+                <span>
+                  <span class="adm-item__title" style="display:block">{e.title}</span>
+                  <span class="adm-item__sub" style="display:block">{sub} — змінено {formatWhen(e.updatedAt)}</span>
+                </span>
+                <span class:list={['adm-status', `adm-status--${v.key}`]}>{v.label}</span>
+                <span class="adm-item__go"><Icon name="chevron-right" size={18} /></span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    )}
+  </div>
+  {items.length > 0 && <p class="adm-hint" style="margin-top: var(--s-3)">Усього: {items.length} {pluralUk(items.length, k.plural)}.</p>}
+</AdminLayout>

@@ -19,6 +19,39 @@ npm run preview      # перегляд готової збірки → http://l
 
 Інші команди: `npm run check` (лише типи), `npm run build:fast` (збірка без перевірок), `npm run check:links` (посилання в `dist/`).
 
+## Адмінпанель (`/admin`)
+
+Сайт і керування ним — один застосунок на Node.js (`@astrojs/node`): сторінки формуються на сервері з вмісту в базі MySQL/MariaDB, тому зміни з `/admin` видно на сайті одразу, без повторної збірки.
+
+> Розділи нижче про статичну збірку, `.htaccess` і завантаження `dist/` через FTP описують попередню демо-версію і вже не діють: сайт запускається командою `npm start`.
+
+```bash
+docker compose up -d      # локальна база даних (MariaDB, порт 3307)
+cp .env.example .env      # вкажіть ADMIN_PASSWORD (щонайменше 10 символів)
+npm run db:migrate        # створити або оновити таблиці
+npm run content:import    # одноразово перенести лікарів, послуги й новини з src/content у базу
+npm run admin:create      # створити першого адміністратора з ADMIN_LOGIN / ADMIN_PASSWORD
+npm run dev               # http://localhost:4321/admin/
+```
+
+Запуск зібраної версії: `npm run build`, потім `npm start` (змінні `HOST`, `PORT`, `DATABASE_URL` — з оточення).
+
+| Що | Де |
+|---|---|
+| Схема бази, міграції | `src/server/db/schema.ts`, `drizzle/` (`npm run db:generate` після зміни схеми) |
+| Вхід, сесії, ролі | `src/server/auth.ts`, `src/middleware.ts` |
+| Записи, історія змін, відновлення | `src/server/entries.ts` |
+| Вміст для публічних сторінок, sitemap | `src/server/store.ts`, `src/pages/sitemap.xml.ts` |
+| Сторінки адмінпанелі | `src/pages/admin/`, оформлення — `src/styles/admin.css` |
+| Новини й акції (спільний список і редактор) | `src/pages/admin/[kind]/`, `src/server/kinds.ts` |
+| Редактор тексту статей (Tiptap) і формат тексту | `src/components/admin/BodyEditor.astro`, `src/server/body.ts` |
+| Попередній перегляд чернеток | `src/pages/admin/preview/[kind]/[id].astro` |
+| Сторінки акцій на сайті | `src/pages/promo/` |
+
+Ролі: **адміністратор** (усе, включно з користувачами) і **редактор** (лише вміст). Заблокований користувач одразу втрачає доступ на всіх пристроях.
+
+Як вміст потрапляє на сторінки: `src/server/store.ts` тримає в пам’яті все, що зараз опубліковано, оновлює цю копію після кожного збереження в адмінпанелі та щонайменше раз на 30 секунд. Зменшені зображення кешуються на диску в `.cache/images` (`IMAGE_CACHE_DIR`). Файли в `src/content/` потрібні лише для початкового імпорту.
+
 ## Налаштування (`.env`)
 
 Скопіюйте `.env.example` → `.env`:

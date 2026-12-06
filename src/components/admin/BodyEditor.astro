@@ -1,0 +1,109 @@
+---
+/** Text editor for articles: paragraphs, two heading levels and lists — nothing that can break the page design. */
+import type { Block } from '@/lib/content';
+
+interface Props { name: string; blocks: Block[]; label: string; hint?: string }
+const { name, blocks, label, hint } = Astro.props;
+---
+<div class="adm-field adm-body" data-body-editor>
+  <span class="adm-label" id={`${name}-label`}>{label}</span>
+  <div class="adm-body__frame">
+    <div class="adm-body__tools" role="toolbar" aria-label="Оформлення тексту">
+      <button type="button" data-cmd="paragraph">Звичайний текст</button>
+      <button type="button" data-cmd="h2">Заголовок</button>
+      <button type="button" data-cmd="h3">Підзаголовок</button>
+      <span class="adm-body__sep" aria-hidden="true"></span>
+      <button type="button" data-cmd="bullet">Список</button>
+      <button type="button" data-cmd="ordered">Нумерований список</button>
+      <span class="adm-body__sep" aria-hidden="true"></span>
+      <button type="button" data-cmd="undo" title="Скасувати" aria-label="Скасувати">↶</button>
+      <button type="button" data-cmd="redo" title="Повернути" aria-label="Повернути">↷</button>
+    </div>
+    <div class="adm-body__text" data-mount aria-labelledby={`${name}-label`}></div>
+  </div>
+  {hint && <span class="adm-hint">{hint}</span>}
+  <input type="hidden" name={name} value={JSON.stringify(blocks)} />
+</div>
+
+<script>
+  import { Editor, type JSONContent } from '@tiptap/core';
+  import StarterKit from '@tiptap/starter-kit';
+
+  type Block =
+    | { t: 'p'; x: string }
+    | { t: 'h'; l: number; x: string }
+    | { t: 'ul'; items: string[]; ordered?: boolean }
+    | { t: 'img' | 'table'; [key: string]: unknown };
+
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const text = (node: JSONContent): string => node.text ?? (node.content ?? []).map(text).join('');
+
+  const toHtml = (blocks: Block[]) => blocks.map((b) => {
+    if (b.t === 'p') return `<p>${esc(b.x)}</p>`;
+    if (b.t === 'h') return `<h${b.l === 3 ? 3 : 2}>${esc(b.x)}</h${b.l === 3 ? 3 : 2}>`;
+    if (b.t === 'ul') { const tag = b.ordered ? 'ol' : 'ul'; return `<${tag}>${b.items.map((i) => `<li><p>${esc(i)}</p></li>`).join('')}</${tag}>`; }
+    return '';
+  }).join('');
+
+  const toBlocks = (doc: JSONContent): Block[] => (doc.content ?? []).flatMap((n): Block[] => {
+    if (n.type === 'paragraph') return [{ t: 'p', x: text(n) }];
+    if (n.type === 'heading') return [{ t: 'h', l: n.attrs?.level === 3 ? 3 : 2, x: text(n) }];
+    if (n.type === 'bulletList' || n.type === 'orderedList') {
+      return [{ t: 'ul', items: (n.content ?? []).map(text), ...(n.type === 'orderedList' ? { ordered: true } : {}) }];
+    }
+    return [];
+  });
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-body-editor]')) {
+    const field = root.querySelector<HTMLInputElement>('input[type=hidden]')!;
+    const initial: Block[] = JSON.parse(field.value || '[]');
+    // Blocks the editor cannot show (images, tables) are kept and put back after the text on save.
+    const kept = initial.filter((b) => b.t === 'img' || b.t === 'table');
+
+    const editor = new Editor({
+      element: root.querySelector<HTMLElement>('[data-mount]')!,
+      extensions: [StarterKit.configure({
+        heading: { levels: [2, 3] },
+        bold: false, italic: false, strike: false, underline: false, code: false, codeBlock: false,
+        blockquote: false, horizontalRule: false, link: false, hardBreak: false,
+      })],
+      content: toHtml(initial),
+      onUpdate: ({ editor }) => {
+        field.value = JSON.stringify([...toBlocks(editor.getJSON()), ...kept]);
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      },
+      onSelectionUpdate: mark,
+      onTransaction: mark,
+    });
+
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-cmd]')];
+    function mark() {
+      if (!editor) return;
+      const active: Record<string, boolean> = {
+        paragraph: editor.isActive('paragraph') && !editor.isActive('bulletList') && !editor.isActive('orderedList'),
+        h2: editor.isActive('heading', { level: 2 }),
+        h3: editor.isActive('heading', { level: 3 }),
+        bullet: editor.isActive('bulletList'),
+        ordered: editor.isActive('orderedList'),
+      };
+      for (const b of buttons) if (b.dataset.cmd! in active) b.setAttribute('aria-pressed', String(active[b.dataset.cmd!]));
+    }
+    for (const b of buttons) {
+      // Keep the cursor where it is: a toolbar button must not take focus away from the text.
+      b.addEventListener('mousedown', (e) => e.preventDefault());
+      b.addEventListener('click', () => {
+        const chain = editor.chain().focus();
+        ({
+          paragraph: () => chain.setParagraph().run(),
+          h2: () => chain.toggleHeading({ level: 2 }).run(),
+          h3: () => chain.toggleHeading({ level: 3 }).run(),
+          bullet: () => chain.toggleBulletList().run(),
+          ordered: () => chain.toggleOrderedList().run(),
+          undo: () => chain.undo().run(),
+          redo: () => chain.redo().run(),
+        } as Record<string, () => boolean>)[b.dataset.cmd!]?.();
+      });
+    }
+    mark();
+  }
+</script>

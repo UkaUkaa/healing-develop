@@ -1,10 +1,11 @@
 /**
- * Typed access to JSON content (services, doctors, news) and their images.
- * Content files are plain JSON so editors can change text without touching markup.
+ * Typed access to site content (services, doctors, news) and their images.
+ * The content itself comes from the database: src/server/store.ts loads what is visible
+ * right now and hands it over with setContent() before a page is rendered.
  */
 import type { ImageMetadata } from 'astro';
 import { SERVICES, type ServiceMeta } from '@/data/services';
-import { DOCTOR_GROUP, DOCTOR_GROUPS, type DoctorGroupId } from '@/data/doctors';
+import { DOCTOR_GROUPS, type DoctorGroupId } from '@/data/doctors';
 
 // ——— Block model ———
 export type Block =
@@ -61,16 +62,47 @@ export interface NewsContent extends Body {
   sourceDateLabel: string;
   order: number;
   cover: string | null;
+  /** Chosen in the admin panel; older items get it from the title. */
+  categoryId?: string;
 }
 
-// ——— Raw imports ———
-const serviceFiles = import.meta.glob<ServiceContent>('/src/content/services/*.json', { eager: true, import: 'default' });
-const doctorFiles = import.meta.glob<DoctorContent>('/src/content/doctors/*.json', { eager: true, import: 'default' });
-const newsFiles = import.meta.glob<NewsContent>('/src/content/news/*.json', { eager: true, import: 'default' });
+export interface PromoContent extends Body {
+  /** One or two sentences for the list and the top of the page. */
+  summary: string;
+  seoDescription: string;
+  /** Service the promo belongs to (slug), if any. */
+  service?: string;
+}
+export interface Promo extends PromoContent {
+  slug: string;
+  title: string;
+  /** End of the promo, ISO. */
+  endsAt: string | null;
+}
+
+// ——— Current content (set by src/server/store.ts) ———
+export interface ContentState {
+  services: Record<string, ServiceContent>;
+  doctors: { slug: string; group: DoctorGroupId; data: DoctorContent }[];
+  news: { slug: string; data: NewsContent }[];
+  promos: Promo[];
+}
+let state: ContentState = { services: {}, doctors: [], news: [], promos: [] };
+let doctorCache: Doctor[] | null = null;
+let newsCache: NewsItem[] | null = null;
+
+export function setContent(next: ContentState) {
+  state = next;
+  doctorCache = null;
+  newsCache = null;
+}
+
+const EMPTY_BODY = { intro: [], sections: [], faq: [], prices: [] };
+const EMPTY_SERVICE: ServiceContent = {
+  source: '', seoTitle: '', seoDescription: '', sourceLead: '', cover: null, locationsMentioned: [], ...EMPTY_BODY,
+};
 
 const imageFiles = import.meta.glob<ImageMetadata>('/src/assets/**/*.{jpg,jpeg,png,webp}', { eager: true, import: 'default' });
-
-const slugOf = (path: string) => path.split('/').pop()!.replace(/\.json$/, '');
 
 export function getImage(dir: 'services' | 'doctors' | 'news' | 'site', file: string | null | undefined): ImageMetadata | undefined {
   if (!file) return undefined;
@@ -85,8 +117,7 @@ export interface Service extends ServiceMeta {
 
 export function getServices(): Service[] {
   return SERVICES.map((meta) => {
-    const content = serviceFiles[`/src/content/services/${meta.slug}.json`];
-    if (!content) throw new Error(`Missing content file for service "${meta.slug}"`);
+    const content = state.services[meta.slug] ?? EMPTY_SERVICE;
     return { ...meta, content, cover: getImage('services', content.cover) };
   });
 }
@@ -109,23 +140,19 @@ const shortName = (full: string) => {
   return [last, first && `${first[0]}.`, middle && `${middle[0]}.`].filter(Boolean).join(' ');
 };
 
-let doctorCache: Doctor[] | null = null;
 export function getDoctors(): Doctor[] {
   if (doctorCache) return doctorCache;
-  doctorCache = Object.entries(doctorFiles)
-    .map(([path, data]) => {
-      const slug = slugOf(path);
-      const group = DOCTOR_GROUP[slug] ?? 'other';
-      return {
-        ...data,
-        slug,
-        group,
-        groupTitle: DOCTOR_GROUPS.find((g) => g.id === group)!.title,
-        image: getImage('doctors', data.photo),
-        services: SERVICES.filter((s) => s.doctors.includes(slug)).map((s) => s.slug),
-        shortName: shortName(data.name),
-      };
-    })
+  doctorCache = state.doctors
+    .map(({ slug, group, data }) => ({
+      ...EMPTY_BODY,
+      ...data,
+      slug,
+      group,
+      groupTitle: (DOCTOR_GROUPS.find((g) => g.id === group) ?? DOCTOR_GROUPS.at(-1)!).title,
+      image: getImage('doctors', data.photo),
+      services: SERVICES.filter((s) => s.doctors.includes(slug)).map((s) => s.slug),
+      shortName: shortName(data.name),
+    }))
     .sort((a, b) => a.name.localeCompare(b.name, 'uk'));
   return doctorCache;
 }
@@ -162,20 +189,33 @@ const newsCategoryOf = (slug: string, title: string): NewsCategory => {
   return NEWS_CATEGORIES[2];
 };
 
+export function toNewsItem(slug: string, raw: NewsContent): NewsItem {
+  const data = { ...EMPTY_BODY, ...raw };
+  const firstP = [...data.intro, ...data.sections.flatMap((s) => s.blocks)].find((b) => b.t === 'p') as { x: string } | undefined;
+  return {
+    ...data,
+    slug,
+    category: NEWS_CATEGORIES.find((c) => c.id === data.categoryId) ?? newsCategoryOf(slug, data.title),
+    image: getImage('news', data.cover),
+    excerpt: firstP ? truncate(firstP.x, 190) : '',
+  };
+}
+
 export function getNews(): NewsItem[] {
-  return Object.entries(newsFiles)
-    .map(([path, data]) => {
-      const slug = slugOf(path);
-      const firstP = [...data.intro, ...data.sections.flatMap((s) => s.blocks)].find((b) => b.t === 'p') as { x: string } | undefined;
-      return {
-        ...data,
-        slug,
-        category: newsCategoryOf(slug, data.title),
-        image: getImage('news', data.cover),
-        excerpt: firstP ? truncate(firstP.x, 190) : '',
-      };
-    })
+  newsCache ??= state.news
+    .map(({ slug, data }) => toNewsItem(slug, data))
     .sort((a, b) => (b.published.localeCompare(a.published)) || a.order - b.order);
+  return newsCache;
+}
+
+// ——— Promos ———
+/** Running promos, the one ending soonest first. */
+export const getPromos = (): Promo[] => state.promos;
+export const promoUrl = (slug: string) => `/promo/${slug}/`;
+/** "до 31 грудня 2026 р." in Kyiv time. */
+export function formatPromoEnd(iso: string | null) {
+  if (!iso) return '';
+  return `до ${new Intl.DateTimeFormat('uk-UA', { timeZone: 'Europe/Kyiv', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso))}`;
 }
 
 export const newsUrl = (slug: string) => `/news/${slug}/`;
@@ -185,7 +225,7 @@ const MONTHS = ['січень', 'лютий', 'березень', 'квітен�
 export function formatPublished(iso: string) {
   const [y, m] = iso.split('-');
   if (!m) return `${y} рік`;
-  const month = MONTHS[Number(m) - 1];
+  const month = MONTHS[Number(m) - 1] ?? '';
   return `${month.charAt(0).toUpperCase()}${month.slice(1)} ${y}`;
 }
 

@@ -1,0 +1,59 @@
+---
+import '@/styles/fonts.css';
+import '@/styles/tokens.css';
+import '@/styles/admin.css';
+import Logo from '@/components/ui/Logo.astro';
+import Icon from '@/components/ui/Icon.astro';
+import { signIn } from '@/server/auth';
+import { str } from '@/server/admin';
+
+export const prerender = false;
+
+let error = '';
+let login = '';
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  login = str(form, 'login', 64);
+  const password = String(form.get('password') ?? '');
+  const result = await signIn(Astro.cookies, login, password, Astro.clientAddress);
+  if (result.ok) return Astro.redirect('/admin/');
+  error = {
+    invalid: 'Логін або пароль не підходять. Перевірте розкладку клавіатури й спробуйте ще раз.',
+    blocked: 'Цей обліковий запис заблоковано. Зверніться до адміністратора сайту.',
+    locked: 'Забагато невдалих спроб. Спробуйте знову через 15 хвилин.',
+  }[result.reason];
+}
+---
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>Вхід — ХІЛІНГ, керування сайтом</title>
+  </head>
+  <body class="adm-login adm">
+    <div class="adm-login__brand">
+      <Logo variant="light" height={3} />
+      <p>Керування сайтом медичного центру</p>
+      <small>Лікарі, послуги, ціни та новини — в одному місці.</small>
+    </div>
+    <div class="adm-login__form">
+      <form method="post">
+        <h1>Вхід</h1>
+        {error && <p class="adm-note adm-note--bad" role="alert" style="margin:0"><Icon name="alert" size={18} /> <span>{error}</span></p>}
+        <div class="adm-field">
+          <label for="login">Логін</label>
+          <input class="adm-input" id="login" name="login" value={login} autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus />
+        </div>
+        <div class="adm-field">
+          <label for="password">Пароль</label>
+          <input class="adm-input" id="password" name="password" type="password" autocomplete="current-password" required />
+        </div>
+        <button class="adm-btn adm-btn--wide" type="submit">Увійти</button>
+        <p class="adm-hint">Забули пароль? Новий пароль може встановити адміністратор сайту.</p>
+      </form>
+    </div>
+  </body>
+</html>
