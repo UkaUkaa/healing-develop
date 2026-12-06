@@ -1,12 +1,21 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import node from '@astrojs/node';
+import netlify from '@astrojs/netlify';
 import { loadEnv } from 'vite';
 
 const env = loadEnv(process.env.NODE_ENV ?? 'production', process.cwd(), '');
 
-/** Production domain. Override with SITE_URL for a demo/staging host. */
-const SITE_URL = env.SITE_URL || 'https://healing.zt.ua';
+/**
+ * A build on Netlify (it sets NETLIFY=true) produces serverless functions instead of a Node server;
+ * photos then live in Netlify Blobs, not in a folder (see src/server/uploads.ts).
+ */
+const ON_NETLIFY = process.env.NETLIFY === 'true';
+/** Addresses Netlify gives the site: the main one and the ones of previews. */
+const netlifyUrls = ON_NETLIFY ? [process.env.URL, process.env.DEPLOY_PRIME_URL, process.env.DEPLOY_URL].filter(Boolean) : [];
+
+/** Production domain. Override with SITE_URL for a demo/staging host; on Netlify the site's own address is the default. */
+const SITE_URL = env.SITE_URL || netlifyUrls[0] || 'https://healing.zt.ua';
 /** Indexing is OFF unless SITE_INDEXING=true is set explicitly (see README). */
 const INDEXING = env.SITE_INDEXING === 'true';
 
@@ -16,13 +25,14 @@ const INDEXING = env.SITE_INDEXING === 'true';
  * is rejected by the cross-site check. Add temporary or extra domains with ALLOWED_HOSTS=a.com,b.com.
  */
 const siteHost = new URL(SITE_URL).hostname;
-const allowedHosts = [siteHost, `www.${siteHost}`, ...(env.ALLOWED_HOSTS ?? '').split(',').map((h) => h.trim()).filter(Boolean)];
+const allowedHosts = [...new Set([siteHost, `www.${siteHost}`, ...netlifyUrls.map((u) => new URL(u).hostname),
+  ...(env.ALLOWED_HOSTS ?? '').split(',').map((h) => h.trim()).filter(Boolean)])];
 
 export default defineConfig({
   site: SITE_URL,
-  // Every page is rendered by Node on request, from the content in the database (see src/server/store.ts).
+  // Every page is rendered on request, from the content in the database (see src/server/store.ts).
   output: 'server',
-  adapter: node({ mode: 'standalone' }),
+  adapter: ON_NETLIFY ? netlify() : node({ mode: 'standalone' }),
   security: {
     allowedDomains: allowedHosts.map((hostname) => ({ hostname })),
   },
@@ -43,6 +53,7 @@ export default defineConfig({
   vite: {
     define: {
       __SITE_INDEXING__: JSON.stringify(INDEXING),
+      __NETLIFY__: JSON.stringify(ON_NETLIFY),
     },
   },
 });

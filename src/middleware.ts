@@ -4,6 +4,7 @@ import { ensureContent, findRedirect } from '@/server/store';
 import { cachedImage } from '@/server/image-cache';
 import { renderUpload } from '@/server/uploads';
 import { INDEXING } from '@/data/site';
+import { ON_NETLIFY } from '@/server/platform';
 import { brotliCompress, constants, gzip } from 'node:zlib';
 import { promisify } from 'node:util';
 
@@ -19,6 +20,8 @@ const COMPRESSIBLE = /^(text\/|application\/(json|xml|manifest\+json)|image\/svg
 async function compressed(request: Request, response: Response): Promise<Response> {
   const accepts = request.headers.get('accept-encoding') ?? '';
   const type = response.headers.get('content-type') ?? '';
+  // Netlify compresses every response itself.
+  if (ON_NETLIFY) return response;
   if (response.status !== 200 || !response.body || request.method !== 'GET') return response;
   if (response.headers.has('content-encoding') || !COMPRESSIBLE.test(type)) return response;
   const encoding = /\bbr\b/.test(accepts) ? 'br' : /\bgzip\b/.test(accepts) ? 'gzip' : null;

@@ -3,7 +3,11 @@
  * (paragraph, heading, list). On the site it is stored as "intro + sections with titles",
  * the shape the page templates already render.
  */
-import { isUpload, type Block, type Section } from '@/lib/content';
+import type { Block, Section } from '@/lib/content';
+
+// Same rule as isUpload() in src/lib/content.ts. Kept here because that module needs the site's build
+// (import.meta.glob), while this file is also loaded by the plain scripts in scripts/.
+const isUpload = (file: string | null | undefined) => Boolean(file && /^[a-z0-9]{16}-\d{1,5}x\d{1,5}\.webp$/.test(file));
 
 type Body = { intro?: Block[]; sections?: Section[] };
 
