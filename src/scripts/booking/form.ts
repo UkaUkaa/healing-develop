@@ -1,5 +1,6 @@
 /** Booking forms: phone mask, validation, doctor filtering, dialog opening with context. */
 import { submitBooking } from './submit';
+import { track } from '../track';
 
 const PHONE_PREFIX = '+38 (0';
 
@@ -216,6 +217,7 @@ function enhanceForm(form: HTMLFormElement) {
       return;
     }
 
+    if (!result.demo) track('booking_sent', { service: String(fd.get('service')), page: location.pathname });
     // Success view. In demo mode nothing has left the browser; the copy says so explicitly.
     const fields = form.querySelector<HTMLElement>('[data-booking-fields]')!;
     const success = form.querySelector<HTMLElement>('[data-booking-success]')!;

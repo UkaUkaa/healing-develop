@@ -13,6 +13,7 @@ import BookingDialog from '@/components/forms/BookingDialog.astro';
 import { INDEXING, SITE } from '@/data/site';
 import { breadcrumbSchema, type JsonLd } from '@/lib/schema';
 import { getSeo } from '@/lib/content';
+import { ANALYTICS } from '@/data/analytics';
 import type { Crumb } from '@/components/navigation/Breadcrumbs.astro';
 
 interface Props {
@@ -44,6 +45,10 @@ if (image) {
   const og = await optimize({ src: image, width: 1200, height: 630, fit: 'cover', format: 'jpg', quality: 80 });
   ogImage = new URL(og.src, site).href;
 }
+
+// Counters from the admin panel. With Tag Manager the other two are set up inside it, so only it is loaded.
+const { gtm, ga4, ads } = ANALYTICS;
+const gtagIds = gtm ? [] : [ga4, ads].filter(Boolean);
 
 const schemas = [...jsonLd];
 if (breadcrumbs?.length) schemas.push(breadcrumbSchema(site, breadcrumbs));
@@ -82,9 +87,23 @@ if (breadcrumbs?.length) schemas.push(breadcrumbSchema(site, breadcrumbs));
     <meta name="twitter:card" content="summary_large_image" />
 
     <script is:inline>document.documentElement.classList.add('js');</script>
+    {gtm && <script is:inline define:vars={{ gtm }}>
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+      var s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtm.js?id=' + gtm;
+      document.head.appendChild(s);
+    </script>}
+    {gtagIds.length > 0 && <script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${gtagIds[0]}`}></script>}
+    {gtagIds.length > 0 && <script is:inline define:vars={{ gtagIds }}>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      gtag('js', new Date());
+      gtagIds.forEach(function (id) { gtag('config', id); });
+    </script>}
     {schemas.map((s) => <script type="application/ld+json" set:html={JSON.stringify(s)} />)}
   </head>
   <body>
+    {gtm && <noscript><iframe src={`https://www.googletagmanager.com/ns.html?id=${gtm}`} height="0" width="0" style="display:none;visibility:hidden" title="Google Tag Manager"></iframe></noscript>}
     <a class="skip-link" href="#main">Перейти до змісту</a>
     <Header />
     <main id="main" tabindex="-1">

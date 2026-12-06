@@ -47,6 +47,7 @@ npm run dev               # http://localhost:4321/admin/
 | Редактор тексту статей (Tiptap) і формат тексту | `src/components/admin/BodyEditor.astro`, `src/server/body.ts` |
 | Попередній перегляд чернеток | `src/pages/admin/preview/[kind]/[id].astro` |
 | Сторінки акцій на сайті | `src/pages/promo/` |
+| Налаштування сайту (телефони, адреси, лічильники Google) | `src/server/site-settings.ts`, `src/pages/admin/settings/`, `src/data/analytics.ts`, `src/scripts/track.ts` |
 | Форма запису (прийом заявок, лист, налаштування, журнал) | `src/server/booking.ts`, `src/server/mail.ts`, `src/pages/api/booking.ts`, `src/pages/admin/forms/` |
 | SEO-поля сторінки (назва, заголовок, адреса, індексація) | `src/components/admin/SeoFields.astro`, `src/server/seo.ts` |
 | Перенаправлення 301 (таблиця, розділ адмінпанелі, спрацювання) | `src/server/redirects.ts`, `src/pages/admin/redirects/`, `src/middleware.ts` |

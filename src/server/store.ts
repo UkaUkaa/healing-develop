@@ -14,6 +14,7 @@ import { DEFAULT_BOOKING, setContent, type BookingSettings, type ContentState, t
 import { FOOTER_LINKS, MAIN_NAV, type NavItem } from '@/data/navigation';
 import { SERVICES, SERVICE_ALIASES, type ServiceMeta } from '@/data/services';
 import { DOCTOR_GROUPS, type DoctorGroupId } from '@/data/doctors';
+import { applySite, mergeSite, type SiteSettings } from './site-settings';
 
 const MAX_AGE_MS = 30_000;
 const PROMO_LINK: NavItem = { label: 'Акції', href: '/promo/' };
@@ -55,7 +56,7 @@ export const toPromo = (r: Pick<typeof entries.$inferSelect, 'slug' | 'title' | 
 async function load() {
   const db = getDb();
   const now = new Date();
-  const [rows, links, moved, booking] = await Promise.all([
+  const [rows, links, moved, saved] = await Promise.all([
     db.select().from(entries).where(and(
       eq(entries.status, 'published'),
       or(isNull(entries.publishAt), lte(entries.publishAt, now)),
@@ -63,8 +64,10 @@ async function load() {
     )),
     db.select().from(serviceDoctors),
     db.select({ from: redirects.fromPath, to: redirects.toPath }).from(redirects),
-    db.select().from(settings).where(eq(settings.key, 'booking')).limit(1),
+    db.select().from(settings),
   ]);
+  const setting = (key: string) => saved.find((r) => r.key === key)?.value;
+  applySite(mergeSite(setting('site') as Partial<SiteSettings> | undefined));
   redirectMap = new Map(moved.map((r) => [r.from, r.to]));
 
   const seo: Record<string, SeoData> = {};
@@ -81,7 +84,7 @@ async function load() {
   const slugById = new Map(doctorRows.map((r) => [r.id, r.slug]));
 
   const state: ContentState = {
-    booking: { ...DEFAULT_BOOKING, ...(booking[0]?.value as Partial<BookingSettings> | undefined) },
+    booking: { ...DEFAULT_BOOKING, ...(setting('booking') as Partial<BookingSettings> | undefined) },
     seo,
     doctorAliases: aliases.doctor,
     services: {},
