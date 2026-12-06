@@ -3,7 +3,7 @@
  * (paragraph, heading, list). On the site it is stored as "intro + sections with titles",
  * the shape the page templates already render.
  */
-import type { Block, Section } from '@/lib/content';
+import { isUpload, type Block, type Section } from '@/lib/content';
 
 type Body = { intro?: Block[]; sections?: Section[] };
 
@@ -57,7 +57,18 @@ export function readFlat(raw: string): Block[] | null {
       const items = b.items.slice(0, 200).map((i: unknown) => clean(i, 1000)).filter(Boolean);
       if (items.length) out.push({ t: 'ul', items, ...(b.ordered ? { ordered: true } : {}) });
     }
-    // Images and tables are not editable yet: they stay where they were, exactly as they were.
+    else if (b?.t === 'img' && isUpload(b.src)) {
+      const caption = clean(b.caption, 300);
+      out.push({ t: 'img', src: b.src, alt: clean(b.alt, 200), ...(caption ? { caption } : {}) });
+    }
+    else if (b?.t === 'btn') {
+      const label = clean(b.label, 60);
+      const href = String(b.href ?? '').trim().slice(0, 300);
+      // Inside the site, a full web address, or the booking form — nothing else (no javascript: and the like).
+      if (label && (href === 'book' || /^\/(?!\/)[^\s"'<>]*$/.test(href) || /^https?:\/\/[^\s"'<>]+$/i.test(href))) out.push({ t: 'btn', label, href });
+    }
+    else if (b?.t === 'note') { const x = clean(b.x, 1500); if (x) out.push({ t: 'note', x }); }
+    // Images and tables of imported pages are not editable: they stay where they were, exactly as they were.
     else if (b?.t === 'img' || b?.t === 'table') out.push(b as Block);
   }
   return out;

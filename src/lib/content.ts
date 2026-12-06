@@ -16,7 +16,10 @@ export type Block =
   | { t: 'p'; x: string }
   | { t: 'h'; l: number; x: string }
   | { t: 'ul'; items: string[]; ordered?: boolean }
-  | { t: 'img'; src: string; alt: string }
+  | { t: 'img'; src: string; alt: string; caption?: string }
+  /** `href`: "book" opens the booking form, otherwise a page of the site or a full https address. */
+  | { t: 'btn'; label: string; href: string }
+  | { t: 'note'; x: string }
   | { t: 'table'; rows: string[][] };
 
 export type SectionKind = 'text' | 'when' | 'steps' | 'prep' | 'caution' | 'benefits' | 'faq-item' | 'prices' | 'included' | 'cta' | 'faq';
@@ -183,6 +186,8 @@ const EMPTY_SERVICE: ServiceContent = {
 const imageFiles = import.meta.glob<ImageMetadata>('/src/assets/**/*.{jpg,jpeg,png,webp}', { eager: true, import: 'default' });
 
 /** Photos uploaded in the admin panel are stored as "<id>-<width>x<height>.webp" (see src/server/uploads.ts). */
+/** A photo uploaded in the admin panel (as opposed to one shipped with the site). */
+export const isUpload = (file: string | null | undefined) => Boolean(file && UPLOADED.test(file));
 const UPLOADED = /^[a-z0-9]{16}-(\d{1,5})x(\d{1,5})\.webp$/;
 
 /** Image by the name kept in an entry: a file from src/assets (demo content) or an uploaded photo. */

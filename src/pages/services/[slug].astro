@@ -11,7 +11,7 @@ import PriceList from '@/components/ui/PriceList.astro';
 import DoctorCard from '@/components/cards/DoctorCard.astro';
 import ContentSections from '@/components/sections/ContentSections.astro';
 import BookingSection from '@/components/sections/BookingSection.astro';
-import { getService, doctorsFor, getImage, blocksToText, truncate, doctorUrl, prettySpecialty, pluralUk, getSeo } from '@/lib/content';
+import { isUpload, getService, doctorsFor, getImage, blocksToText, truncate, doctorUrl, prettySpecialty, pluralUk, getSeo } from '@/lib/content';
 import { groupSections, tocLabel } from '@/lib/sections';
 import { categoryById, serviceBySlug, serviceUrl } from '@/data/services';
 import { LOCATIONS, PHONES, SITE, mapsDirections } from '@/data/site';
@@ -34,7 +34,8 @@ const showDoctorsInHeader = ['consultation', 'surgery', 'kids'].includes(s.layou
 const headerImage = s.layout === 'kids' && !showDoctorsInHeader ? kidsSign : s.cover;
 const isImaging = s.layout === 'imaging' || s.layout === 'diagnostic' || s.layout === 'lab';
 
-const intro = c.intro.filter((b) => b.t !== 'img');
+// Pictures of the imported page repeat the cover; the ones an editor added stay.
+const intro = c.intro.filter((b) => b.t !== 'img' || isUpload(b.src));
 const priceCount = c.prices.reduce((n, g) => n + g.items.length, 0);
 
 const toc = [

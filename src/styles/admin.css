@@ -371,3 +371,22 @@ a.adm-tile:hover { border-color: var(--pine-500); }
 .adm-lf__fields { display: grid; gap: var(--s-3) var(--s-4); grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
 .adm-lf__wide { grid-column: 1 / -1; }
 .adm-lf__item label { font-size: var(--fs-small); font-weight: 500; color: var(--text-muted); }
+
+/* ——— Text editor: photo, button, note ——— */
+.adm-body__fig { margin: 0; padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--sage-50); cursor: pointer; max-width: 32rem; }
+.adm-body__fig img { display: block; width: 100%; height: auto; max-height: 20rem; object-fit: contain; border-radius: var(--r-sm); background: var(--white); }
+.adm-body__fig figcaption { margin-top: var(--s-2); font-size: var(--fs-small); color: var(--text-muted); }
+.adm-body__cta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--sage-50); cursor: pointer; }
+.adm-body__btn { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.3rem; border-radius: 999px; background: var(--pine); color: var(--white); font-weight: 600; }
+.adm-body__cta small { color: var(--text-muted); font-size: var(--fs-small); overflow-wrap: anywhere; }
+.adm-body__fig.ProseMirror-selectednode, .adm-body__cta.ProseMirror-selectednode { border-color: var(--pine-500); box-shadow: 0 0 0 3px rgba(93, 187, 91, 0.28); }
+.adm-body__note { padding: var(--s-3) var(--s-4); background: var(--sage-100); border-left: 3px solid var(--moss); border-radius: var(--r-sm); min-height: 1.65em; }
+.adm-body__note:empty::before { content: 'Текст виноски'; color: var(--text-subtle); }
+
+.adm-dialog { width: min(34rem, calc(100vw - 2rem)); padding: var(--s-5); border: 0; border-radius: var(--r-lg); background: var(--paper); color: var(--text); box-shadow: 0 24px 60px rgba(16, 32, 24, 0.28); }
+.adm-dialog::backdrop { background: rgba(16, 32, 24, 0.45); }
+.adm-dialog h3 { margin: 0 0 var(--s-4); font-size: 1.25rem; font-weight: 650; color: var(--ink); }
+.adm-dialog__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin-top: var(--s-5); }
+.adm-dialog__actions .adm-link--danger { margin-left: auto; }
+.adm-dialog__error { margin: 0; padding: 0.6rem var(--s-3); border-radius: var(--r-md); background: var(--danger-tint); color: #7d2a1a; font-size: var(--fs-small); }
+.adm-dialog [hidden] { display: none !important; }
