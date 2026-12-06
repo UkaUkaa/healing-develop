@@ -6,6 +6,7 @@
 import type { ImageMetadata } from 'astro';
 import { SERVICES, type ServiceMeta } from '@/data/services';
 import { DEFAULT_HOME, type HomeContent } from '@/data/home';
+import { DEFAULT_ABOUT, type AboutContent } from '@/data/about';
 import { PHONES } from '@/data/site';
 import { DOCTOR_GROUPS, type DoctorGroupId } from '@/data/doctors';
 
@@ -148,8 +149,9 @@ export interface ContentState {
   news: { slug: string; data: NewsContent }[];
   promos: Promo[];
   home: HomeContent;
+  about: AboutContent;
 }
-let state: ContentState = { booking: DEFAULT_BOOKING, pages: [], seo: {}, doctorAliases: {}, services: {}, doctors: [], news: [], promos: [], home: DEFAULT_HOME };
+let state: ContentState = { booking: DEFAULT_BOOKING, pages: [], seo: {}, doctorAliases: {}, services: {}, doctors: [], news: [], promos: [], home: DEFAULT_HOME, about: DEFAULT_ABOUT };
 let doctorCache: Doctor[] | null = null;
 let newsCache: NewsItem[] | null = null;
 
@@ -299,6 +301,7 @@ export function getNews(): NewsItem[] {
 
 // ——— Home page ———
 export const getHome = (): HomeContent => state.home;
+export const getAbout = (): AboutContent => state.about;
 /** Photo of a home section: "site/file.jpg" for the ones shipped with the site, a bare name for uploads. */
 export function homeImage(value: string | null | undefined) {
   if (!value) return undefined;

@@ -5,64 +5,22 @@ import Breadcrumbs from '@/components/navigation/Breadcrumbs.astro';
 import Icon from '@/components/ui/Icon.astro';
 import BookButton from '@/components/ui/BookButton.astro';
 import LocationCard from '@/components/cards/LocationCard.astro';
-import { getImage, getDoctors, getDoctor, doctorUrl, prettySpecialty } from '@/lib/content';
+import { getAbout, homeImage, homeVars, getDoctors, getDoctor, doctorUrl, prettySpecialty } from '@/lib/content';
+import { rich } from '@/lib/rich';
 import { LOCATIONS, SITE } from '@/data/site';
-import { serviceUrl, SERVICES } from '@/data/services';
+import { SERVICES } from '@/data/services';
 import { organizationSchema } from '@/lib/schema';
 
-const building = getImage('site', 'building-wide.jpg');
-const sign = getImage('site', 'kids-center-sign.jpg');
+const about = getAbout();
+const vars = homeVars();
+const building = homeImage(about.hero.image);
+const sign = homeImage(about.kids.image);
 const doctorCount = getDoctors().length;
-const faces = ['iasincuk-mikola-mikolaiovic', 'orlov-mikola-pavlovic', 'kondratenko-irena-eduardivna', 'borodenko-olga-iuriyivna', 'galamai-pavlo-volodimirovic']
-  .map((s) => getDoctor(s))
-  .filter((d) => d !== undefined);
-
-// Directions exactly as listed on the source "Про нас" page
-const blocks = [
-  {
-    title: 'Діагностика',
-    items: [
-      ['МРТ — головний мозок, хребет, суглоби, внутрішні органи', 'mrt-3t'],
-      ['Рентген з мінімальним променевим навантаженням', 'x-ray'],
-      ['УЗД без черг і тривалого очікування', 'ultrasound'],
-      ['Електроенцефалографія — функціональний стан мозку', 'eeg'],
-      ['Електронейроміографія — нервово-м’язова провідність', 'enmg'],
-    ],
-  },
-  {
-    title: 'Лікування та хірургія',
-    items: [
-      ['Ортопедія і травматологія, ендопротезування, артроскопія', 'orthopedics'],
-      ['Нейрохірургія — хребет і нервова система', 'neurosurgery'],
-      ['Неврологія, ревматологія, флебологія', 'neurology'],
-      ['Кардіологія, гастроентерологія, пульмонологія', 'cardiology'],
-      ['Дерматологія, отоларингологія, фтизіатрія', 'dermatology'],
-    ],
-  },
-  {
-    title: 'Дітям',
-    items: [
-      ['Педіатрія та неонатологія — від народження до підліткового віку', 'pediatrics'],
-      ['Дитяча хірургія — консультації та спостереження', 'pediatric-surgery'],
-      ['Дитяча неврологія та ортопедія', 'pediatric-neurology'],
-      ['Дитяча гастроентерологія та психологія', 'pediatric-gastroenterology'],
-      ['Логопедія та дефектологія', 'speech-therapy'],
-    ],
-  },
-] as const;
-
-const infra = [
-  { icon: 'bed', t: 'Власний стаціонар', d: 'Для післяопераційного та планового лікування, з постійним медичним супроводом.' },
-  { icon: 'scalpel', t: 'Сучасні операційні', d: 'Операційні європейського рівня — для нейрохірургії, ортопедії та судинної хірургії.' },
-  { icon: 'car', t: 'Власний реанімобіль', d: 'Транспортування тяжкохворих пацієнтів по Україні та за кордон.', href: serviceUrl('medical-transport') },
-  { icon: 'scan', t: 'Діагностика експертного класу', d: 'Два МР-томографи Siemens, цифровий рентген AGFA, УЗД, ЕЕГ, ЕНМГ, ендоскопія.', href: '/services/#diagnostics' },
-] as const;
-
-const approach = [
-  ['Відкрите та чесне спілкування з лікарем', 'Чіткі, обґрунтовані плани лікування без зайвих процедур.'],
-  ['Зрозуміле пояснення кожного етапу', 'Що відбуватиметься на обстеженні й у лікуванні та які подальші кроки.'],
-  ['Підтримка до завершення лікування', 'Від першої консультації — комфортні умови перебування та постійний медичний супровід.'],
-];
+const faces = about.history.faces.map((s) => getDoctor(s)).filter((d) => d !== undefined);
+const paragraphs = about.history.text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+const blocks = about.directions.columns;
+const infra = about.infra.items;
+const approach = about.approach.items;
 const crumbs = [
   { name: 'Головна', href: '/' },
   { name: 'Про центр', href: '/about/' },
@@ -80,13 +38,10 @@ const crumbs = [
     <div class="container">
       <Breadcrumbs items={crumbs} />
       <div class="ab-hero__grid">
-        <h1 class="ab-hero__title">Повний цикл медичної допомоги — <em class="accent">в одному центрі</em></h1>
+        <h1 class="ab-hero__title" set:html={rich(about.hero.title, vars)} />
         <div class="ab-hero__copy">
-          <p class="lead">
-            «ХІЛІНГ» — сучасний приватний медичний центр у Житомирі для дорослих і дітей. Поєднуємо досвід українських і
-            європейських лікарів, сучасні технології та доказову медицину.
-          </p>
-          <p class="ab-hero__note">Від точної діагностики до хірургічного лікування, стаціонарного перебування та подальшого відновлення.</p>
+          <p class="lead" set:html={rich(about.hero.lead, vars)} />
+          {about.hero.note && <p class="ab-hero__note" set:html={rich(about.hero.note, vars)} />}
         </div>
       </div>
     </div>
@@ -97,22 +52,15 @@ const crumbs = [
     )}
   </header>
 
+  {about.history.show && (
   <section class="section" aria-labelledby="ab-history">
     <div class="container ab-split">
       <div>
         <p class="eyebrow">Розвиток</p>
-        <h2 id="ab-history">Від ортопедії та нейрохірургії — до багатопрофільного центру</h2>
+        <h2 id="ab-history" set:html={rich(about.history.title, vars)} />
       </div>
       <div class="ab-split__text">
-        <p>
-          «ХІЛІНГ» розвивався на основі сильних напрямів ортопедії, травматології та нейрохірургії. Сьогодні це
-          багатопрофільний медичний центр, який відповідає сучасним стандартам медицини та потребам пацієнтів Житомира і
-          Житомирської області.
-        </p>
-        <p>
-          У центрі працює мультидисциплінарна команда — {doctorCount} лікарів, профілі яких є на сайті. Лікарі регулярно
-          оперують у європейських клініках і впроваджують сучасні методики у щоденну практику в Житомирі.
-        </p>
+        {paragraphs.map((p) => <p set:html={rich(p, vars)} />)}
         <ul role="list" class="ab-faces" aria-label="Деякі лікарі центру">
           {faces.map((d) => (
             <li>
@@ -126,13 +74,15 @@ const crumbs = [
       </div>
     </div>
   </section>
+  )}
 
+  {about.directions.show && (
   <section class="section section--paper" aria-labelledby="ab-dirs">
     <div class="container">
       <div class="section-head section-head--split">
         <div>
           <p class="eyebrow">Напрями</p>
-          <h2 id="ab-dirs">Що доступно в центрі</h2>
+          <h2 id="ab-dirs" set:html={rich(about.directions.title, vars)} />
         </div>
         <a href="/services/" class="link-arrow">Усі {SERVICES.length} напрямів <Icon name="arrow-right" /></a>
       </div>
@@ -141,8 +91,8 @@ const crumbs = [
           <section class="ab-col" aria-labelledby={`ab-col-${i}`} data-reveal style={`--reveal-i:${i}`}>
             <h3 id={`ab-col-${i}`} class="ab-col__t"><span class="tabular">0{i + 1}</span> {b.title}</h3>
             <ul role="list">
-              {b.items.map(([label, slug]) => (
-                <li><a href={serviceUrl(slug)}>{label}</a></li>
+              {b.items.map((item) => (
+                <li>{item.href ? <a href={item.href}>{item.label}</a> : item.label}</li>
               ))}
             </ul>
           </section>
@@ -150,36 +100,40 @@ const crumbs = [
       </div>
     </div>
   </section>
+  )}
 
+  {about.infra.show && (
   <section class="section section--dark on-dark" aria-labelledby="ab-infra">
     <div class="container">
       <div class="section-head section-head--split">
         <div>
           <p class="eyebrow">Інфраструктура</p>
-          <h2 id="ab-infra">Діагностика, операція і стаціонар — <em class="accent">без переїздів між клініками</em></h2>
+          <h2 id="ab-infra" set:html={rich(about.infra.title, vars)} />
         </div>
       </div>
       <ul role="list" class="ab-infra">
         {infra.map((x) => (
           <li>
-            <span class="ab-infra__ico"><Icon name={x.icon} size={24} /></span>
+            <span class="ab-infra__ico"><Icon name={x.icon as 'check'} size={24} /></span>
             <h3 class="ab-infra__t">{x.t}</h3>
             <p class="ab-infra__d">{x.d}</p>
-            {'href' in x && <a href={x.href} class="link-arrow">Детальніше <Icon name="arrow-right" /></a>}
+            {x.href && <a href={x.href} class="link-arrow">Детальніше <Icon name="arrow-right" /></a>}
           </li>
         ))}
       </ul>
     </div>
   </section>
+  )}
 
+  {about.approach.show && (
   <section class="section" aria-labelledby="ab-approach">
     <div class="container ab-split">
       <div>
         <p class="eyebrow">Підхід</p>
-        <h2 id="ab-approach">Для пацієнта важлива не лише точна діагностика, а й довіра</h2>
+        <h2 id="ab-approach" set:html={rich(about.approach.title, vars)} />
       </div>
       <ol role="list" class="ab-approach">
-        {approach.map(([t, d], i) => (
+        {approach.map(({ t, d }, i) => (
           <li>
             <span class="ab-approach__n tabular">{i + 1}</span>
             <div>
@@ -191,40 +145,41 @@ const crumbs = [
       </ol>
     </div>
   </section>
+  )}
 
+  {about.partner.show && (
   <section class="section--sm" aria-labelledby="ab-partner">
     <div class="container ab-partner">
       <div class="ab-partner__badge"><Icon name="globe" size={28} /></div>
       <div>
         <p class="eyebrow">Міжнародний партнер</p>
-        <h2 id="ab-partner" class="ab-partner__t">{SITE.partner.name}, {SITE.partner.city}</h2>
-        <p class="ab-partner__d">
-          Високоспеціалізований центр, що проводить складні ортопедичні, травматологічні та нейрохірургічні операції,
-          зокрема малоінвазивні втручання на хребті та суглобах. Для пацієнтів «ХІЛІНГ» доступні онлайн-консультації
-          без виїзду за кордон та оперативні втручання на базі клініки в Німеччині.
-        </p>
+        <h2 id="ab-partner" class="ab-partner__t">{about.partner.name}</h2>
+        <p class="ab-partner__d" set:html={rich(about.partner.text, vars)} />
       </div>
     </div>
   </section>
+  )}
 
+  {about.kids.show && (
   <section class="section section--sage" aria-labelledby="ab-kids">
     <div class="container ab-kids">
       {sign && <Image src={sign} alt="Вивіска «Здорова дитина» у медичному центрі «ХІЛІНГ»" widths={[400, 640, 900]} sizes="(min-width: 64rem) 30vw, 100vw" loading="lazy" class="ab-kids__img" />}
       <div>
         <p class="eyebrow">«Здорова дитина»</p>
-        <h2 id="ab-kids">Окремий дитячий напрям</h2>
-        <p class="lead ab-kids__lead">Педіатр, неонатолог і дитячі спеціалісти: хірург, невролог, ортопед, гастроентеролог, психолог та логопед.</p>
-        <a href={serviceUrl('pediatrics')} class="link-arrow">Про дитячий напрям <Icon name="arrow-right" /></a>
+        <h2 id="ab-kids" set:html={rich(about.kids.title, vars)} />
+        <p class="lead ab-kids__lead" set:html={rich(about.kids.lead, vars)} />
+        <a href={about.kids.href} class="link-arrow">Про дитячий напрям <Icon name="arrow-right" /></a>
       </div>
     </div>
   </section>
+  )}
 
   <section class="section" aria-labelledby="ab-contacts">
     <div class="container">
       <div class="section-head section-head--split">
         <div>
           <p class="eyebrow">Адреси</p>
-          <h2 id="ab-contacts">Дві адреси в Житомирі</h2>
+          <h2 id="ab-contacts" set:html={rich(about.contacts.title, vars)} />
         </div>
         <BookButton icon source="about" />
       </div>

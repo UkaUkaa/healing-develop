@@ -161,11 +161,12 @@ export const DEFAULT_HOME: HomeContent = {
 };
 
 /** Saved content over the defaults, section by section — a section added later simply keeps its default. */
-export function mergeHome(saved?: Partial<HomeContent> | null): HomeContent {
-  const out = structuredClone(DEFAULT_HOME) as unknown as Record<string, object>;
+export function mergeSections<T extends object>(defaults: T, saved?: Partial<T> | null): T {
+  const out = structuredClone(defaults) as unknown as Record<string, object>;
   for (const key of Object.keys(out)) {
     const part = (saved as Record<string, object> | null | undefined)?.[key];
     if (part && typeof part === 'object') out[key] = { ...out[key], ...part };
   }
-  return out as unknown as HomeContent;
+  return out as unknown as T;
 }
+export const mergeHome = (saved?: Partial<HomeContent> | null) => mergeSections(DEFAULT_HOME, saved);

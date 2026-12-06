@@ -4,7 +4,7 @@ import { readImageField } from './uploads';
 
 type Row = Record<string, string>;
 
-function list(form: FormData, name: string, keys: Record<string, number>, max: number): Row[] {
+export function list(form: FormData, name: string, keys: Record<string, number>, max: number): Row[] {
   let raw: unknown;
   try { raw = JSON.parse(String(form.get(name) ?? '[]')); } catch { return []; }
   if (!Array.isArray(raw)) return [];
@@ -16,7 +16,7 @@ function list(form: FormData, name: string, keys: Record<string, number>, max: n
 }
 
 /** Links typed or chosen by an editor stay inside the site. */
-const href = (v: string) => (/^\/(?!\/)[^\s"'<>]*$/.test(v) ? v : '/');
+export const href = (v: string) => (/^\/(?!\/)[^\s"'<>]*$/.test(v) ? v : '/');
 
 export async function readHome(form: FormData, prev: HomeContent): Promise<{ ok: true; home: HomeContent } | { ok: false; error: string; home: HomeContent }> {
   // An emptied required text keeps its previous value instead of leaving a hole in the layout.

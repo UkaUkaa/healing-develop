@@ -1,0 +1,173 @@
+---
+/**
+ * Editor of the "Про центр" page: one collapsible panel per section, in the order they appear.
+ * The form is read by src/server/about.ts.
+ */
+import Icon from '@/components/ui/Icon.astro';
+import ImageField from './ImageField.astro';
+import ListField from './ListField.astro';
+import type { AboutContent } from '@/data/about';
+import { HOME_ICONS } from '@/data/home';
+import { homeImage } from '@/lib/content';
+
+interface Option { value: string; label: string; group?: string }
+interface Props { about: AboutContent; doctors: Option[]; links: Option[] }
+const { about: a, doctors, links } = Astro.props;
+
+const link = (label = 'Куди веде') => ({ key: 'href', label, type: 'select' as const, options: links });
+const ordinal = ['Перша', 'Друга', 'Третя'];
+---
+<p class="adm-note adm-note--ok adm-note--block" style="font-weight:400"><Icon name="info" size={18} />
+  <span>
+    Секції йдуть у тому ж порядку, що й на сторінці. У заголовках і текстах працюють позначки:
+    текст між зірочками <code>*ось так*</code> виділяється кольором, а <code>{'{лікарів}'}</code> і <code>{'{телефон}'}</code>
+    самі замінюються на кількість лікарів і головний телефон.
+  </span>
+</p>
+
+<details class="adm-panel adm-sec" open>
+  <summary><b>Початок сторінки</b><small>Заголовок, вступ і велике фото</small></summary>
+  <div class="adm-fields adm-sec__body">
+    <div class="adm-field">
+      <label for="a_hero_title">Заголовок</label>
+      <textarea class="adm-textarea" id="a_hero_title" name="a_hero_title" maxlength="200" style="min-height:4.25rem">{a.hero.title}</textarea>
+    </div>
+    <div class="adm-field">
+      <label for="a_hero_lead">Вступ</label>
+      <textarea class="adm-textarea" id="a_hero_lead" name="a_hero_lead" maxlength="600" style="min-height:5.5rem">{a.hero.lead}</textarea>
+    </div>
+    <div class="adm-field">
+      <label for="a_hero_note">Додатковий рядок</label>
+      <textarea class="adm-textarea" id="a_hero_note" name="a_hero_note" maxlength="300" style="min-height:4.25rem">{a.hero.note}</textarea>
+      <span class="adm-hint">Дрібніший текст під вступом. Необов’язково.</span>
+    </div>
+    <ImageField name="a_hero_image" label="Велике фото" current={homeImage(a.hero.image)}
+      hint="Широке горизонтальне фото на всю ширину сторінки. Воно ж показується, коли посиланням діляться в соцмережах." />
+  </div>
+</details>
+
+<details class="adm-panel adm-sec">
+  <summary><b>Розвиток</b><small>Історія центру і кілька фото лікарів</small></summary>
+  <div class="adm-fields adm-sec__body">
+    <label class="adm-check"><input type="checkbox" name="a_history_show" checked={a.history.show} /> <span>Показувати на сторінці</span></label>
+    <div class="adm-field">
+      <label for="a_history_title">Заголовок</label>
+      <input class="adm-input" id="a_history_title" name="a_history_title" value={a.history.title} maxlength="200" />
+    </div>
+    <div class="adm-field">
+      <label for="a_history_text">Текст</label>
+      <textarea class="adm-textarea" id="a_history_text" name="a_history_text" maxlength="3000" style="min-height:12rem">{a.history.text}</textarea>
+      <span class="adm-hint">Новий абзац — через порожній рядок.</span>
+    </div>
+    <fieldset class="adm-fieldset">
+      <legend class="adm-label">Фото лікарів під текстом</legend>
+      <ListField name="a_history_faces" items={a.history.faces.map((slug) => ({ slug }))} add="Додати лікаря" max={8}
+        columns={[{ key: 'slug', label: 'Лікар', type: 'select', options: doctors }]}
+        empty="Нікого не вибрано — залишиться лише кружечок із кількістю лікарів." />
+    </fieldset>
+  </div>
+</details>
+
+<details class="adm-panel adm-sec">
+  <summary><b>Напрями</b><small>Три колонки зі списками того, що доступно в центрі</small></summary>
+  <div class="adm-fields adm-sec__body">
+    <label class="adm-check"><input type="checkbox" name="a_directions_show" checked={a.directions.show} /> <span>Показувати на сторінці</span></label>
+    <div class="adm-field">
+      <label for="a_directions_title">Заголовок</label>
+      <input class="adm-input" id="a_directions_title" name="a_directions_title" value={a.directions.title} maxlength="200" />
+    </div>
+    {a.directions.columns.map((c, i) => (
+      <fieldset class="adm-fieldset adm-sec__sub">
+        <legend>{ordinal[i]} колонка</legend>
+        <div class="adm-fields">
+          <div class="adm-field">
+            <label for={`a_col${i}_title`}>Назва колонки</label>
+            <input class="adm-input" id={`a_col${i}_title`} name={`a_col${i}_title`} value={c.title} maxlength="60" />
+          </div>
+          <ListField name={`a_col${i}_items`} items={c.items} add="Додати рядок" max={8}
+            columns={[{ key: 'label', label: 'Текст', max: 140, wide: true }, link('Куди веде (необов’язково)')]} />
+        </div>
+      </fieldset>
+    ))}
+  </div>
+</details>
+
+<details class="adm-panel adm-sec">
+  <summary><b>Інфраструктура</b><small>Темний блок із картками: стаціонар, операційні, реанімобіль…</small></summary>
+  <div class="adm-fields adm-sec__body">
+    <label class="adm-check"><input type="checkbox" name="a_infra_show" checked={a.infra.show} /> <span>Показувати на сторінці</span></label>
+    <div class="adm-field">
+      <label for="a_infra_title">Заголовок</label>
+      <input class="adm-input" id="a_infra_title" name="a_infra_title" value={a.infra.title} maxlength="200" />
+    </div>
+    <ListField name="a_infra_items" items={a.infra.items} add="Додати картку" max={6}
+      columns={[
+        { key: 't', label: 'Назва', max: 80 },
+        { key: 'icon', label: 'Значок', type: 'select', options: [...HOME_ICONS] },
+        { key: 'd', label: 'Пояснення', type: 'area', max: 300, wide: true },
+        { ...link('Посилання «Детальніше» (необов’язково)'), wide: true },
+      ]} />
+  </div>
+</details>
+
+<details class="adm-panel adm-sec">
+  <summary><b>Підхід</b><small>Пронумеровані принципи роботи з пацієнтом</small></summary>
+  <div class="adm-fields adm-sec__body">
+    <label class="adm-check"><input type="checkbox" name="a_approach_show" checked={a.approach.show} /> <span>Показувати на сторінці</span></label>
+    <div class="adm-field">
+      <label for="a_approach_title">Заголовок</label>
+      <input class="adm-input" id="a_approach_title" name="a_approach_title" value={a.approach.title} maxlength="200" />
+    </div>
+    <ListField name="a_approach_items" items={a.approach.items} add="Додати принцип" max={6}
+      columns={[{ key: 't', label: 'Назва', max: 120, wide: true }, { key: 'd', label: 'Пояснення', type: 'area', max: 300, wide: true }]} />
+  </div>
+</details>
+
+<details class="adm-panel adm-sec">
+  <summary><b>Міжнародний партнер</b><small>Назва клініки-партнера і короткий опис</small></summary>
+  <div class="adm-fields adm-sec__body">
+    <label class="adm-check"><input type="checkbox" name="a_partner_show" checked={a.partner.show} /> <span>Показувати на сторінці</span></label>
+    <div class="adm-field">
+      <label for="a_partner_name">Назва і місто</label>
+      <input class="adm-input" id="a_partner_name" name="a_partner_name" value={a.partner.name} maxlength="120" />
+    </div>
+    <div class="adm-field">
+      <label for="a_partner_text">Опис</label>
+      <textarea class="adm-textarea" id="a_partner_text" name="a_partner_text" maxlength="800" style="min-height:7rem">{a.partner.text}</textarea>
+    </div>
+  </div>
+</details>
+
+<details class="adm-panel adm-sec">
+  <summary><b>Дитячий напрям</b><small>Блок «Здорова дитина» з фото і посиланням</small></summary>
+  <div class="adm-fields adm-sec__body">
+    <label class="adm-check"><input type="checkbox" name="a_kids_show" checked={a.kids.show} /> <span>Показувати на сторінці</span></label>
+    <div class="adm-field">
+      <label for="a_kids_title">Заголовок</label>
+      <input class="adm-input" id="a_kids_title" name="a_kids_title" value={a.kids.title} maxlength="200" />
+    </div>
+    <div class="adm-field">
+      <label for="a_kids_lead">Текст</label>
+      <textarea class="adm-textarea" id="a_kids_lead" name="a_kids_lead" maxlength="500" style="min-height:4.25rem">{a.kids.lead}</textarea>
+    </div>
+    <div class="adm-field">
+      <label for="a_kids_href">Куди веде посилання «Про дитячий напрям»</label>
+      <select class="adm-select" id="a_kids_href" name="a_kids_href">
+        {!links.some((l) => l.value === a.kids.href) && <option value={a.kids.href} selected>{a.kids.href}</option>}
+        {links.map((l) => <option value={l.value} selected={l.value === a.kids.href}>{l.label}</option>)}
+      </select>
+    </div>
+    <ImageField name="a_kids_image" label="Фото" current={homeImage(a.kids.image)} hint="Горизонтальне або квадратне фото." />
+  </div>
+</details>
+
+<details class="adm-panel adm-sec">
+  <summary><b>Адреси</b><small>Останній блок сторінки; він є завжди</small></summary>
+  <div class="adm-fields adm-sec__body">
+    <div class="adm-field">
+      <label for="a_contacts_title">Заголовок</label>
+      <input class="adm-input" id="a_contacts_title" name="a_contacts_title" value={a.contacts.title} maxlength="120" />
+      <span class="adm-hint">Самі адреси, телефони та ліцензія беруться з «Налаштувань сайту».</span>
+    </div>
+  </div>
+</details>

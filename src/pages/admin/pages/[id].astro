@@ -5,6 +5,7 @@ import BodyEditor from '@/components/admin/BodyEditor.astro';
 import EntryRail from '@/components/admin/EntryRail.astro';
 import SeoFields from '@/components/admin/SeoFields.astro';
 import HomeFields from '@/components/admin/HomeFields.astro';
+import AboutFields from '@/components/admin/AboutFields.astro';
 import Icon from '@/components/ui/Icon.astro';
 import { createEntry, deleteEntry, getEntry, listEntries, listRevisions, restoreFromForm, saveEntry } from '@/server/entries';
 import { dateToKyivInput, kyivInputToDate, str, visibility } from '@/server/admin';
@@ -12,6 +13,8 @@ import { fromFlat, readFlat, toFlat } from '@/server/body';
 import { readSlug, withSeo } from '@/server/seo';
 import { SYSTEM_PAGES, systemPage } from '@/server/pages';
 import { readHome } from '@/server/home';
+import { readAbout } from '@/server/about';
+import { mergeAbout, type AboutContent } from '@/data/about';
 import { mergeHome, type HomeContent } from '@/data/home';
 import { STATUSES, type Status } from '@/server/db';
 import { truncate, type Block, type Section, type SeoData } from '@/lib/content';
@@ -26,13 +29,15 @@ if (!isNew && !entry) return Astro.redirect(list);
 
 type Data = {
   system?: string; summary?: string; intro?: Block[]; sections?: Section[];
-  seoDescription?: string; inFooter?: boolean; seo?: SeoData; home?: Partial<HomeContent>; [key: string]: unknown;
+  seoDescription?: string; inFooter?: boolean; seo?: SeoData; home?: Partial<HomeContent>; about?: Partial<AboutContent>; [key: string]: unknown;
 };
 let data = (entry?.data ?? {}) as Data;
 const sys = data.system && entry ? systemPage(entry.slug) : undefined;
-// The home page is the one built-in page whose content is edited here too.
+// Built-in pages whose content is edited here too, not only the search-engine settings.
 const isHome = sys?.path === '/';
+const isAbout = sys?.path === '/about/';
 let home = mergeHome(data.home);
+let about = mergeAbout(data.about);
 
 let error = '';
 let title = entry?.title ?? '';
@@ -54,9 +59,10 @@ if (Astro.request.method === 'POST') {
 
   if (sys && entry) {
     // Built-in page: what search engines see — and, for the home page, its content.
-    const read = isHome ? await readHome(form, home) : undefined;
-    if (read) home = read.home;
-    data = { ...withSeo(data, new FormData()), system: sys.path, ...(read ? { home } : {}) };
+    const read = isHome ? await readHome(form, home) : isAbout ? await readAbout(form, about) : undefined;
+    if (read && 'home' in read) home = read.home;
+    if (read && 'about' in read) about = read.about;
+    data = { ...withSeo(data, new FormData()), system: sys.path, ...(isHome ? { home } : {}), ...(isAbout ? { about } : {}) };
     const seoTitle = str(form, 'seoTitle', 160);
     const seo: SeoData = { ...(seoTitle ? { title: seoTitle } : {}), ...(form.get('noindex') === 'on' ? { noindex: true } : {}) };
     const seoDescription = str(form, 'seoDescription', 300);
@@ -101,7 +107,7 @@ if (Astro.request.method === 'POST') {
 }
 
 // Choices for the home page editor: doctors and pages that are on the site now.
-const pick = isHome ? await Promise.all([listEntries('doctor'), listEntries('service'), listEntries('page')]) : undefined;
+const pick = isHome || isAbout ? await Promise.all([listEntries('doctor'), listEntries('service'), listEntries('page')]) : undefined;
 const live = <T extends { status: string }>(rows: T[]) => rows.filter((r) => r.status === 'published');
 const homeDoctors = pick ? live(pick[0]).map((d) => ({ value: d.slug, label: d.title })) : [];
 const homeLinks = pick ? [
@@ -131,6 +137,12 @@ const publicHref = sys ? sys.path : entry && v?.key === 'published' ? `/${entry.
       {isHome ? (
         <>
           <HomeFields home={home} doctors={homeDoctors} links={homeLinks} />
+          <SeoFields seo={data.seo} description={data.seoDescription ?? ''} autoTitle={sys!.title} autoH1="" autoDescription={sys!.description}
+            base={sys!.path} plain />
+        </>
+      ) : isAbout ? (
+        <>
+          <AboutFields about={about} doctors={homeDoctors} links={homeLinks} />
           <SeoFields seo={data.seo} description={data.seoDescription ?? ''} autoTitle={sys!.title} autoH1="" autoDescription={sys!.description}
             base={sys!.path} plain />
         </>
@@ -170,7 +182,7 @@ const publicHref = sys ? sys.path : entry && v?.key === 'published' ? `/${entry.
     </form>
 
     {sys
-      ? <EntryRail form="page" status="published" updatedAt={entry!.updatedAt} history={history} what={isHome ? 'сторінку' : 'налаштування'} fixed />
+      ? <EntryRail form="page" status="published" updatedAt={entry!.updatedAt} history={history} what={isHome || isAbout ? 'сторінку' : 'налаштування'} fixed />
       : <EntryRail form="page" status={status} updatedAt={entry?.updatedAt ?? new Date()} history={history} what="сторінку"
           allowDraft schedule={dateToKyivInput(publishAt)}
           previewHref={entry ? `/admin/preview/pages/${entry.id}/` : undefined}

@@ -13,6 +13,7 @@ import { entries, getDb, redirects, serviceDoctors, settings, type EntryType } f
 import { DEFAULT_BOOKING, getImage, setContent, type BookingSettings, type ContentState, type DoctorContent, type NewsContent, type PageContent, type Promo, type PromoContent, type SeoData, type ServiceContent } from '@/lib/content';
 import { FOOTER_LINKS, MAIN_NAV, type NavItem } from '@/data/navigation';
 import { mergeHome, type HomeContent } from '@/data/home';
+import { mergeAbout, type AboutContent } from '@/data/about';
 import { SERVICES, SERVICE_ALIASES, type ServiceMeta } from '@/data/services';
 import { DOCTOR_GROUPS, type DoctorGroupId } from '@/data/doctors';
 import { applySite, mergeSite, type SiteSettings } from './site-settings';
@@ -88,11 +89,13 @@ async function load() {
   // Pages: built-in ones only carry search-engine settings, the rest are text pages.
   const pages: PageContent[] = [];
   let home = mergeHome();
+  let about = mergeAbout();
   const footer: NavItem[] = [];
   for (const r of rows.filter((x) => x.type === 'page').sort((a, b) => a.id - b.id)) {
     const d = r.data as { system?: string; seo?: SeoData; seoDescription?: string; summary?: string; inFooter?: boolean } & Partial<PageContent>;
     if (d.system) {
       if (d.system === '/') home = mergeHome((d as { home?: Partial<HomeContent> }).home);
+      if (d.system === '/about/') about = mergeAbout((d as { about?: Partial<AboutContent> }).about);
       seo[d.system] = { ...d.seo, ...(d.seoDescription ? { description: d.seoDescription } : {}) };
       continue;
     }
@@ -112,6 +115,7 @@ async function load() {
   const state: ContentState = {
     pages,
     home,
+    about,
     booking: { ...DEFAULT_BOOKING, ...(setting('booking') as Partial<BookingSettings> | undefined) },
     seo,
     doctorAliases: aliases.doctor,
