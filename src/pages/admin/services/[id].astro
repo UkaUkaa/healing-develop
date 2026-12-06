@@ -2,6 +2,7 @@
 import AdminLayout from '@/components/admin/AdminLayout.astro';
 import EntryRail from '@/components/admin/EntryRail.astro';
 import ImageField from '@/components/admin/ImageField.astro';
+import FaqField from '@/components/admin/FaqField.astro';
 import BodyEditor from '@/components/admin/BodyEditor.astro';
 import SeoFields from '@/components/admin/SeoFields.astro';
 import Icon from '@/components/ui/Icon.astro';
@@ -13,8 +14,8 @@ import { LOCATIONS } from '@/data/site';
 import { getImage, type PriceGroup } from '@/lib/content';
 import { readImageField } from '@/server/uploads';
 import { readSlug, withSeo } from '@/server/seo';
-import { fromFlat, readFlat, toFlat } from '@/server/body';
-import type { Block, Section } from '@/lib/content';
+import { fromFlat, readFaq, readFlat, toFlat } from '@/server/body';
+import type { Block, FaqItem, Section } from '@/lib/content';
 import type { SeoData } from '@/lib/content';
 
 export const prerender = false;
@@ -28,7 +29,7 @@ interface ServiceData {
   locations?: string[];
   facts?: Fact[];
   featured?: boolean;
-  content?: { intro?: Block[]; sections?: Section[]; seoDescription?: string; prices?: PriceGroup[]; priceNote?: string; cover?: string | null; [key: string]: unknown };
+  content?: { intro?: Block[]; sections?: Section[]; faq?: FaqItem[]; seoDescription?: string; prices?: PriceGroup[]; priceNote?: string; cover?: string | null; [key: string]: unknown };
   [key: string]: unknown;
 }
 
@@ -96,6 +97,7 @@ if (Astro.request.method === 'POST') {
   const cover = await readImageField(form, 'cover', data.content?.cover);
   const body = readFlat(String(form.get('body') ?? ''));
   if (body) blocks = body;
+  const faq = readFaq(String(form.get('faq') ?? ''));
 
   const address = entry ? await readSlug(entry, form) : undefined;
   const { menuTitle: _m, facts: _f, featured: _ft, ...rest } = withSeo(data, form);
@@ -112,6 +114,7 @@ if (Astro.request.method === 'POST') {
     content: {
       ...content,
       ...fromFlat(blocks, data.content?.sections),
+      faq: faq ?? data.content?.faq ?? [],
       ...(cover.ok ? { cover: cover.file } : {}),
       seoDescription: str(form, 'seoDescription', 300),
       prices: newPrices ?? data.content?.prices ?? [],
@@ -121,6 +124,7 @@ if (Astro.request.method === 'POST') {
 
   if (!cover.ok) error = cover.error;
   else if (address && !address.ok) error = address.error;
+  else if (!faq) error = 'Не вдалося прочитати запитання, тому нічого не збережено. Оновіть сторінку й спробуйте ще раз.';
   else if (!body) error = 'Не вдалося прочитати текст сторінки, тому нічого не збережено. Оновіть сторінку й спробуйте ще раз.';
   else if (!newPrices) error = 'Не вдалося прочитати ціни, тому нічого не збережено. Оновіть сторінку й спробуйте ще раз.';
   else if (title.length < 2) error = 'Вкажіть назву послуги.';
@@ -268,6 +272,14 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
         </div>
         <BodyEditor name="body" blocks={blocks} label="Текст"
           hint="Текст можна вставити з Word або іншого сайту — зайве оформлення зникне саме." />
+      </section>
+
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div>
+          <h2>Часті запитання</h2>
+          <p class="adm-hint">Запитання, які пацієнти ставлять найчастіше. На сторінці послуги вони розкриваються по натисканню; Google може показати їх просто в результатах пошуку.</p>
+        </div>
+        <FaqField name="faq" items={data.content?.faq ?? []} />
       </section>
 
       <SeoFields seo={data.seo as SeoData | undefined} description={data.content?.seoDescription ?? ''}

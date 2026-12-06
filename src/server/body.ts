@@ -62,3 +62,17 @@ export function readFlat(raw: string): Block[] | null {
   }
   return out;
 }
+
+/**
+ * "Часті запитання" as sent by the editor ([{ q, a }] with plain-text answers) → stored items.
+ * Pairs with an empty question or answer are dropped. Null = unreadable, so nothing gets wiped.
+ */
+export function readFaq(raw: string): { q: string; a: Block[] }[] | null {
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { return null; }
+  if (!Array.isArray(parsed)) return null;
+  return parsed.slice(0, 40).map((item) => ({
+    q: clean(item?.q, 300),
+    a: String(item?.a ?? '').slice(0, 4000).split(/\r?\n/).map((line) => clean(line, 2000)).filter(Boolean).map((x): Block => ({ t: 'p', x })),
+  })).filter((f) => f.q && f.a.length);
+}

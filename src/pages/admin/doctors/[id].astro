@@ -2,6 +2,7 @@
 import AdminLayout from '@/components/admin/AdminLayout.astro';
 import EntryRail from '@/components/admin/EntryRail.astro';
 import ImageField from '@/components/admin/ImageField.astro';
+import FaqField from '@/components/admin/FaqField.astro';
 import BodyEditor from '@/components/admin/BodyEditor.astro';
 import SeoFields from '@/components/admin/SeoFields.astro';
 import Icon from '@/components/ui/Icon.astro';
@@ -11,8 +12,8 @@ import { STATUSES, type Status } from '@/server/db';
 import { readImageField } from '@/server/uploads';
 import { getImage, prettySpecialty, type SeoData } from '@/lib/content';
 import { readSlug, withSeo } from '@/server/seo';
-import { fromFlat, readFlat, toFlat } from '@/server/body';
-import type { Block, Section } from '@/lib/content';
+import { fromFlat, readFaq, readFlat, toFlat } from '@/server/body';
+import type { Block, FaqItem, Section } from '@/lib/content';
 import { DOCTOR_GROUPS } from '@/data/doctors';
 import { LOCATIONS } from '@/data/site';
 import { CATEGORIES } from '@/data/services';
@@ -26,6 +27,7 @@ interface DoctorData {
   summary?: string;
   intro?: Block[];
   sections?: Section[];
+  faq?: FaqItem[];
   seoDescription?: string;
   experience?: { years: number; over: boolean; label: string } | null;
   education?: string[];
@@ -78,6 +80,7 @@ if (Astro.request.method === 'POST') {
   const photo = await readImageField(form, 'photo', data.photo);
   const body = readFlat(String(form.get('body') ?? ''));
   if (body) blocks = body;
+  const faq = readFaq(String(form.get('faq') ?? ''));
   const address = entry ? await readSlug(entry, form) : undefined;
   const education = String(form.get('education') ?? '').split(/\r?\n/).map((l) => l.replace(/^[\s•\-–—*]+/, '').trim().slice(0, 300)).filter(Boolean).slice(0, 20);
   const days = DAYS.map((_, i) => str(form, `day_${i}`, 40));
@@ -87,6 +90,7 @@ if (Astro.request.method === 'POST') {
   data = {
     ...withSeo(data, form),
     ...fromFlat(blocks, data.sections),
+    faq: faq ?? data.faq ?? [],
     ...(photo.ok ? { photo: photo.file } : {}),
     specialty,
     group: DOCTOR_GROUPS.some((g) => g.id === group) ? group : 'other',
@@ -100,6 +104,7 @@ if (Astro.request.method === 'POST') {
 
   if (!photo.ok) error = photo.error;
   else if (address && !address.ok) error = address.error;
+  else if (!faq) error = 'Не вдалося прочитати запитання, тому нічого не збережено. Оновіть сторінку й спробуйте ще раз.';
   else if (!body) error = 'Не вдалося прочитати текст, тому нічого не збережено. Оновіть сторінку й спробуйте ще раз.';
   else if (title.length < 3) error = 'Вкажіть прізвище та ім’я лікаря.';
   else if (!specialty) error = 'Вкажіть спеціальність лікаря.';
@@ -209,6 +214,14 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
         </div>
         <BodyEditor name="body" blocks={blocks} label="Текст"
           hint="Текст можна вставити з Word або іншого сайту — зайве оформлення зникне саме." />
+      </section>
+
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div>
+          <h2>Часті запитання</h2>
+          <p class="adm-hint">Запитання, які пацієнти ставлять цьому лікареві найчастіше. На його сторінці вони розкриваються по натисканню.</p>
+        </div>
+        <FaqField name="faq" items={data.faq ?? []} />
       </section>
 
       <section class="adm-panel adm-panel--pad adm-fields">

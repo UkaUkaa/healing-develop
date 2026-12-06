@@ -324,3 +324,11 @@ a.adm-tile:hover { border-color: var(--pine-500); }
 .adm-days { display: grid; gap: var(--s-2); max-width: 26rem; }
 .adm-days label { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: center; gap: var(--s-3); font-size: var(--fs-small); color: var(--ink); }
 .adm-days .adm-input { min-height: 2.5rem; padding-block: 0.4rem; }
+
+/* ——— Questions and answers ——— */
+.adm-faq { display: grid; gap: var(--s-4); justify-items: start; }
+.adm-faq__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-4); width: 100%; counter-reset: faq; }
+.adm-faq__item { display: grid; gap: var(--s-3); padding: var(--s-4); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--white); }
+.adm-faq__tools { display: flex; gap: var(--s-4); flex-wrap: wrap; }
+.adm-faq__tools button:disabled { opacity: 0.35; cursor: default; text-decoration: none; }
+.adm-faq__tools .adm-link--danger { margin-left: auto; }
