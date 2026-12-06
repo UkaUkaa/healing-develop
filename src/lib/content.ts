@@ -85,6 +85,8 @@ export interface Promo extends PromoContent {
 export interface SeoData {
   /** Full <title>, used as typed. */
   title?: string;
+  /** Description for built-in pages (others keep theirs in `seoDescription`). */
+  description?: string;
   /** Main heading of the page when it should differ from the name. */
   h1?: string;
   noindex?: boolean;
@@ -110,8 +112,19 @@ export const DEFAULT_BOOKING: BookingSettings = {
   successText: 'Адміністратор центру зателефонує вам найближчим часом, щоб узгодити час візиту.',
 };
 
+/** Text page created in the admin panel, shown at "/<slug>/". */
+export interface PageContent {
+  slug: string;
+  title: string;
+  summary: string;
+  intro: Block[];
+  sections: Section[];
+  seoDescription: string;
+}
+
 export interface ContentState {
   booking: BookingSettings;
+  pages: PageContent[];
   /** Page path ("/news/x/") → its search-engine settings. */
   seo: Record<string, SeoData>;
   /** First address of a doctor → the current one, after a rename. */
@@ -121,7 +134,7 @@ export interface ContentState {
   news: { slug: string; data: NewsContent }[];
   promos: Promo[];
 }
-let state: ContentState = { booking: DEFAULT_BOOKING, seo: {}, doctorAliases: {}, services: {}, doctors: [], news: [], promos: [] };
+let state: ContentState = { booking: DEFAULT_BOOKING, pages: [], seo: {}, doctorAliases: {}, services: {}, doctors: [], news: [], promos: [] };
 let doctorCache: Doctor[] | null = null;
 let newsCache: NewsItem[] | null = null;
 
@@ -132,6 +145,10 @@ export function setContent(next: ContentState) {
 }
 
 export const getBookingSettings = (): BookingSettings => state.booking;
+
+export const getPages = (): PageContent[] => state.pages;
+export const getPage = (slug: string) => state.pages.find((p) => p.slug === slug);
+export const pageUrl = (slug: string) => `/${slug}/`;
 
 const NO_SEO: SeoData = {};
 /** Search-engine settings of the page at this path (empty object when nothing was set). */

@@ -10,7 +10,7 @@
  */
 import { and, eq, gt, isNull, lte, or } from 'drizzle-orm';
 import { entries, getDb, redirects, serviceDoctors, settings, type EntryType } from './db';
-import { DEFAULT_BOOKING, setContent, type BookingSettings, type ContentState, type DoctorContent, type NewsContent, type Promo, type PromoContent, type SeoData, type ServiceContent } from '@/lib/content';
+import { DEFAULT_BOOKING, setContent, type BookingSettings, type ContentState, type DoctorContent, type NewsContent, type PageContent, type Promo, type PromoContent, type SeoData, type ServiceContent } from '@/lib/content';
 import { FOOTER_LINKS, MAIN_NAV, type NavItem } from '@/data/navigation';
 import { SERVICES, SERVICE_ALIASES, type ServiceMeta } from '@/data/services';
 import { DOCTOR_GROUPS, type DoctorGroupId } from '@/data/doctors';
@@ -23,6 +23,8 @@ const PROMO_LINK: NavItem = { label: 'Акції', href: '/promo/' };
 export const PUBLIC_BASE: Record<EntryType, string> = { doctor: '/doctors/', service: '/services/', news: '/news/', promo: '/promo/', page: '/' };
 
 let redirectMap = new Map<string, string>();
+/** Footer links added for text pages on the previous load (replaced on the next one). */
+let footerPages: NavItem[] = [];
 
 /** Address this path permanently moved to, if any. */
 export function findRedirect(pathname: string): string | undefined {
@@ -74,9 +76,26 @@ async function load() {
   const aliases = { doctor: {} as Record<string, string>, service: {} as Record<string, string> };
   for (const r of rows) {
     const { seo: own, key } = r.data as { seo?: SeoData; key?: string };
+    if (r.type === 'page') continue;
     if (own) seo[`${PUBLIC_BASE[r.type]}${r.slug}/`] = own;
     if (key && key !== r.slug && (r.type === 'doctor' || r.type === 'service')) aliases[r.type][key] = r.slug;
   }
+  // Pages: built-in ones only carry search-engine settings, the rest are text pages.
+  const pages: PageContent[] = [];
+  const footer: NavItem[] = [];
+  for (const r of rows.filter((x) => x.type === 'page').sort((a, b) => a.id - b.id)) {
+    const d = r.data as { system?: string; seo?: SeoData; seoDescription?: string; summary?: string; inFooter?: boolean } & Partial<PageContent>;
+    if (d.system) {
+      seo[d.system] = { ...d.seo, ...(d.seoDescription ? { description: d.seoDescription } : {}) };
+      continue;
+    }
+    if (d.seo) seo[`/${r.slug}/`] = d.seo;
+    pages.push({ slug: r.slug, title: r.title, summary: d.summary ?? '', intro: d.intro ?? [], sections: d.sections ?? [], seoDescription: d.seoDescription ?? '' });
+    if (d.inFooter) footer.push({ label: r.title, href: `/${r.slug}/` });
+  }
+  FOOTER_LINKS.splice(0, FOOTER_LINKS.length, ...FOOTER_LINKS.filter((l) => !footerPages.includes(l)), ...footer);
+  footerPages = footer;
+
   for (const k of Object.keys(SERVICE_ALIASES)) delete SERVICE_ALIASES[k];
   Object.assign(SERVICE_ALIASES, aliases.service);
 
@@ -84,6 +103,7 @@ async function load() {
   const slugById = new Map(doctorRows.map((r) => [r.id, r.slug]));
 
   const state: ContentState = {
+    pages,
     booking: { ...DEFAULT_BOOKING, ...(setting('booking') as Partial<BookingSettings> | undefined) },
     seo,
     doctorAliases: aliases.doctor,

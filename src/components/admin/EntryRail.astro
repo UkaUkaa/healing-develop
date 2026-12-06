@@ -19,13 +19,15 @@ interface Props {
   previewHref?: string;
   /** Show "Видалити" with this question in the confirmation. */
   deleteQuestion?: string;
+  /** The page is always on the site (built-in pages): no choice of where to show it. */
+  fixed?: boolean;
 }
-const { form, status, updatedAt, history, what, allowDraft = false, schedule, previewHref, deleteQuestion } = Astro.props;
+const { form, status, updatedAt, history, what, allowDraft = false, schedule, previewHref, deleteQuestion, fixed = false } = Astro.props;
 const isNew = history.length === 0;
 ---
 <aside class="adm-edit__rail">
   <section class="adm-panel adm-panel--pad adm-fields">
-    <fieldset class="adm-choice">
+    {!fixed && <fieldset class="adm-choice">
       <legend>Де показувати</legend>
       {STATUSES.filter((s) => allowDraft || s !== 'draft' || status === 'draft').map((s) => (
         <label>
@@ -34,7 +36,7 @@ const isNew = history.length === 0;
           <small>{STATUS_HINT[s]}</small>
         </label>
       ))}
-    </fieldset>
+    </fieldset>}
     {schedule !== undefined && (
       <div class="adm-field">
         <label for="publishAt">Опублікувати пізніше</label>

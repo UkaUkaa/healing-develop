@@ -6,11 +6,24 @@
 import { getEntry } from '@/server/entries';
 import { isKind, KINDS } from '@/server/kinds';
 import { ensureContent, toPromo } from '@/server/store';
-import { toNewsItem, type NewsContent, type SeoData } from '@/lib/content';
+import { toNewsItem, type NewsContent, type PageContent, type SeoData } from '@/lib/content';
 
 export const prerender = false;
 
 const kind = Astro.params.kind;
+
+// Text pages: same idea, their own route.
+if (kind === 'pages') {
+  const page = await getEntry('page', Number(Astro.params.id));
+  const d = (page?.data ?? {}) as Partial<PageContent> & { system?: string; seo?: SeoData };
+  if (!page || d.system) return Astro.redirect('/admin/pages/');
+  await ensureContent();
+  Astro.locals.preview = {
+    seo: d.seo ?? {},
+    page: { slug: page.slug, title: page.title, summary: d.summary ?? '', intro: d.intro ?? [], sections: d.sections ?? [], seoDescription: d.seoDescription ?? '' },
+  };
+  return Astro.rewrite(`/${page.slug}/`);
+}
 if (!isKind(kind)) return Astro.redirect('/admin/');
 const entry = await getEntry(KINDS[kind].type, Number(Astro.params.id));
 if (!entry) return Astro.redirect(`/admin/${kind}/`);

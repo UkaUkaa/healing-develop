@@ -9,7 +9,7 @@ import { ROLE_LABEL } from '@/server/admin';
 interface Props {
   title: string;
   /** Highlighted item of the side menu. */
-  section?: 'home' | 'services' | 'doctors' | 'news' | 'promos' | 'redirects' | 'forms' | 'settings' | 'users';
+  section?: 'home' | 'services' | 'doctors' | 'news' | 'promos' | 'pages' | 'redirects' | 'forms' | 'settings' | 'users';
   /** "Back to the list" link above the title. */
   back?: { href: string; label: string };
   /** Short green confirmation under the title ("Збережено"). */
@@ -25,6 +25,7 @@ const nav = ([
   { id: 'doctors', href: '/admin/doctors/', label: 'Лікарі', icon: 'stethoscope', adminOnly: false },
   { id: 'news', href: '/admin/news/', label: 'Новини', icon: 'message', adminOnly: false },
   { id: 'promos', href: '/admin/promos/', label: 'Акції', icon: 'star', adminOnly: false },
+  { id: 'pages', href: '/admin/pages/', label: 'Сторінки', icon: 'info', adminOnly: false },
   { id: 'redirects', href: '/admin/redirects/', label: 'Перенаправлення', icon: 'route', adminOnly: false },
   { id: 'forms', href: '/admin/forms/', label: 'Форма запису', icon: 'calendar', adminOnly: true },
   { id: 'settings', href: '/admin/settings/', label: 'Налаштування сайту', icon: 'globe', adminOnly: true },

@@ -1,0 +1,158 @@
+---
+/** Editor of a text page, or the search-engine settings of a page built into the site. */
+import AdminLayout from '@/components/admin/AdminLayout.astro';
+import BodyEditor from '@/components/admin/BodyEditor.astro';
+import EntryRail from '@/components/admin/EntryRail.astro';
+import SeoFields from '@/components/admin/SeoFields.astro';
+import Icon from '@/components/ui/Icon.astro';
+import { createEntry, deleteEntry, getEntry, listRevisions, restoreFromForm, saveEntry } from '@/server/entries';
+import { dateToKyivInput, kyivInputToDate, str, visibility } from '@/server/admin';
+import { fromFlat, readFlat, toFlat } from '@/server/body';
+import { readSlug, withSeo } from '@/server/seo';
+import { systemPage } from '@/server/pages';
+import { STATUSES, type Status } from '@/server/db';
+import { truncate, type Block, type Section, type SeoData } from '@/lib/content';
+
+export const prerender = false;
+
+const list = '/admin/pages/';
+const user = Astro.locals.user!;
+const isNew = Astro.params.id === 'new';
+let entry = isNew ? undefined : await getEntry('page', Number(Astro.params.id));
+if (!isNew && !entry) return Astro.redirect(list);
+
+type Data = {
+  system?: string; summary?: string; intro?: Block[]; sections?: Section[];
+  seoDescription?: string; inFooter?: boolean; seo?: SeoData; [key: string]: unknown;
+};
+let data = (entry?.data ?? {}) as Data;
+const sys = data.system && entry ? systemPage(entry.slug) : undefined;
+
+let error = '';
+let title = entry?.title ?? '';
+let status: Status = entry?.status ?? 'draft';
+let publishAt = entry?.publishAt ?? null;
+let blocks = toFlat(data);
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = form.get('_action');
+  if (entry && action === 'restore') {
+    const ok = await restoreFromForm(entry, form, user.id);
+    return Astro.redirect(`${list}${entry.id}/?${ok ? 'restored' : 'missing'}=1`);
+  }
+  if (entry && !sys && action === 'delete') {
+    await deleteEntry(entry);
+    return Astro.redirect(`${list}?deleted=1`);
+  }
+
+  if (sys && entry) {
+    // Built-in page: only what search engines see.
+    data = { ...withSeo(data, new FormData()), system: sys.path };
+    const seoTitle = str(form, 'seoTitle', 160);
+    const seo: SeoData = { ...(seoTitle ? { title: seoTitle } : {}), ...(form.get('noindex') === 'on' ? { noindex: true } : {}) };
+    const seoDescription = str(form, 'seoDescription', 300);
+    data = { ...data, ...(Object.keys(seo).length ? { seo } : {}), ...(seoDescription ? { seoDescription } : {}) };
+    if (!seoDescription) delete data.seoDescription;
+    await saveEntry(entry, { title: entry.title, status: 'published', data, links: [] }, user.id);
+    return Astro.redirect(`${list}${entry.id}/?saved=1`);
+  }
+
+  title = str(form, 'title', 200);
+  const rawStatus = str(form, 'status', 16) as Status;
+  status = STATUSES.includes(rawStatus) ? rawStatus : status;
+  publishAt = kyivInputToDate(str(form, 'publishAt', 20));
+  const read = readFlat(String(form.get('body') ?? ''));
+  if (read) blocks = read;
+  const address = entry ? await readSlug(entry, form) : undefined;
+  const { inFooter: _f, ...rest } = withSeo(data, form);
+  data = {
+    ...rest,
+    ...fromFlat(blocks, data.sections),
+    summary: str(form, 'summary', 400),
+    seoDescription: str(form, 'seoDescription', 300),
+    ...(form.get('inFooter') === 'on' ? { inFooter: true } : {}),
+  };
+
+  if (address && !address.ok) error = address.error;
+  else if (!read) error = 'Не вдалося прочитати текст, тому нічого не збережено. Оновіть сторінку й спробуйте ще раз.';
+  else if (title.length < 2) error = 'Вкажіть назву сторінки.';
+  else {
+    const created = !entry;
+    entry ??= await createEntry('page', title, user.id);
+    const slug = address?.ok ? address.slug : entry.slug;
+    const moved = slug !== entry.slug;
+    await saveEntry(entry, { title, status, data, links: [], publishAt, slug }, user.id, created ? 'Створено' : moved ? 'Змінено адресу сторінки' : '');
+    return Astro.redirect(`${list}${entry.id}/?${created ? 'created' : 'saved'}=1${moved && entry.status !== 'draft' ? '&moved=1' : ''}`);
+  }
+}
+
+const history = entry ? await listRevisions(entry.id, 8) : [];
+const q = Astro.url.searchParams;
+const v = entry ? visibility({ status: entry.status, publishAt: entry.publishAt, expiresAt: null }) : null;
+const notice = q.has('created') ? `Сторінку створено. ${v?.key === 'published' ? 'Вона вже на сайті.' : 'Поки що це чернетка — на сайті її не видно.'}`
+  : q.has('moved') ? 'Зміни збережено. Адресу сторінки змінено — стара адреса сама веде на нову.'
+  : q.has('saved') ? 'Зміни збережено.' : q.has('restored') ? 'Попередню версію відновлено.' : undefined;
+if (q.has('missing')) error = 'Цю версію не знайдено. Оновіть сторінку й спробуйте ще раз.';
+const publicHref = sys ? sys.path : entry && v?.key === 'published' ? `/${entry.slug}/` : undefined;
+---
+<AdminLayout title={isNew ? 'Нова сторінка' : sys ? sys.name : title} section="pages" back={{ href: list, label: 'Усі сторінки' }} notice={notice} error={error || undefined}>
+  {publicHref && (
+    <a slot="actions" class="adm-btn adm-btn--quiet" href={publicHref} target="_blank" rel="noopener">
+      <Icon name="eye" size={18} /> Сторінка на сайті
+    </a>
+  )}
+
+  <div class="adm-edit">
+    <form method="post" id="page" class="adm-fields">
+      {sys ? (
+        <>
+          <p class="adm-note adm-note--warn adm-note--block"><Icon name="info" size={18} />
+            <span>Це одна з основних сторінок сайту: її вигляд і зміст є частиною дизайну. Тут змінюється лише те, як її показують пошукові системи.</span></p>
+          <SeoFields seo={data.seo} description={data.seoDescription ?? ''} autoTitle={sys.title} autoH1="" autoDescription={sys.description}
+            base={sys.path} plain />
+        </>
+      ) : (
+        <>
+          <section class="adm-panel adm-panel--pad adm-fields">
+            <div class="adm-field">
+              <label for="title">Назва сторінки</label>
+              <input class="adm-input" id="title" name="title" value={title} required maxlength="200" autofocus={isNew} placeholder={isNew ? 'Наприклад: Вакансії' : undefined} />
+            </div>
+            <div class="adm-field">
+              <label for="summary">Вступ</label>
+              <textarea class="adm-textarea" id="summary" name="summary" maxlength="400" style="min-height:4.5rem">{data.summary ?? ''}</textarea>
+              <span class="adm-hint">Необов’язково. Одне-два речення під назвою, більшим шрифтом.</span>
+            </div>
+            <BodyEditor name="body" blocks={blocks} label="Текст сторінки"
+              hint="Текст можна вставити з Word або іншого сайту — зайве оформлення зникне саме." />
+            <label class="adm-check">
+              <input type="checkbox" name="inFooter" checked={data.inFooter ?? false} />
+              <span>Показувати посилання в підвалі сайту <span class="adm-hint">— унизу кожної сторінки, поруч із «Контакти» та «Запис на прийом».</span></span>
+            </label>
+          </section>
+
+          <SeoFields seo={data.seo} description={data.seoDescription ?? ''}
+            autoTitle={`${title || 'Назва сторінки'} — медичний центр «ХІЛІНГ»`} autoH1={title}
+            autoDescription={data.summary || truncate(blocks.map((b) => ('x' in b ? b.x : '')).filter(Boolean).join(' '), 160)}
+            base="/" slug={entry?.slug} wasPublic={entry ? entry.status !== 'draft' : false} />
+        </>
+      )}
+    </form>
+
+    {sys
+      ? <EntryRail form="page" status="published" updatedAt={entry!.updatedAt} history={history} what="налаштування" fixed />
+      : <EntryRail form="page" status={status} updatedAt={entry?.updatedAt ?? new Date()} history={history} what="сторінку"
+          allowDraft schedule={dateToKyivInput(publishAt)}
+          previewHref={entry ? `/admin/preview/pages/${entry.id}/` : undefined}
+          deleteQuestion={entry ? `Видалити сторінку «${title}» назавжди? Повернути її буде неможливо.` : undefined} />}
+  </div>
+</AdminLayout>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>('#page')!;
+  let dirty = false;
+  form.addEventListener('input', () => { dirty = true; });
+  form.addEventListener('submit', () => { dirty = false; });
+  window.addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
+</script>

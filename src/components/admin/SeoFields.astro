@@ -15,8 +15,10 @@ interface Props {
   slug?: string;
   /** The page has been public, so changing the address leaves a redirect. */
   wasPublic?: boolean;
+  /** Built-in page: its heading and address are part of the design and are not offered. */
+  plain?: boolean;
 }
-const { seo = {}, description, autoTitle, autoH1, autoDescription = '', base, slug, wasPublic = true } = Astro.props;
+const { seo = {}, description, autoTitle, autoH1, autoDescription = '', base, slug, wasPublic = true, plain = false } = Astro.props;
 const host = (Astro.site ?? Astro.url).host;
 ---
 <section class="adm-panel adm-panel--pad adm-fields" data-seo data-auto-title={autoTitle} data-auto-description={autoDescription}>
@@ -26,7 +28,7 @@ const host = (Astro.site ?? Astro.url).host;
   </div>
 
   <div class="adm-snippet" aria-hidden="true">
-    <span class="adm-snippet__url">{host}{base}<span data-snippet-slug>{slug ?? '…'}</span>/</span>
+    <span class="adm-snippet__url">{host}{base}{!plain && <><span data-snippet-slug>{slug ?? '…'}</span>/</>}</span>
     <span class="adm-snippet__title" data-snippet-title>{seo.title || autoTitle}</span>
     <span class="adm-snippet__text" data-snippet-text>{description || autoDescription}</span>
   </div>
@@ -41,13 +43,13 @@ const host = (Astro.site ?? Astro.url).host;
     <textarea class="adm-textarea" id="seoDescription" name="seoDescription" maxlength="300" style="min-height:5rem">{description}</textarea>
     <span class="adm-hint">Найкраще — до 160 символів. <span data-count="seoDescription"></span></span>
   </div>
-  <div class="adm-field">
+  {!plain && <div class="adm-field">
     <label for="seoH1">Головний заголовок на сторінці</label>
     <input class="adm-input" id="seoH1" name="seoH1" value={seo.h1 ?? ''} maxlength="200" placeholder={autoH1} />
     <span class="adm-hint">Великий заголовок угорі сторінки. Заповнюйте, лише якщо він має відрізнятися від назви.</span>
-  </div>
+  </div>}
 
-  {slug !== undefined && (
+  {!plain && slug !== undefined && (
     <div class="adm-field">
       <label for="slug">Адреса сторінки</label>
       <div class="adm-address">
@@ -77,7 +79,8 @@ const host = (Astro.site ?? Astro.url).host;
       field('[data-snippet-title]')!.textContent = title.value.trim() || box.dataset.autoTitle || '';
       field('[data-snippet-text]')!.textContent = text.value.trim() || box.dataset.autoDescription || '';
       if (slug) {
-        field('[data-snippet-slug]')!.textContent = slug.value.trim() || '…';
+        const shown = field('[data-snippet-slug]');
+        if (shown) shown.textContent = slug.value.trim() || '…';
         if (warning) warning.hidden = slug.value.trim() === slug.dataset.saved;
       }
       for (const [input, best] of [[title, 60], [text, 160]] as const) {

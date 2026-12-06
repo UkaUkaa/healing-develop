@@ -2,6 +2,7 @@
 import { and, asc, count, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { invalidateContent, PUBLIC_BASE } from './store';
 import { normalizePath, putRedirect } from './redirects';
+import { RESERVED_SLUGS } from './pages';
 import { formatWhen } from './admin';
 import { entries, getDb, revisions, serviceDoctors, users, type EntryType, type Snapshot, type Status } from './db';
 
@@ -118,6 +119,8 @@ export async function createEntry(type: EntryType, title: string, userId: number
   const db = getDb();
   const base = slugify(title) || type;
   const taken = new Set((await db.select({ slug: entries.slug }).from(entries).where(eq(entries.type, type))).map((r) => r.slug));
+  // A text page lives at the top level of the site and must not shadow what is already there.
+  if (type === 'page') for (const s of RESERVED_SLUGS) taken.add(s);
   let slug = base;
   for (let i = 2; taken.has(slug); i++) slug = `${base}-${i}`;
   const now = new Date();

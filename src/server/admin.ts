@@ -19,7 +19,7 @@ export const ROLE_HINT: Record<Role, string> = {
 export const TYPE_LABEL: Record<EntryType, string> = {
   doctor: 'Лікар', service: 'Послуга', news: 'Новина', promo: 'Акція', page: 'Сторінка',
 };
-export const TYPE_PATH: Partial<Record<EntryType, string>> = { doctor: '/admin/doctors/', service: '/admin/services/', news: '/admin/news/', promo: '/admin/promos/' };
+export const TYPE_PATH: Partial<Record<EntryType, string>> = { doctor: '/admin/doctors/', service: '/admin/services/', news: '/admin/news/', promo: '/admin/promos/', page: '/admin/pages/' };
 
 const KYIV = 'Europe/Kyiv';
 const dateTime = new Intl.DateTimeFormat('uk-UA', { timeZone: KYIV, day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
