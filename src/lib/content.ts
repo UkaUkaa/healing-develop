@@ -51,6 +51,12 @@ export interface DoctorContent extends Body {
   seoDescription: string;
   experience: { years: number; over: boolean; label: string } | null;
   summary: string;
+  /** Education and qualification, one fact per item. */
+  education?: string[];
+  /** Ids of the centres (src/data/site.ts) where the doctor sees patients. */
+  locations?: string[];
+  /** Reception hours: seven items, Monday first; an empty one = no reception that day. */
+  schedule?: { days: string[]; note: string };
 }
 
 export interface NewsContent extends Body {

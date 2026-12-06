@@ -14,6 +14,7 @@ import { readSlug, withSeo } from '@/server/seo';
 import { fromFlat, readFlat, toFlat } from '@/server/body';
 import type { Block, Section } from '@/lib/content';
 import { DOCTOR_GROUPS } from '@/data/doctors';
+import { LOCATIONS } from '@/data/site';
 import { CATEGORIES } from '@/data/services';
 
 export const prerender = false;
@@ -27,8 +28,13 @@ interface DoctorData {
   sections?: Section[];
   seoDescription?: string;
   experience?: { years: number; over: boolean; label: string } | null;
+  education?: string[];
+  locations?: string[];
+  schedule?: { days: string[]; note: string };
   [key: string]: unknown;
 }
+
+const DAYS = ['Понеділок', 'Вівторок', 'Середа', 'Четвер', 'П’ятниця', 'Субота', 'Неділя'];
 
 const user = Astro.locals.user!;
 const list = '/admin/doctors/';
@@ -73,6 +79,11 @@ if (Astro.request.method === 'POST') {
   const body = readFlat(String(form.get('body') ?? ''));
   if (body) blocks = body;
   const address = entry ? await readSlug(entry, form) : undefined;
+  const education = String(form.get('education') ?? '').split(/\r?\n/).map((l) => l.replace(/^[\s•\-–—*]+/, '').trim().slice(0, 300)).filter(Boolean).slice(0, 20);
+  const days = DAYS.map((_, i) => str(form, `day_${i}`, 40));
+  const scheduleNote = str(form, 'scheduleNote', 200);
+  const { education: _e, locations: _l, schedule: _s, ...kept } = data;
+  data = kept;
   data = {
     ...withSeo(data, form),
     ...fromFlat(blocks, data.sections),
@@ -82,6 +93,9 @@ if (Astro.request.method === 'POST') {
     summary: str(form, 'summary', 1200),
     seoDescription: str(form, 'seoDescription', 300),
     experience,
+    ...(education.length ? { education } : {}),
+    locations: form.getAll('locations').map(String).filter((id) => LOCATIONS.some((l) => l.id === id)),
+    ...(days.some(Boolean) || scheduleNote ? { schedule: { days, note: scheduleNote } } : {}),
   };
 
   if (!photo.ok) error = photo.error;
@@ -152,6 +166,40 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
           <textarea class="adm-textarea" id="summary" name="summary" maxlength="1200">{data.summary ?? ''}</textarea>
           <span class="adm-hint">Два-три речення під прізвищем на сторінці лікаря та в картках.</span>
         </div>
+      </section>
+
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div>
+          <h2>Освіта, адреса, графік</h2>
+          <p class="adm-hint">Усе необов’язкове: порожнє поле на сторінці лікаря просто не показується.</p>
+        </div>
+        <div class="adm-field">
+          <label for="education">Освіта та кваліфікація</label>
+          <textarea class="adm-textarea" id="education" name="education" style="min-height:7rem" placeholder={'2008 — Національний медичний університет ім. О. О. Богомольця\n2010 — інтернатура з неврології\nВища кваліфікаційна категорія'}>{(data.education ?? []).join('\n')}</textarea>
+          <span class="adm-hint">Кожен факт з нового рядка — на сайті вони стануть списком.</span>
+        </div>
+        <fieldset class="adm-fields" style="border:0;padding:0;margin:0">
+          <legend class="adm-label">Де приймає</legend>
+          {LOCATIONS.map((l) => (
+            <label class="adm-check"><input type="checkbox" name="locations" value={l.id} checked={(data.locations ?? []).includes(l.id)} /> <span>{l.street}</span></label>
+          ))}
+        </fieldset>
+        <fieldset class="adm-fields" style="border:0;padding:0;margin:0">
+          <legend class="adm-label">Графік прийому</legend>
+          <div class="adm-days">
+            {DAYS.map((day, i) => (
+              <label>
+                <span>{day}</span>
+                <input class="adm-input" name={`day_${i}`} value={data.schedule?.days[i] ?? ''} maxlength="40" placeholder="не приймає" />
+              </label>
+            ))}
+          </div>
+          <span class="adm-hint">Години як зручно: «9:00–15:00» або «з 14:00». Порожній день — не приймає.</span>
+          <div class="adm-field">
+            <label for="scheduleNote">Примітка до графіка</label>
+            <input class="adm-input" id="scheduleNote" name="scheduleNote" value={data.schedule?.note ?? ''} maxlength="200" placeholder="Наприклад: прийом за попереднім записом" />
+          </div>
+        </fieldset>
       </section>
 
       <section class="adm-panel adm-panel--pad adm-fields">

@@ -319,3 +319,8 @@ a.adm-tile:hover { border-color: var(--pine-500); }
 @media (max-width: 40rem) { .adm-redirect { grid-template-columns: minmax(0, 1fr) auto; } .adm-redirect > svg { display: none; } }
 .adm-note--block { align-items: flex-start; margin: 0 0 var(--s-5); font-size: inherit; }
 .adm-note--block svg { flex: none; margin-top: 0.2rem; }
+
+/* ——— Doctor's reception hours: one row per day ——— */
+.adm-days { display: grid; gap: var(--s-2); max-width: 26rem; }
+.adm-days label { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: center; gap: var(--s-3); font-size: var(--fs-small); color: var(--ink); }
+.adm-days .adm-input { min-height: 2.5rem; padding-block: 0.4rem; }

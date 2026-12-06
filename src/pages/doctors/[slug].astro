@@ -12,7 +12,7 @@ import ContentSections from '@/components/sections/ContentSections.astro';
 import { getDoctor, getDoctors, doctorUrl, prettySpecialty, truncate, getSeo } from '@/lib/content';
 import { groupSections } from '@/lib/sections';
 import { serviceBySlug, serviceUrl, categoryById } from '@/data/services';
-import { PHONES } from '@/data/site';
+import { LOCATIONS, PHONES } from '@/data/site';
 import { physicianSchema } from '@/lib/schema';
 
 // Hidden or unknown profile → the regular "page not found".
@@ -26,6 +26,11 @@ const groups = groupSections(d.sections);
 const intro = d.intro.filter((b) => !(b.t === 'p' && b.x === d.summary));
 const priceCount = d.prices.reduce((n, g) => n + g.items.length, 0);
 const colleagues = getDoctors().filter((x) => x.group === d.group && x.slug !== d.slug).slice(0, 4);
+// Filled in the admin panel; each part is shown only when it has something to say.
+const places = LOCATIONS.filter((l) => d.locations?.includes(l.id));
+const DAY = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+const hours = (d.schedule?.days ?? []).map((h, i) => ({ day: DAY[i], h })).filter((x) => x.h && x.day);
+const education = d.education ?? [];
 const initials = d.name.split(' ').slice(0, 2).map((p) => p[0]).join('');
 
 const crumbs = [
@@ -61,6 +66,16 @@ const description = truncate(d.summary || `${d.name} — ${d.specialty.toLowerCa
             <div><dt>Спеціальність</dt><dd>{prettySpecialty(d.specialty)}</dd></div>
             {d.experience && <div><dt>Досвід</dt><dd>{d.experience.label}</dd></div>}
             <div><dt>Напрям</dt><dd><a href={`/doctors/?group=${d.group}`}>{d.groupTitle}</a></dd></div>
+            {places.length > 0 && <div><dt>Де приймає</dt><dd>{places.map((l) => <span class="doc__place">{l.street}</span>)}</dd></div>}
+            {(hours.length > 0 || d.schedule?.note) && (
+              <div>
+                <dt>Графік прийому</dt>
+                <dd>
+                  {hours.length > 0 && <ul role="list" class="doc__hours">{hours.map((x) => <li><span>{x.day}</span> <span class="tabular">{x.h}</span></li>)}</ul>}
+                  {d.schedule?.note && <span class="doc__hours-note">{d.schedule.note}</span>}
+                </dd>
+              </div>
+            )}
           </dl>
           <BookButton doctor={d.slug} label="Записатися до лікаря" icon block source="doctor-card" />
           <a href={PHONES.main.href} class="doc__phone"><Icon name="phone" size={16} /> <span class="tabular">{PHONES.main.display}</span></a>
@@ -95,6 +110,13 @@ const description = truncate(d.summary || `${d.name} — ${d.specialty.toLowerCa
           <ContentSections groups={groups} imageDir="doctors" />
         </div>
 
+        {education.length > 0 && (
+          <section class="doc__block" aria-labelledby="doc-edu">
+            <h2 id="doc-edu" class="doc__block-t">Освіта та кваліфікація</h2>
+            <ul role="list" class="plus-list doc__edu">{education.map((e) => <li>{e}</li>)}</ul>
+          </section>
+        )}
+
         {priceCount > 0 && (
           <section class="doc__block" aria-labelledby="doc-prices">
             <h2 id="doc-prices" class="doc__block-t">Вартість</h2>
@@ -109,7 +131,7 @@ const description = truncate(d.summary || `${d.name} — ${d.specialty.toLowerCa
           </section>
         )}
 
-        {!d.summary && !groups.length && (
+        {!d.summary && !groups.length && !education.length && (
           <p class="doc__empty">Детальна біографія лікаря готується. Щоб дізнатися більше або записатися, зателефонуйте:
             <a href={PHONES.main.href} class="tabular">{PHONES.main.display}</a>.</p>
         )}
@@ -166,6 +188,12 @@ const description = truncate(d.summary || `${d.name} — ${d.specialty.toLowerCa
   .doc__facts dt { font-size: var(--fs-xs); color: var(--text-subtle); }
   .doc__facts dd { font-weight: 600; color: var(--ink); font-size: var(--fs-small); }
   .doc__facts a { color: var(--pine); }
+  .doc__place { display: block; }
+  .doc__hours { display: grid; gap: 0.15rem; }
+  .doc__hours li { display: grid; grid-template-columns: 2rem 1fr; }
+  .doc__hours li span:first-child { color: var(--text-subtle); font-weight: 400; }
+  .doc__hours-note { display: block; margin-top: 0.3rem; font-weight: 400; color: var(--text-muted); }
+  .doc__edu { display: grid; gap: var(--s-2); }
   .doc__phone { display: inline-flex; justify-content: center; align-items: center; gap: 0.4rem; font-weight: 600; color: var(--ink); text-decoration: none; font-size: var(--fs-small); }
 
   .doc__name { margin-top: var(--s-3); }
