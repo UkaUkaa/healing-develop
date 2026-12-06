@@ -179,9 +179,9 @@ function enhanceForm(form: HTMLFormElement) {
     const label = btn.querySelector<HTMLElement>('[data-submit-label]')!;
     const fd = new FormData(form);
     const serviceSel = form.querySelector<HTMLSelectElement>('[data-service-select]')!;
-    const doctorSel = form.querySelector<HTMLSelectElement>('[data-doctor-select]')!;
+    const doctorSel = form.querySelector<HTMLSelectElement>('[data-doctor-select]');
     const serviceTitle = serviceSel.selectedOptions[0]?.textContent?.trim() ?? '';
-    const doctorName = doctorSel.value ? doctorSel.selectedOptions[0]?.textContent?.split(' — ')[0]?.trim() : undefined;
+    const doctorName = doctorSel?.value ? doctorSel.selectedOptions[0]?.textContent?.split(' — ')[0]?.trim() : undefined;
 
     btn.setAttribute('aria-busy', 'true');
     btn.disabled = true;
@@ -192,10 +192,10 @@ function enhanceForm(form: HTMLFormElement) {
       name: String(fd.get('name')).trim(),
       phone: `+380${phoneDigits(String(fd.get('phone')))}`,
       service: String(fd.get('service')),
-      serviceTitle,
-      doctor: doctorSel.value || undefined,
-      doctorName,
+      doctor: doctorSel?.value || undefined,
       comment: String(fd.get('comment') ?? '').trim() || undefined,
+      consent: Boolean(fd.get('consent')),
+      website: String(fd.get('website') ?? ''),
       page: location.pathname,
       source: form.dataset.source,
     });
@@ -205,6 +205,8 @@ function enhanceForm(form: HTMLFormElement) {
     label.textContent = 'Надіслати заявку';
 
     if (!result.ok) {
+      // The server found something the browser check missed — show it next to the fields.
+      if (result.errors) showErrors(form, result.errors);
       status.textContent = result.message;
       const err = form.querySelector<HTMLElement>('[data-field="consent"] [data-error]');
       if (err) {
@@ -232,7 +234,8 @@ function enhanceForm(form: HTMLFormElement) {
       dd.textContent = v;
       summary.append(dt, dd);
     });
-    if (!result.demo) success.querySelector('.booking__success-text strong')?.remove();
+    success.querySelector<HTMLElement>('[data-demo-note]')!.hidden = !result.demo;
+    success.querySelector<HTMLElement>('[data-live-note]')!.hidden = result.demo;
     fields.hidden = true;
     success.hidden = false;
     success.focus();
@@ -258,9 +261,9 @@ function initDialog() {
     form.dataset.source = trigger.dataset.source ?? '';
 
     const serviceSel = form.querySelector<HTMLSelectElement>('[data-service-select]')!;
-    const doctorSel = form.querySelector<HTMLSelectElement>('[data-doctor-select]')!;
+    const doctorSel = form.querySelector<HTMLSelectElement>('[data-doctor-select]');
     const parts: string[] = [];
-    if (trigger.dataset.doctor && doctorSel.value) parts.push(doctorSel.selectedOptions[0].textContent!.split(' — ')[0].trim());
+    if (trigger.dataset.doctor && doctorSel?.value) parts.push(doctorSel.selectedOptions[0].textContent!.split(' — ')[0].trim());
     else if (trigger.dataset.service && serviceSel.value) parts.push(serviceSel.selectedOptions[0].textContent!.trim());
     context.textContent = parts.length ? `Ви записуєтесь: ${parts.join(', ')}` : '';
     context.hidden = !parts.length;

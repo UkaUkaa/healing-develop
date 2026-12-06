@@ -90,7 +90,28 @@ export interface SeoData {
   noindex?: boolean;
 }
 
+/** Booking form settings from the admin panel ("Форма запису"). */
+export interface BookingSettings {
+  /** Mailboxes that receive requests. Used on the server only. */
+  recipients: string[];
+  showDoctor: boolean;
+  showComment: boolean;
+  phoneHint: string;
+  commentHint: string;
+  /** Shown after a request has been sent. */
+  successText: string;
+}
+export const DEFAULT_BOOKING: BookingSettings = {
+  recipients: [],
+  showDoctor: true,
+  showComment: true,
+  phoneHint: 'Адміністратор зателефонує, щоб узгодити час.',
+  commentHint: 'Будь ласка, не описуйте тут діагнози чи результати обстежень — лікар уточнить усе на прийомі.',
+  successText: 'Адміністратор центру зателефонує вам найближчим часом, щоб узгодити час візиту.',
+};
+
 export interface ContentState {
+  booking: BookingSettings;
   /** Page path ("/news/x/") → its search-engine settings. */
   seo: Record<string, SeoData>;
   /** First address of a doctor → the current one, after a rename. */
@@ -100,7 +121,7 @@ export interface ContentState {
   news: { slug: string; data: NewsContent }[];
   promos: Promo[];
 }
-let state: ContentState = { seo: {}, doctorAliases: {}, services: {}, doctors: [], news: [], promos: [] };
+let state: ContentState = { booking: DEFAULT_BOOKING, seo: {}, doctorAliases: {}, services: {}, doctors: [], news: [], promos: [] };
 let doctorCache: Doctor[] | null = null;
 let newsCache: NewsItem[] | null = null;
 
@@ -109,6 +130,8 @@ export function setContent(next: ContentState) {
   doctorCache = null;
   newsCache = null;
 }
+
+export const getBookingSettings = (): BookingSettings => state.booking;
 
 const NO_SEO: SeoData = {};
 /** Search-engine settings of the page at this path (empty object when nothing was set). */

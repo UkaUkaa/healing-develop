@@ -47,6 +47,7 @@ npm run dev               # http://localhost:4321/admin/
 | Редактор тексту статей (Tiptap) і формат тексту | `src/components/admin/BodyEditor.astro`, `src/server/body.ts` |
 | Попередній перегляд чернеток | `src/pages/admin/preview/[kind]/[id].astro` |
 | Сторінки акцій на сайті | `src/pages/promo/` |
+| Форма запису (прийом заявок, лист, налаштування, журнал) | `src/server/booking.ts`, `src/server/mail.ts`, `src/pages/api/booking.ts`, `src/pages/admin/forms/` |
 | SEO-поля сторінки (назва, заголовок, адреса, індексація) | `src/components/admin/SeoFields.astro`, `src/server/seo.ts` |
 | Перенаправлення 301 (таблиця, розділ адмінпанелі, спрацювання) | `src/server/redirects.ts`, `src/pages/admin/redirects/`, `src/middleware.ts` |
 | Завантажені фото (обробка, зберігання, показ) | `src/server/uploads.ts`, `src/pages/media/`, `src/components/admin/ImageField.astro` |
@@ -67,7 +68,7 @@ npm run dev               # http://localhost:4321/admin/
 |---|---|---|
 | `SITE_URL` | `https://healing.zt.ua` | Абсолютна адреса сайту: canonical, sitemap, Open Graph. Для демо-хоста вкажіть його адресу. |
 | `SITE_INDEXING` | `false` | `true` — сайт індексується. Будь-яке інше значення — демо-режим (`noindex`). |
-| `PUBLIC_BOOKING_ENDPOINT` | порожньо | URL обробника заявок. Порожньо — форма працює в демо-режимі й нічого не надсилає. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | порожньо | Поштова скринька, з якої сайт надсилає заявки. Без `SMTP_HOST` форма працює в демо-режимі й нічого не надсилає. Отримувача задають в адмінпанелі («Форма запису»). |
 
 ## Розгортання на shared-хостингу
 
@@ -86,7 +87,7 @@ npm run dev               # http://localhost:4321/admin/
 ## Перехід із демо на робочий сайт
 
 1. У `.env`: `SITE_INDEXING=true`, `SITE_URL=https://healing.zt.ua`.
-2. Підключіть обробник заявок: приклад для PHP — `docs/booking-endpoint.example.php` (покладіть, наприклад, у `public_html/api/booking.php`, вкажіть пошту адміністратора) і задайте `PUBLIC_BOOKING_ENDPOINT=/api/booking.php`. Форма надсилає JSON; замість PHP можна вказати вебхук CRM — інтерфейс форми змінювати не потрібно (вся логіка відправки в `src/scripts/booking/submit.ts`).
+2. Увімкніть надсилання заявок: створіть на хостингу поштову скриньку сайту, вкажіть її в `SMTP_*` (див. `.env.example`), а в адмінпанелі в розділі «Форма запису» — адресу, на яку мають приходити заявки, і надішліть тестовий лист. Заявки приймає сам сайт (`src/pages/api/booking.ts`, `src/server/booking.ts`): перевіряє на сервері, надсилає листом і ніде не зберігає.
 3. Налаштуйте 301-редиректи зі старих адрес (`/ua/nevrologiia` → `/services/neurology/`, `/likar/…` → `/doctors/…/`, `/news/…` → `/news/…/`) — slug-и лікарів і новин збережені такими ж, як на чинному сайті.
 4. `npm run build` і завантажте `dist/`. Після запуску `robots.txt` відкриється й міститиме посилання на `sitemap-index.xml`.
 5. Узгодьте з клінікою тексти політики конфіденційності та актуальність цін.

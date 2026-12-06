@@ -1,11 +1,12 @@
 ---
 /**
  * Booking form. Pure HTML first (works as a normal form), enhanced by src/scripts/booking.ts:
- * phone mask, validation, doctor filtering by service, demo/real submission via a single adapter.
+ * phone mask, validation, doctor filtering by service. Requests go to /api/booking/ on this site.
+ * Optional fields and texts are set in the admin panel ("Форма запису").
  */
 import Icon from '@/components/ui/Icon.astro';
 import { CATEGORIES, servicesIn } from '@/data/services';
-import { getDoctors } from '@/lib/content';
+import { getBookingSettings, getDoctors } from '@/lib/content';
 import { PHONES } from '@/data/site';
 
 interface Props {
@@ -18,12 +19,11 @@ interface Props {
 const { id, service, doctor, compact = false } = Astro.props;
 const doctors = getDoctors();
 const f = (name: string) => `${id}-${name}`;
-/** Real endpoint (PHP/CRM) if configured; empty = demo mode. */
-const endpoint = import.meta.env.PUBLIC_BOOKING_ENDPOINT || '';
+const cfg = getBookingSettings();
 ---
 <form
   class:list={['booking', { 'booking--compact': compact }]}
-  action={endpoint || '/appointment/'}
+  action="/api/booking/"
   method="post"
   novalidate
   data-booking-form
@@ -32,6 +32,9 @@ const endpoint = import.meta.env.PUBLIC_BOOKING_ENDPOINT || '';
   aria-label="Форма запису на прийом"
 >
   <div class="booking__fields" data-booking-fields>
+    <div class="booking__trap" aria-hidden="true">
+      <label>Не заповнюйте це поле <input type="text" name="website" tabindex="-1" autocomplete="off" /></label>
+    </div>
     <div class="booking__row">
       <div class="field" data-field="name">
         <label class="field__label" for={f('name')}>Ваше ім’я<span class="req" aria-hidden="true">*</span></label>
@@ -41,7 +44,7 @@ const endpoint = import.meta.env.PUBLIC_BOOKING_ENDPOINT || '';
       <div class="field" data-field="phone">
         <label class="field__label" for={f('phone')}>Телефон<span class="req" aria-hidden="true">*</span></label>
         <input class="input tabular" id={f('phone')} name="phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="+38 (0__) ___-__-__" aria-describedby={`${f('phone-hint')} ${f('phone-err')}`} data-phone-mask />
-        <p class="field__hint" id={f('phone-hint')}>Адміністратор зателефонує, щоб узгодити час.</p>
+        <p class="field__hint" id={f('phone-hint')}>{cfg.phoneHint}</p>
         <p class="field__error" id={f('phone-err')} data-error hidden></p>
       </div>
     </div>
@@ -60,7 +63,7 @@ const endpoint = import.meta.env.PUBLIC_BOOKING_ENDPOINT || '';
         </select>
         <p class="field__error" id={f('service-err')} data-error hidden></p>
       </div>
-      <div class="field" data-field="doctor">
+      {cfg.showDoctor && <div class="field" data-field="doctor">
         <label class="field__label" for={f('doctor')}>Лікар <span class="opt">— за бажанням</span></label>
         <select class="select" id={f('doctor')} name="doctor" data-doctor-select>
           <option value="">Будь-який лікар</option>
@@ -68,19 +71,19 @@ const endpoint = import.meta.env.PUBLIC_BOOKING_ENDPOINT || '';
             <option value={d.slug} data-services={d.services.join(' ')} selected>{d.name} — {d.specialty.toLowerCase()}</option>
           ))}
         </select>
-      </div>
+      </div>}
     </div>
 
-    <div class="booking__comment" data-comment>
+    {cfg.showComment && <div class="booking__comment" data-comment>
       <button type="button" class="booking__comment-toggle" aria-expanded="false" aria-controls={f('comment-wrap')} data-comment-toggle>
         <Icon name="plus" size={16} /> Додати коментар
       </button>
       <div class="field" id={f('comment-wrap')} data-comment-field>
         <label class="field__label" for={f('comment')}>Коментар <span class="opt">— за бажанням</span></label>
         <textarea class="textarea" id={f('comment')} name="comment" maxlength="500" rows="3" placeholder="Зручний час для дзвінка, адреса центру, наявне направлення…"></textarea>
-        <p class="field__hint">Будь ласка, не описуйте тут діагнози чи результати обстежень — лікар уточнить усе на прийомі.</p>
+        {cfg.commentHint && <p class="field__hint">{cfg.commentHint}</p>}
       </div>
-    </div>
+    </div>}
 
     <div class="field" data-field="consent">
       <label class="check">
@@ -103,12 +106,13 @@ const endpoint = import.meta.env.PUBLIC_BOOKING_ENDPOINT || '';
   <div class="booking__success" data-booking-success hidden tabindex="-1">
     <span class="booking__success-icon"><Icon name="check" size={28} strokeWidth={2} /></span>
     <h3 class="booking__success-title" data-success-title>Форма заповнена правильно</h3>
-    <p class="booking__success-text">
+    <p class="booking__success-text" data-demo-note>
       <strong>Це демонстраційна версія сайту — заявку нікуди не надіслано і дані не збережено.</strong>
       На робочому сайті цей запит отримає адміністратор центру та зателефонує вам, щоб узгодити час візиту.
     </p>
+    <p class="booking__success-text" data-live-note hidden>{cfg.successText}</p>
     <dl class="booking__summary" data-success-summary></dl>
-    <p class="booking__success-text">Щоб записатися зараз, зателефонуйте: <a href={PHONES.main.href} class="tabular">{PHONES.main.display}</a></p>
+    <p class="booking__success-text">Якщо справа термінова, зателефонуйте: <a href={PHONES.main.href} class="tabular">{PHONES.main.display}</a></p>
     <button type="button" class="btn btn--ghost btn--sm" data-booking-reset>Заповнити ще раз</button>
   </div>
 </form>
@@ -116,6 +120,7 @@ const endpoint = import.meta.env.PUBLIC_BOOKING_ENDPOINT || '';
 <style>
   .booking { display: block; }
   .booking__fields { display: grid; gap: var(--s-5); }
+  .booking__trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
   .booking__row { display: grid; gap: var(--s-5); }
   @media (min-width: 40rem) {
     .booking:not(.booking--compact) .booking__row { grid-template-columns: 1fr 1fr; }

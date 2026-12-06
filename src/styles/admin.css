@@ -314,3 +314,5 @@ a.adm-tile:hover { border-color: var(--pine-500); }
 .adm-redirect small { display: block; color: var(--text-subtle); font-size: var(--fs-small); }
 .adm-redirect > svg { color: var(--text-subtle); }
 @media (max-width: 40rem) { .adm-redirect { grid-template-columns: minmax(0, 1fr) auto; } .adm-redirect > svg { display: none; } }
+.adm-note--block { align-items: flex-start; margin: 0 0 var(--s-5); font-size: inherit; }
+.adm-note--block svg { flex: none; margin-top: 0.2rem; }

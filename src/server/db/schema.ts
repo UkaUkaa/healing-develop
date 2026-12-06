@@ -97,3 +97,23 @@ export const redirects = mysqlTable('redirects', {
   createdAt: datetime('created_at').notNull(),
   createdBy: int('created_by').references(() => users.id, { onDelete: 'set null' }),
 });
+
+/** Site-wide settings edited in the admin panel (one row per group, e.g. "booking"). */
+export const settings = mysqlTable('settings', {
+  key: varchar('key', { length: 64 }).primaryKey(),
+  value: json<Record<string, unknown>>('value').notNull(),
+  updatedAt: datetime('updated_at').notNull(),
+  updatedBy: int('updated_by').references(() => users.id, { onDelete: 'set null' }),
+});
+
+/**
+ * Delivery journal of the booking form: when a request came and whether it was passed on.
+ * Deliberately holds NO personal data — no name, phone or comment is ever written here.
+ */
+export const formEvents = mysqlTable('form_events', {
+  id: int('id').autoincrement().primaryKey(),
+  createdAt: datetime('created_at').notNull(),
+  ok: boolean('ok').notNull(),
+  /** Technical reason of a failure ("SMTP: connection refused"); empty on success. */
+  detail: varchar('detail', { length: 255 }).notNull().default(''),
+}, (t) => [index('form_events_created').on(t.createdAt)]);

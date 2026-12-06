@@ -6,6 +6,14 @@ import Icon from '@/components/ui/Icon.astro';
 import BookingForm from '@/components/forms/BookingForm.astro';
 import { LOCATIONS, PHONES } from '@/data/site';
 
+// Outcome of a form sent without scripts (see src/pages/api/booking.ts).
+const result = Astro.url.searchParams.get('result');
+const outcome = result === 'sent' ? { ok: true, text: 'Дякуємо! Заявку отримано — адміністратор зателефонує вам найближчим часом.' }
+  : result === 'demo' ? { ok: true, text: 'Форму заповнено правильно. Це демонстраційна версія сайту — заявку нікуди не надіслано.' }
+  : result === 'check' ? { ok: false, text: 'Заявку не надіслано: перевірте ім’я, номер телефону, напрям і згоду на обробку даних.' }
+  : result === 'failed' ? { ok: false, text: `Не вдалося передати заявку. Спробуйте ще раз або зателефонуйте: ${PHONES.main.display}.` }
+  : null;
+
 const crumbs = [
   { name: 'Головна', href: '/' },
   { name: 'Запис на прийом', href: '/appointment/' },
@@ -33,7 +41,8 @@ const crumbs = [
           ))}
         </ul>
       </div>
-      <div class="ap__form" data-inline-booking>
+      <div class="ap__form" id="form" data-inline-booking>
+        {outcome && <p class:list={['ap__result', { 'ap__result--bad': !outcome.ok }]} role={outcome.ok ? 'status' : 'alert'}>{outcome.text}</p>}
         <BookingForm id="ap" />
       </div>
     </div>
@@ -53,5 +62,7 @@ const crumbs = [
   .ap__locs { display: grid; gap: var(--s-2); margin-top: var(--s-5); font-size: var(--fs-small); color: var(--text-muted); }
   .ap__locs li { display: flex; gap: var(--s-2); align-items: flex-start; }
   .ap__locs :global(svg) { flex: none; margin-top: 0.25rem; }
+  .ap__result { margin-bottom: var(--s-5); padding: var(--s-4); border-radius: var(--r-md); background: var(--sage-100); color: var(--pine-600); font-weight: 500; }
+  .ap__result--bad { background: var(--danger-tint); color: #7d2a1a; }
   .ap__form { padding: clamp(1.25rem, 3vw, 2.5rem); border-radius: var(--r-lg); background: var(--paper); border: 1px solid var(--line); }
 </style>

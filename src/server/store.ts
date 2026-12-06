@@ -9,8 +9,8 @@
  *     switch on time without anyone pressing a button.
  */
 import { and, eq, gt, isNull, lte, or } from 'drizzle-orm';
-import { entries, getDb, redirects, serviceDoctors, type EntryType } from './db';
-import { setContent, type ContentState, type DoctorContent, type NewsContent, type Promo, type PromoContent, type SeoData, type ServiceContent } from '@/lib/content';
+import { entries, getDb, redirects, serviceDoctors, settings, type EntryType } from './db';
+import { DEFAULT_BOOKING, setContent, type BookingSettings, type ContentState, type DoctorContent, type NewsContent, type Promo, type PromoContent, type SeoData, type ServiceContent } from '@/lib/content';
 import { FOOTER_LINKS, MAIN_NAV, type NavItem } from '@/data/navigation';
 import { SERVICES, SERVICE_ALIASES, type ServiceMeta } from '@/data/services';
 import { DOCTOR_GROUPS, type DoctorGroupId } from '@/data/doctors';
@@ -55,7 +55,7 @@ export const toPromo = (r: Pick<typeof entries.$inferSelect, 'slug' | 'title' | 
 async function load() {
   const db = getDb();
   const now = new Date();
-  const [rows, links, moved] = await Promise.all([
+  const [rows, links, moved, booking] = await Promise.all([
     db.select().from(entries).where(and(
       eq(entries.status, 'published'),
       or(isNull(entries.publishAt), lte(entries.publishAt, now)),
@@ -63,6 +63,7 @@ async function load() {
     )),
     db.select().from(serviceDoctors),
     db.select({ from: redirects.fromPath, to: redirects.toPath }).from(redirects),
+    db.select().from(settings).where(eq(settings.key, 'booking')).limit(1),
   ]);
   redirectMap = new Map(moved.map((r) => [r.from, r.to]));
 
@@ -80,6 +81,7 @@ async function load() {
   const slugById = new Map(doctorRows.map((r) => [r.id, r.slug]));
 
   const state: ContentState = {
+    booking: { ...DEFAULT_BOOKING, ...(booking[0]?.value as Partial<BookingSettings> | undefined) },
     seo,
     doctorAliases: aliases.doctor,
     services: {},
