@@ -13,6 +13,14 @@ import Reviews from '@/components/sections/home/Reviews.astro';
 import NewsTeaser from '@/components/sections/home/NewsTeaser.astro';
 import BookingSection from '@/components/sections/BookingSection.astro';
 import { organizationSchema } from '@/lib/schema';
+import { getHome } from '@/lib/content';
+
+const home = getHome();
+// Numbered labels follow the sections that are actually shown.
+const labels = { directions: 'Напрями', diagnostics: 'Діагностика', guide: 'Орієнтир', doctors: 'Лікарі', about: 'Про центр', how: 'Запис', reviews: 'Відгуки', news: 'Новини' } as const;
+type Numbered = keyof typeof labels;
+const shown = (Object.keys(labels) as Numbered[]).filter((k) => home[k].show);
+const eyebrow = (k: Numbered) => `${String(shown.indexOf(k) + 1).padStart(2, '0')} · ${labels[k]}`;
 
 const site = Astro.site!;
 ---
@@ -22,20 +30,22 @@ const site = Astro.site!;
   description="Багатопрофільний медичний центр у Житомирі для дорослих і дітей: МРТ 3 Тесла та 1,5 Тесла, УЗД, рентген, нейрохірургія, ортопедія, неврологія, педіатрія. Дві адреси, запис онлайн і за телефоном."
   jsonLd={[organizationSchema(site)]}
 >
-  <Hero />
-  <FactsStrip />
-  <Directions />
-  <Diagnostics />
-  <section class="section section--sm" aria-label="Підбір спеціаліста">
-    <div class="container">
-      <SymptomGuide id="guide" eyebrow="03 · Орієнтир" />
-    </div>
-  </section>
-  <DoctorsStrip />
-  <AboutTeaser />
-  <KidsBand />
-  <HowItWorks />
-  <Reviews />
-  <NewsTeaser />
-  <BookingSection />
+  <Hero data={home.hero} />
+  {home.facts.show && <FactsStrip data={home.facts} />}
+  {home.directions.show && <Directions data={home.directions} eyebrow={eyebrow('directions')} />}
+  {home.diagnostics.show && <Diagnostics data={home.diagnostics} eyebrow={eyebrow('diagnostics')} />}
+  {home.guide.show && (
+    <section class="section section--sm" aria-label="Підбір спеціаліста">
+      <div class="container">
+        <SymptomGuide id="guide" eyebrow={eyebrow('guide')} />
+      </div>
+    </section>
+  )}
+  {home.doctors.show && <DoctorsStrip data={home.doctors} eyebrow={eyebrow('doctors')} />}
+  {home.about.show && <AboutTeaser data={home.about} eyebrow={eyebrow('about')} />}
+  {home.kids.show && <KidsBand data={home.kids} />}
+  {home.how.show && <HowItWorks data={home.how} eyebrow={eyebrow('how')} />}
+  {home.reviews.show && <Reviews data={home.reviews} eyebrow={eyebrow('reviews')} />}
+  {home.news.show && <NewsTeaser data={home.news} eyebrow={eyebrow('news')} />}
+  <BookingSection title={home.booking.title} lead={home.booking.lead} />
 </BaseLayout>

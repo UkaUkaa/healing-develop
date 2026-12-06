@@ -1,35 +1,27 @@
 ---
 import BookButton from '@/components/ui/BookButton.astro';
-import { PHONES } from '@/data/site';
+import type { HomeContent } from '@/data/home';
+import { rich } from '@/lib/rich';
+import { homeVars } from '@/lib/content';
 
-const steps = [
-  {
-    t: 'Залиште заявку або зателефонуйте',
-    d: `Онлайн-форма або телефон ${PHONES.main.display}. Якщо не знаєте, який лікар потрібен, — так і напишіть.`,
-  },
-  {
-    t: 'Адміністратор передзвонить',
-    d: 'Одразу після отримання заявки: допоможе обрати спеціаліста, адресу та зручний час, підкаже, чи потрібна підготовка.',
-  },
-  {
-    t: 'Візьміть документи на прийом',
-    d: 'Висновки лікарів, виписки, результати аналізів та знімки, якщо вони є. Нові обстеження без потреби робити не потрібно.',
-  },
-];
+interface Props { data: HomeContent['how']; eyebrow: string }
+const { data, eyebrow } = Astro.props;
+const vars = homeVars();
+const steps = data.steps;
 ---
 <section class="section how" aria-labelledby="how-title">
   <div class="container how__grid">
     <div class="how__head">
-      <p class="eyebrow">06 · Запис</p>
-      <h2 id="how-title">Як записатися — три кроки</h2>
-      <BookButton label="Записатися онлайн" icon source="how" class="how__cta" />
+      <p class="eyebrow">{eyebrow}</p>
+      <h2 id="how-title" set:html={rich(data.title, vars)} />
+      <BookButton label={data.cta} icon source="how" class="how__cta" />
     </div>
     <ol role="list" class="how__steps">
       {steps.map((s, i) => (
         <li class="how__step" data-reveal style={`--reveal-i:${i}`}>
           <span class="how__n tabular">{i + 1}</span>
           <h3 class="how__t">{s.t}</h3>
-          <p class="how__d">{s.d}</p>
+          <p class="how__d" set:html={rich(s.d, vars)} />
         </li>
       ))}
     </ol>

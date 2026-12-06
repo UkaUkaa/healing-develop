@@ -5,13 +5,20 @@
  */
 import Icon from '@/components/ui/Icon.astro';
 import { LOCATIONS } from '@/data/site';
+import type { HomeContent } from '@/data/home';
+import { rich } from '@/lib/rich';
+import { homeVars } from '@/lib/content';
+
+interface Props { data: HomeContent['reviews']; eyebrow: string }
+const { data, eyebrow } = Astro.props;
+const vars = homeVars();
 ---
 <section class="section--sm reviews" aria-labelledby="reviews-title">
   <div class="container reviews__inner">
     <div>
-      <p class="eyebrow">07 · Відгуки</p>
-      <h2 id="reviews-title" class="reviews__title">Відгуки пацієнтів — у Google Картах</h2>
-      <p class="reviews__lead">Враження пацієнтів зібрані окремо для кожної адреси. Якщо ви вже були в центрі, залиште свій відгук — він допоможе іншим зробити вибір.</p>
+      <p class="eyebrow">{eyebrow}</p>
+      <h2 id="reviews-title" class="reviews__title" set:html={rich(data.title, vars)} />
+      <p class="reviews__lead" set:html={rich(data.lead, vars)} />
     </div>
     <ul role="list" class="reviews__links">
       {LOCATIONS.map((l) => (

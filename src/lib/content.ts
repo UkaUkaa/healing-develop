@@ -5,6 +5,8 @@
  */
 import type { ImageMetadata } from 'astro';
 import { SERVICES, type ServiceMeta } from '@/data/services';
+import { DEFAULT_HOME, type HomeContent } from '@/data/home';
+import { PHONES } from '@/data/site';
 import { DOCTOR_GROUPS, type DoctorGroupId } from '@/data/doctors';
 
 // ——— Block model ———
@@ -145,8 +147,9 @@ export interface ContentState {
   doctors: { slug: string; group: DoctorGroupId; data: DoctorContent }[];
   news: { slug: string; data: NewsContent }[];
   promos: Promo[];
+  home: HomeContent;
 }
-let state: ContentState = { booking: DEFAULT_BOOKING, pages: [], seo: {}, doctorAliases: {}, services: {}, doctors: [], news: [], promos: [] };
+let state: ContentState = { booking: DEFAULT_BOOKING, pages: [], seo: {}, doctorAliases: {}, services: {}, doctors: [], news: [], promos: [], home: DEFAULT_HOME };
 let doctorCache: Doctor[] | null = null;
 let newsCache: NewsItem[] | null = null;
 
@@ -293,6 +296,21 @@ export function getNews(): NewsItem[] {
     .sort((a, b) => (b.published.localeCompare(a.published)) || a.order - b.order);
   return newsCache;
 }
+
+// ——— Home page ———
+export const getHome = (): HomeContent => state.home;
+/** Photo of a home section: "site/file.jpg" for the ones shipped with the site, a bare name for uploads. */
+export function homeImage(value: string | null | undefined) {
+  if (!value) return undefined;
+  const [dir, file] = value.includes('/') ? value.split('/') : ['site', value];
+  return getImage(dir as 'site' | 'services', file);
+}
+/** Values for the {…} marks in home page texts. */
+export const homeVars = () => ({
+  'лікарів': getDoctors().length,
+  'напрямів': SERVICES.filter((s) => s.category !== 'support').length,
+  'телефон': PHONES.main.display,
+});
 
 // ——— Promos ———
 /** Running promos, the one ending soonest first. */

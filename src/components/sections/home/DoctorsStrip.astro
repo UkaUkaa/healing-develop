@@ -2,20 +2,25 @@
 import Icon from '@/components/ui/Icon.astro';
 import DoctorCard from '@/components/cards/DoctorCard.astro';
 import { getDoctor, getDoctors } from '@/lib/content';
-import { FEATURED_DOCTORS } from '@/data/doctors';
+import type { HomeContent } from '@/data/home';
+import { rich } from '@/lib/rich';
+import { homeVars } from '@/lib/content';
 
-const doctors = FEATURED_DOCTORS.map((s) => getDoctor(s)).filter((d) => d !== undefined);
+interface Props { data: HomeContent['doctors']; eyebrow: string }
+const { data, eyebrow } = Astro.props;
+const vars = homeVars();
+const doctors = data.list.map((s) => getDoctor(s)).filter((d) => d !== undefined);
 const total = getDoctors().length;
 ---
 <section class="section team" aria-labelledby="team-title">
   <div class="container">
     <div class="section-head section-head--split">
       <div>
-        <p class="eyebrow">04 · Лікарі</p>
-        <h2 id="team-title">Лікарі, яких ви побачите на прийомі</h2>
+        <p class="eyebrow">{eyebrow}</p>
+        <h2 id="team-title" set:html={rich(data.title, vars)} />
       </div>
       <div class="team__aside">
-        <p class="lead">У центрі працюють лікарі з багаторічним досвідом; більшість — члени всеукраїнських та міжнародних асоціацій. На сайті — профілі всіх {total} спеціалістів.</p>
+        <p class="lead" set:html={rich(data.lead, vars)} />
         <a href="/doctors/" class="link-arrow">Усі лікарі та пошук за спеціальністю <Icon name="arrow-right" /></a>
       </div>
     </div>

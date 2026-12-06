@@ -2,54 +2,24 @@
 /** Equipment showcase — specs are verbatim facts from the source service pages. */
 import { Image } from 'astro:assets';
 import Icon from '@/components/ui/Icon.astro';
-import { getImage } from '@/lib/content';
-import { locationById, SITE } from '@/data/site';
+import type { HomeContent } from '@/data/home';
+import { rich } from '@/lib/rich';
+import { homeImage, homeVars } from '@/lib/content';
 
-const mri3 = getImage('services', 'mrt-3t-cover.jpg');
-const mri15 = getImage('site', 'mri-1-5t.jpg');
-const units = [
-  {
-    href: '/services/mrt-3t/',
-    tag: 'Високопольна МРТ',
-    title: 'МРТ 3 Тесла',
-    image: mri3,
-    alt: 'Магнітно-резонансний томограф',
-    specs: [
-      ['Модель', 'SIEMENS MAGNETOM Verio'],
-      ['Тунель', '70 см, Open Bore'],
-      ['Контраст', 'Доступні дослідження з контрастуванням'],
-    ],
-    where: locationById('berdychivska').name,
-  },
-  {
-    href: '/services/mrt-1-5t/',
-    tag: 'МРТ та КТ',
-    title: 'МРТ 1,5 Тесла',
-    image: mri15,
-    alt: 'Магнітно-резонансний томограф з коротким тунелем',
-    specs: [
-      ['Модель', 'Siemens MAGNETOM Espree'],
-      ['Тунель', '125 см завдовжки, 70 см у діаметрі'],
-      ['Результат', 'Протягом однієї доби'],
-    ],
-    where: `${locationById('chudnivske').name} · КТ — ${SITE.ct.city}`,
-  },
-];
-const more = [
-  { href: '/services/x-ray/', t: 'Цифровий рентген', d: 'AGFA DX-D 600 · опис до 20 хвилин' },
-  { href: '/services/ultrasound/', t: 'УЗД', d: 'Органи, судини, суглоби, щитоподібна залоза' },
-  { href: '/services/endoscopy/', t: 'Ендоскопія', d: 'Гастроскопія та колоноскопія, зокрема уві сні' },
-  { href: '/services/enmg/', t: 'ЕНМГ та ЕЕГ', d: 'Нерви, м’язи та функція головного мозку' },
-];
+interface Props { data: HomeContent['diagnostics']; eyebrow: string }
+const { data, eyebrow } = Astro.props;
+const vars = homeVars();
+const units = data.units.map((u) => ({ ...u, image: homeImage(u.image) }));
+const more = data.more;
 ---
 <section class="section section--dark on-dark diag" aria-labelledby="diag-title">
   <div class="container">
     <div class="section-head section-head--split">
       <div>
-        <p class="eyebrow">02 · Діагностика</p>
-        <h2 id="diag-title">Два томографи Siemens і повний набір <em class="accent">базових обстежень</em></h2>
+        <p class="eyebrow">{eyebrow}</p>
+        <h2 id="diag-title" set:html={rich(data.title, vars)} />
       </div>
-      <p class="lead">Обстеження можна пройти за направленням іншого лікаря або в межах консультації в центрі. Під час запису адміністратор пояснить, чи потрібна підготовка.</p>
+      <p class="lead" set:html={rich(data.lead, vars)} />
     </div>
 
     <div class="diag__units">
@@ -62,8 +32,8 @@ const more = [
           <div class="diag__body">
             <h3 class="diag__title">{u.title}</h3>
             <dl class="diag__specs">
-              {u.specs.map(([k, v]) => (
-                <div><dt>{k}</dt><dd>{v}</dd></div>
+              {u.specs.map((s) => (
+                <div><dt>{s.k}</dt><dd>{s.v}</dd></div>
               ))}
             </dl>
             <p class="diag__where"><Icon name="pin" size={16} /> {u.where}</p>

@@ -2,7 +2,13 @@
 /** Category index: four directions as an editorial table of contents, not a grid of identical cards. */
 import Icon from '@/components/ui/Icon.astro';
 import { CATEGORIES, servicesIn, serviceUrl } from '@/data/services';
+import type { HomeContent } from '@/data/home';
+import { rich } from '@/lib/rich';
+import { homeVars } from '@/lib/content';
 
+interface Props { data: HomeContent['directions']; eyebrow: string }
+const { data, eyebrow } = Astro.props;
+const vars = homeVars();
 const cats = CATEGORIES.filter((c) => c.id !== 'support');
 const icons = { diagnostics: 'scan', surgery: 'scalpel', specialists: 'stethoscope', kids: 'child' } as const;
 ---
@@ -10,13 +16,10 @@ const icons = { diagnostics: 'scan', surgery: 'scalpel', specialists: 'stethosco
   <div class="container">
     <div class="section-head section-head--split">
       <div>
-        <p class="eyebrow">01 · Напрями</p>
-        <h2 id="dirs-title">Що можна зробити в центрі</h2>
+        <p class="eyebrow">{eyebrow}</p>
+        <h2 id="dirs-title" set:html={rich(data.title, vars)} />
       </div>
-      <p class="lead">
-        Від обстеження до операції — без пошуку інших клінік. Оберіть напрям або скористайтеся пошуком
-        у <a href="/services/">каталозі послуг</a>.
-      </p>
+      <p class="lead" set:html={rich(data.lead, vars)} />
     </div>
 
     <ol role="list" class="dirs__list">

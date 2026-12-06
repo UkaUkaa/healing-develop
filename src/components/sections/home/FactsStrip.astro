@@ -1,11 +1,9 @@
 ---
 /** Four verifiable facts from the source — no invented statistics. */
-const facts = [
-  { k: '3 Тесла', t: 'МРТ SIEMENS MAGNETOM Verio', href: '/services/mrt-3t/' },
-  { k: '24/7', t: 'Чуднівське шосе, 1 — цілодобово, без вихідних', href: '/contacts/' },
-  { k: 'Стаціонар', t: 'Власні операційні та стаціонар для планового й післяопераційного лікування', href: '/about/' },
-  { k: 'UA + EU', t: 'Перевезення лежачих пацієнтів по Україні та за кордон', href: '/services/medical-transport/' },
-];
+import type { HomeContent } from '@/data/home';
+
+interface Props { data: HomeContent['facts'] }
+const facts = Astro.props.data.items;
 ---
 <section class="facts" aria-label="Ключові факти">
   <div class="container">

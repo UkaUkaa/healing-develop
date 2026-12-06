@@ -1,0 +1,279 @@
+---
+/**
+ * Editor of the home page: one collapsible panel per section of the page, in the order they appear.
+ * The form is read by src/server/home.ts.
+ */
+import Icon from '@/components/ui/Icon.astro';
+import ImageField from './ImageField.astro';
+import ListField from './ListField.astro';
+import { HOME_ICONS, type HomeContent } from '@/data/home';
+import { homeImage } from '@/lib/content';
+
+interface Option { value: string; label: string; group?: string }
+interface Props { home: HomeContent; doctors: Option[]; links: Option[] }
+const { home: h, doctors, links } = Astro.props;
+
+const slugs = (list: string[]) => list.map((slug) => ({ slug }));
+const doctorColumn = [{ key: 'slug', label: 'Лікар', type: 'select' as const, options: doctors }];
+const link = (label = 'Куди веде') => ({ key: 'href', label, type: 'select' as const, options: links });
+---
+<p class="adm-note adm-note--ok adm-note--block" style="font-weight:400"><Icon name="info" size={18} />
+  <span>
+    Секції йдуть у тому ж порядку, що й на сторінці. У заголовках і вступах працюють позначки:
+    текст між зірочками <code>*ось так*</code> виділяється кольором, а <code>{'{лікарів}'}</code>, <code>{'{напрямів}'}</code> і <code>{'{телефон}'}</code>
+    самі замінюються на кількість лікарів, кількість напрямів і головний телефон.
+  </span>
+</p>
+
+<details class="adm-panel adm-sec" open>
+  <summary><b>Перший екран</b><small>Головний заголовок, пошук, кнопка запису і три фото лікарів</small></summary>
+  <div class="adm-fields adm-sec__body">
+    <div class="adm-field">
+      <label for="h_hero_kicker">Рядок над заголовком</label>
+      <input class="adm-input" id="h_hero_kicker" name="h_hero_kicker" value={h.hero.kicker} maxlength="120" />
+    </div>
+    <div class="adm-field">
+      <label for="h_hero_title">Головний заголовок</label>
+      <textarea class="adm-textarea" id="h_hero_title" name="h_hero_title" maxlength="200" style="min-height:4.25rem">{h.hero.title}</textarea>
+    </div>
+    <div class="adm-field">
+      <label for="h_hero_lead">Вступ</label>
+      <textarea class="adm-textarea" id="h_hero_lead" name="h_hero_lead" maxlength="500" style="min-height:5.5rem">{h.hero.lead}</textarea>
+    </div>
+    <div class="adm-row">
+      <div class="adm-field">
+        <label for="h_hero_cta">Напис на кнопці запису</label>
+        <input class="adm-input" id="h_hero_cta" name="h_hero_cta" value={h.hero.cta} maxlength="60" />
+      </div>
+      <div class="adm-field">
+        <label for="h_hero_phone">Підпис під телефоном</label>
+        <input class="adm-input" id="h_hero_phone" name="h_hero_phone" value={h.hero.phoneNote} maxlength="60" />
+      </div>
+    </div>
+    <fieldset class="adm-fieldset">
+      <legend class="adm-label">Швидкі посилання під пошуком</legend>
+      <ListField name="h_hero_chips" items={h.hero.chips} add="Додати посилання" max={6} empty="Посилань немає — під пошуком буде порожньо."
+        columns={[{ key: 'label', label: 'Напис', max: 40 }, link()]} />
+    </fieldset>
+    <fieldset class="adm-fieldset">
+      <legend class="adm-label">Три лікарі на фото</legend>
+      <ListField name="h_hero_doctors" items={slugs(h.hero.doctors)} add="Додати лікаря" max={3} columns={doctorColumn} />
+      <span class="adm-hint">Потрібні рівно три лікарі з фото. Перший стоїть ліворуч.</span>
+    </fieldset>
+  </div>
+</details>
+
+<details class="adm-panel adm-sec">
+  <summary><b>Ключові факти</b><small>Смуга з чотирма короткими фактами під першим екраном</small></summary>
+  <div class="adm-fields adm-sec__body">
+    <label class="adm-check"><input type="checkbox" name="h_facts_show" checked={h.facts.show} /> <span>Показувати на головній</span></label>
+    <ListField name="h_facts" items={h.facts.items} add="Додати факт" max={4}
+      columns={[{ key: 'k', label: 'Коротко', max: 30, placeholder: '24/7' }, link(), { key: 't', label: 'Пояснення', max: 160, wide: true }]} />
+  </div>
+</details>
+
+<details class="adm-panel adm-sec">
+  <summary><b>Напрями</b><small>Чотири напрями зі списками послуг — самі послуги беруться з розділу «Послуги та ціни»</small></summary>
+  <div class="adm-fields adm-sec__body">
+    <label class="adm-check"><input type="checkbox" name="h_directions_show" checked={h.directions.show} /> <span>Показувати на головній</span></label>
+    <div class="adm-field">
+      <label for="h_directions_title">Заголовок</label>
+      <input class="adm-input" id="h_directions_title" name="h_directions_title" value={h.directions.title} maxlength="200" />
+    </div>
+    <div class="adm-field">
+      <label for="h_directions_lead">Вступ</label>
+      <textarea class="adm-textarea" id="h_directions_lead" name="h_directions_lead" maxlength="500" style="min-height:4.25rem">{h.directions.lead}</textarea>
+      <span class="adm-hint">Посилання в тексті пишеться так: <code>[каталозі послуг](/services/)</code>.</span>
+    </div>
+  </div>
+</details>
+
+<details class="adm-panel adm-sec">
+  <summary><b>Діагностика</b><small>Темний блок: два великі апарати і список інших обстежень</small></summary>
+  <div class="adm-fields adm-sec__body">
+    <label class="adm-check"><input type="checkbox" name="h_diagnostics_show" checked={h.diagnostics.show} /> <span>Показувати на головній</span></label>
+    <div class="adm-field">
+      <label for="h_diagnostics_title">Заголовок</label>
+      <input class="adm-input" id="h_diagnostics_title" name="h_diagnostics_title" value={h.diagnostics.title} maxlength="200" />
+    </div>
+    <div class="adm-field">
+      <label for="h_diagnostics_lead">Вступ</label>
+      <textarea class="adm-textarea" id="h_diagnostics_lead" name="h_diagnostics_lead" maxlength="500" style="min-height:4.25rem">{h.diagnostics.lead}</textarea>
+    </div>
+    {h.diagnostics.units.map((u, i) => (
+      <fieldset class="adm-fieldset adm-sec__sub">
+        <legend>{i === 0 ? 'Перший апарат' : 'Другий апарат'}</legend>
+        <div class="adm-fields">
+          <div class="adm-row">
+            <div class="adm-field">
+              <label for={`h_unit${i}_title`}>Назва</label>
+              <input class="adm-input" id={`h_unit${i}_title`} name={`h_unit${i}_title`} value={u.title} maxlength="80" />
+            </div>
+            <div class="adm-field">
+              <label for={`h_unit${i}_tag`}>Позначка на фото</label>
+              <input class="adm-input" id={`h_unit${i}_tag`} name={`h_unit${i}_tag`} value={u.tag} maxlength="60" />
+            </div>
+          </div>
+          <div class="adm-row">
+            <div class="adm-field">
+              <label for={`h_unit${i}_href`}>Куди веде</label>
+              <select class="adm-select" id={`h_unit${i}_href`} name={`h_unit${i}_href`}>
+                {!links.some((l) => l.value === u.href) && <option value={u.href} selected>{u.href}</option>}
+                {links.map((l) => <option value={l.value} selected={l.value === u.href}>{l.label}</option>)}
+              </select>
+            </div>
+            <div class="adm-field">
+              <label for={`h_unit${i}_where`}>Де розташований</label>
+              <input class="adm-input" id={`h_unit${i}_where`} name={`h_unit${i}_where`} value={u.where} maxlength="120" />
+            </div>
+          </div>
+          <ImageField name={`h_unit${i}_image`} label="Фото апарата" current={homeImage(u.image)}
+            hint="Найкраще виглядає фото апарата на світлому або білому тлі." />
+          <div>
+            <span class="adm-label">Характеристики</span>
+            <ListField name={`h_unit${i}_specs`} items={u.specs} add="Додати характеристику" max={4}
+              columns={[{ key: 'k', label: 'Що', max: 40, placeholder: 'Модель' }, { key: 'v', label: 'Значення', max: 120 }]} />
+          </div>
+        </div>
+      </fieldset>
+    ))}
+    <fieldset class="adm-fieldset">
+      <legend class="adm-label">Інші обстеження під апаратами</legend>
+      <ListField name="h_diag_more" items={h.diagnostics.more} add="Додати обстеження" max={8}
+        columns={[{ key: 't', label: 'Назва', max: 60 }, link(), { key: 'd', label: 'Пояснення', max: 140, wide: true }]} />
+    </fieldset>
+  </div>
+</details>
+
+<details class="adm-panel adm-sec">
+  <summary><b>«Не знаєте, до кого звернутися?»</b><small>Підбір напряму за скаргою</small></summary>
+  <div class="adm-fields adm-sec__body">
+    <label class="adm-check"><input type="checkbox" name="h_guide_show" checked={h.guide.show} /> <span>Показувати на головній</span></label>
+    <p class="adm-hint">Цей блок однаковий на головній і в каталозі послуг, тому тут його можна лише показати або сховати.</p>
+  </div>
+</details>
+
+<details class="adm-panel adm-sec">
+  <summary><b>Лікарі</b><small>Стрічка з картками лікарів, яку гортають убік</small></summary>
+  <div class="adm-fields adm-sec__body">
+    <label class="adm-check"><input type="checkbox" name="h_doctors_show" checked={h.doctors.show} /> <span>Показувати на головній</span></label>
+    <div class="adm-field">
+      <label for="h_doctors_title">Заголовок</label>
+      <input class="adm-input" id="h_doctors_title" name="h_doctors_title" value={h.doctors.title} maxlength="200" />
+    </div>
+    <div class="adm-field">
+      <label for="h_doctors_lead">Вступ</label>
+      <textarea class="adm-textarea" id="h_doctors_lead" name="h_doctors_lead" maxlength="500" style="min-height:4.25rem">{h.doctors.lead}</textarea>
+    </div>
+    <fieldset class="adm-fieldset">
+      <legend class="adm-label">Кого показати і в якому порядку</legend>
+      <ListField name="h_doctors_list" items={slugs(h.doctors.list)} add="Додати лікаря" max={12} columns={doctorColumn}
+        empty="Нікого не вибрано — у стрічці залишиться лише посилання на всіх лікарів." />
+    </fieldset>
+  </div>
+</details>
+
+<details class="adm-panel adm-sec">
+  <summary><b>Про центр</b><small>Фото будівлі, короткий текст і переваги</small></summary>
+  <div class="adm-fields adm-sec__body">
+    <label class="adm-check"><input type="checkbox" name="h_about_show" checked={h.about.show} /> <span>Показувати на головній</span></label>
+    <div class="adm-field">
+      <label for="h_about_title">Заголовок</label>
+      <input class="adm-input" id="h_about_title" name="h_about_title" value={h.about.title} maxlength="200" />
+    </div>
+    <div class="adm-field">
+      <label for="h_about_lead">Текст</label>
+      <textarea class="adm-textarea" id="h_about_lead" name="h_about_lead" maxlength="600" style="min-height:5.5rem">{h.about.lead}</textarea>
+    </div>
+    <ImageField name="h_about_image" label="Фото" current={homeImage(h.about.image)} shape="portrait" hint="Вертикальне фото, наприклад будівля центру." />
+    <div class="adm-field">
+      <label for="h_about_caption">Підпис під фото</label>
+      <input class="adm-input" id="h_about_caption" name="h_about_caption" value={h.about.caption} maxlength="120" />
+    </div>
+    <fieldset class="adm-fieldset">
+      <legend class="adm-label">Переваги</legend>
+      <ListField name="h_about_points" items={h.about.points} add="Додати перевагу" max={6}
+        columns={[{ key: 't', label: 'Назва', max: 80 }, { key: 'icon', label: 'Значок', type: 'select', options: [...HOME_ICONS] }, { key: 'd', label: 'Пояснення', type: 'area', max: 300, wide: true }]} />
+    </fieldset>
+  </div>
+</details>
+
+<details class="adm-panel adm-sec">
+  <summary><b>Дитячий напрям</b><small>Блок «Здорова дитина» — дитячі послуги беруться з розділу «Послуги та ціни»</small></summary>
+  <div class="adm-fields adm-sec__body">
+    <label class="adm-check"><input type="checkbox" name="h_kids_show" checked={h.kids.show} /> <span>Показувати на головній</span></label>
+    <div class="adm-field">
+      <label for="h_kids_title">Заголовок</label>
+      <input class="adm-input" id="h_kids_title" name="h_kids_title" value={h.kids.title} maxlength="200" />
+    </div>
+    <div class="adm-field">
+      <label for="h_kids_lead">Текст</label>
+      <textarea class="adm-textarea" id="h_kids_lead" name="h_kids_lead" maxlength="500" style="min-height:4.25rem">{h.kids.lead}</textarea>
+    </div>
+    <ImageField name="h_kids_image" label="Фото" current={homeImage(h.kids.image)} hint="Квадратне фото." />
+  </div>
+</details>
+
+<details class="adm-panel adm-sec">
+  <summary><b>Як записатися</b><small>Кроки запису з кнопкою</small></summary>
+  <div class="adm-fields adm-sec__body">
+    <label class="adm-check"><input type="checkbox" name="h_how_show" checked={h.how.show} /> <span>Показувати на головній</span></label>
+    <div class="adm-row">
+      <div class="adm-field">
+        <label for="h_how_title">Заголовок</label>
+        <input class="adm-input" id="h_how_title" name="h_how_title" value={h.how.title} maxlength="200" />
+      </div>
+      <div class="adm-field">
+        <label for="h_how_cta">Напис на кнопці</label>
+        <input class="adm-input" id="h_how_cta" name="h_how_cta" value={h.how.cta} maxlength="60" />
+      </div>
+    </div>
+    <fieldset class="adm-fieldset">
+      <legend class="adm-label">Кроки</legend>
+      <ListField name="h_how_steps" items={h.how.steps} add="Додати крок" max={5}
+        columns={[{ key: 't', label: 'Назва кроку', max: 100, wide: true }, { key: 'd', label: 'Пояснення', type: 'area', max: 400, wide: true }]} />
+    </fieldset>
+  </div>
+</details>
+
+<details class="adm-panel adm-sec">
+  <summary><b>Відгуки</b><small>Посилання на відгуки в Google для кожної адреси</small></summary>
+  <div class="adm-fields adm-sec__body">
+    <label class="adm-check"><input type="checkbox" name="h_reviews_show" checked={h.reviews.show} /> <span>Показувати на головній</span></label>
+    <div class="adm-field">
+      <label for="h_reviews_title">Заголовок</label>
+      <input class="adm-input" id="h_reviews_title" name="h_reviews_title" value={h.reviews.title} maxlength="200" />
+    </div>
+    <div class="adm-field">
+      <label for="h_reviews_lead">Текст</label>
+      <textarea class="adm-textarea" id="h_reviews_lead" name="h_reviews_lead" maxlength="500" style="min-height:4.25rem">{h.reviews.lead}</textarea>
+      <span class="adm-hint">Самі посилання на Google беруться з адрес у «Налаштуваннях сайту».</span>
+    </div>
+  </div>
+</details>
+
+<details class="adm-panel adm-sec">
+  <summary><b>Новини</b><small>Три найновіші новини — підставляються самі</small></summary>
+  <div class="adm-fields adm-sec__body">
+    <label class="adm-check"><input type="checkbox" name="h_news_show" checked={h.news.show} /> <span>Показувати на головній</span></label>
+    <div class="adm-field">
+      <label for="h_news_title">Заголовок</label>
+      <input class="adm-input" id="h_news_title" name="h_news_title" value={h.news.title} maxlength="200" />
+    </div>
+  </div>
+</details>
+
+<details class="adm-panel adm-sec">
+  <summary><b>Форма запису</b><small>Останній блок сторінки; він є завжди</small></summary>
+  <div class="adm-fields adm-sec__body">
+    <div class="adm-field">
+      <label for="h_booking_title">Заголовок</label>
+      <input class="adm-input" id="h_booking_title" name="h_booking_title" value={h.booking.title} maxlength="120" />
+    </div>
+    <div class="adm-field">
+      <label for="h_booking_lead">Текст</label>
+      <textarea class="adm-textarea" id="h_booking_lead" name="h_booking_lead" maxlength="400" style="min-height:4.25rem">{h.booking.lead}</textarea>
+      <span class="adm-hint">Поля самої форми налаштовуються в розділі «Форма запису».</span>
+    </div>
+  </div>
+</details>

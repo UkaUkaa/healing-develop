@@ -1,0 +1,124 @@
+---
+/**
+ * A list of similar items (facts, steps, links, chosen doctors…) that can be added, removed and reordered.
+ * The value travels in one hidden field as JSON: [{ key: value, … }, …].
+ */
+export interface ListColumn {
+  key: string;
+  label: string;
+  type?: 'text' | 'area' | 'select';
+  options?: { value: string; label: string; group?: string }[];
+  max?: number;
+  placeholder?: string;
+  /** Takes the whole row width. */
+  wide?: boolean;
+}
+interface Props {
+  name: string;
+  items: readonly object[];
+  columns: ListColumn[];
+  /** Text of the "add" button. */
+  add: string;
+  max?: number;
+  /** Shown when the list is empty. */
+  empty?: string;
+}
+const { name, items, columns, add, max = 12, empty = 'Список порожній.' } = Astro.props;
+const groupsOf = (c: ListColumn) => [...new Set((c.options ?? []).map((o) => o.group ?? ''))];
+---
+<div class="adm-lf" data-list-field data-max={max}>
+  <ol class="adm-lf__list" data-list></ol>
+  <p class="adm-hint" data-empty hidden>{empty}</p>
+  <button type="button" class="adm-btn adm-btn--quiet adm-btn--sm" data-add>{add}</button>
+  <input type="hidden" name={name} value={JSON.stringify(items)} />
+
+  <template>
+    <li class="adm-lf__item">
+      <div class="adm-lf__fields">
+        {columns.map((c) => (
+          <div class:list={['adm-field', c.wide && 'adm-lf__wide']}>
+            <label>{c.label}</label>
+            {c.type === 'area' ? (
+              <textarea class="adm-textarea" data-key={c.key} maxlength={c.max ?? 600} placeholder={c.placeholder} style="min-height:4.25rem"></textarea>
+            ) : c.type === 'select' ? (
+              <select class="adm-select" data-key={c.key}>
+                <option value="">Не вибрано</option>
+                {groupsOf(c).map((g) => g
+                  ? <optgroup label={g}>{c.options!.filter((o) => o.group === g).map((o) => <option value={o.value}>{o.label}</option>)}</optgroup>
+                  : c.options!.filter((o) => !o.group).map((o) => <option value={o.value}>{o.label}</option>))}
+              </select>
+            ) : (
+              <input class="adm-input" data-key={c.key} maxlength={c.max ?? 200} placeholder={c.placeholder} />
+            )}
+          </div>
+        ))}
+      </div>
+      <div class="adm-faq__tools">
+        <button type="button" class="adm-link" data-up>Вище</button>
+        <button type="button" class="adm-link" data-down>Нижче</button>
+        <button type="button" class="adm-link adm-link--danger" data-remove>Прибрати</button>
+      </div>
+    </li>
+  </template>
+</div>
+
+<script>
+  let uid = 0;
+  for (const root of document.querySelectorAll<HTMLElement>('[data-list-field]')) {
+    const field = root.querySelector<HTMLInputElement>(':scope > input[type=hidden]')!;
+    const list = root.querySelector<HTMLElement>('[data-list]')!;
+    const empty = root.querySelector<HTMLElement>('[data-empty]')!;
+    const addBtn = root.querySelector<HTMLButtonElement>('[data-add]')!;
+    const tpl = root.querySelector('template')!;
+    const max = Number(root.dataset.max);
+    type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+    const controls = (li: Element) => [...li.querySelectorAll<Control>('[data-key]')];
+
+    const sync = (touched = true) => {
+      const rows = [...list.children];
+      field.value = JSON.stringify(rows.map((li) => Object.fromEntries(controls(li).map((c) => [c.dataset.key!, c.value]))));
+      empty.hidden = rows.length > 0;
+      addBtn.hidden = rows.length >= max;
+      rows.forEach((li, i) => {
+        li.querySelector<HTMLButtonElement>('[data-up]')!.disabled = i === 0;
+        li.querySelector<HTMLButtonElement>('[data-down]')!.disabled = i === rows.length - 1;
+      });
+      // Lets the page know there are unsaved changes.
+      if (touched) field.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+
+    const add = (item: Record<string, string> = {}) => {
+      const li = (tpl.content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;
+      for (const c of controls(li)) {
+        const id = `lf-${uid++}`;
+        c.id = id;
+        c.closest('.adm-field')!.querySelector('label')!.htmlFor = id;
+        const value = item[c.dataset.key!] ?? '';
+        // A saved value that is no longer among the choices (a renamed page) is kept as it is.
+        if (c instanceof HTMLSelectElement && value && ![...c.options].some((o) => o.value === value)) c.add(new Option(value, value));
+        c.value = value;
+      }
+      list.append(li);
+      return li;
+    };
+
+    for (const item of JSON.parse(field.value || '[]') as Record<string, string>[]) add(item);
+    sync(false);
+
+    addBtn.addEventListener('click', () => { controls(add())[0]?.focus(); sync(); });
+    list.addEventListener('input', () => sync(false));
+    list.addEventListener('change', () => sync(false));
+    list.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest('button');
+      const li = btn?.closest<HTMLElement>('li');
+      if (!btn || !li) return;
+      if (btn.matches('[data-remove]')) {
+        if (controls(li).some((c) => c.value.trim()) && !confirm('Прибрати цей пункт?')) return;
+        li.remove();
+      } else if (btn.matches('[data-up]')) li.previousElementSibling?.before(li);
+      else if (btn.matches('[data-down]')) li.nextElementSibling?.after(li);
+      else return;
+      sync();
+    });
+  }
+</script>

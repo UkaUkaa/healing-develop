@@ -12,6 +12,7 @@ import { and, eq, isNull, lte, or } from 'drizzle-orm';
 import { entries, getDb, redirects, serviceDoctors, settings, type EntryType } from './db';
 import { DEFAULT_BOOKING, getImage, setContent, type BookingSettings, type ContentState, type DoctorContent, type NewsContent, type PageContent, type Promo, type PromoContent, type SeoData, type ServiceContent } from '@/lib/content';
 import { FOOTER_LINKS, MAIN_NAV, type NavItem } from '@/data/navigation';
+import { mergeHome, type HomeContent } from '@/data/home';
 import { SERVICES, SERVICE_ALIASES, type ServiceMeta } from '@/data/services';
 import { DOCTOR_GROUPS, type DoctorGroupId } from '@/data/doctors';
 import { applySite, mergeSite, type SiteSettings } from './site-settings';
@@ -86,10 +87,12 @@ async function load() {
   }
   // Pages: built-in ones only carry search-engine settings, the rest are text pages.
   const pages: PageContent[] = [];
+  let home = mergeHome();
   const footer: NavItem[] = [];
   for (const r of rows.filter((x) => x.type === 'page').sort((a, b) => a.id - b.id)) {
     const d = r.data as { system?: string; seo?: SeoData; seoDescription?: string; summary?: string; inFooter?: boolean } & Partial<PageContent>;
     if (d.system) {
+      if (d.system === '/') home = mergeHome((d as { home?: Partial<HomeContent> }).home);
       seo[d.system] = { ...d.seo, ...(d.seoDescription ? { description: d.seoDescription } : {}) };
       continue;
     }
@@ -108,6 +111,7 @@ async function load() {
 
   const state: ContentState = {
     pages,
+    home,
     booking: { ...DEFAULT_BOOKING, ...(setting('booking') as Partial<BookingSettings> | undefined) },
     seo,
     doctorAliases: aliases.doctor,

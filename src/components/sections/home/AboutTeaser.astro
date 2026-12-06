@@ -1,16 +1,15 @@
 ---
 import { Image } from 'astro:assets';
 import Icon from '@/components/ui/Icon.astro';
-import { getImage } from '@/lib/content';
-import { SITE } from '@/data/site';
+import type { HomeContent } from '@/data/home';
+import { rich } from '@/lib/rich';
+import { homeImage, homeVars } from '@/lib/content';
 
-const building = getImage('site', 'building-square.jpg');
-const points = [
-  { icon: 'scalpel', t: 'Операційні та стаціонар', d: 'Власний стаціонар для планового й післяопераційного лікування, постійний медичний супровід.' },
-  { icon: 'car', t: 'Реанімобіль', d: 'Власний автомобіль для транспортування тяжкохворих пацієнтів по Україні та за кордон.' },
-  { icon: 'globe', t: 'Європейська практика', d: `Лікарі регулярно оперують у європейських клініках; партнер — ${SITE.partner.name} (${SITE.partner.city}).` },
-  { icon: 'doc', t: 'Зрозумілий план лікування', d: 'Пояснення кожного етапу обстеження й лікування — без зайвих процедур.' },
-] as const;
+interface Props { data: HomeContent['about']; eyebrow: string }
+const { data, eyebrow } = Astro.props;
+const vars = homeVars();
+const building = homeImage(data.image);
+const points = data.points;
 ---
 <section class="section section--paper about" aria-labelledby="about-title">
   <div class="container about__grid">
@@ -18,19 +17,16 @@ const points = [
       {building && (
         <Image src={building} alt="Будівля медичного центру «ХІЛІНГ»" widths={[480, 720, 960]} sizes="(min-width: 64rem) 40vw, 100vw" loading="lazy" decoding="async" />
       )}
-      <p class="about__caption">Медичний центр «ХІЛІНГ», Житомир</p>
+      {data.caption && <p class="about__caption">{data.caption}</p>}
     </div>
     <div class="about__copy">
-      <p class="eyebrow">05 · Про центр</p>
-      <h2 id="about-title">Центр, що виріс з ортопедії, травматології та нейрохірургії</h2>
-      <p class="lead about__lead">
-        Сьогодні «ХІЛІНГ» — багатопрофільний приватний центр для дорослих і дітей. Тут можна пройти повний цикл допомоги:
-        від точної діагностики до хірургічного лікування, стаціонару та відновлення.
-      </p>
+      <p class="eyebrow">{eyebrow}</p>
+      <h2 id="about-title" set:html={rich(data.title, vars)} />
+      <p class="lead about__lead" set:html={rich(data.lead, vars)} />
       <ul role="list" class="about__points">
         {points.map((p) => (
           <li>
-            <span class="about__ico"><Icon name={p.icon} size={20} /></span>
+            <span class="about__ico"><Icon name={p.icon as 'check'} size={20} /></span>
             <div>
               <h3 class="about__t">{p.t}</h3>
               <p class="about__d">{p.d}</p>

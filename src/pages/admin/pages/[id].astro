@@ -4,12 +4,15 @@ import AdminLayout from '@/components/admin/AdminLayout.astro';
 import BodyEditor from '@/components/admin/BodyEditor.astro';
 import EntryRail from '@/components/admin/EntryRail.astro';
 import SeoFields from '@/components/admin/SeoFields.astro';
+import HomeFields from '@/components/admin/HomeFields.astro';
 import Icon from '@/components/ui/Icon.astro';
-import { createEntry, deleteEntry, getEntry, listRevisions, restoreFromForm, saveEntry } from '@/server/entries';
+import { createEntry, deleteEntry, getEntry, listEntries, listRevisions, restoreFromForm, saveEntry } from '@/server/entries';
 import { dateToKyivInput, kyivInputToDate, str, visibility } from '@/server/admin';
 import { fromFlat, readFlat, toFlat } from '@/server/body';
 import { readSlug, withSeo } from '@/server/seo';
-import { systemPage } from '@/server/pages';
+import { SYSTEM_PAGES, systemPage } from '@/server/pages';
+import { readHome } from '@/server/home';
+import { mergeHome, type HomeContent } from '@/data/home';
 import { STATUSES, type Status } from '@/server/db';
 import { truncate, type Block, type Section, type SeoData } from '@/lib/content';
 
@@ -23,10 +26,13 @@ if (!isNew && !entry) return Astro.redirect(list);
 
 type Data = {
   system?: string; summary?: string; intro?: Block[]; sections?: Section[];
-  seoDescription?: string; inFooter?: boolean; seo?: SeoData; [key: string]: unknown;
+  seoDescription?: string; inFooter?: boolean; seo?: SeoData; home?: Partial<HomeContent>; [key: string]: unknown;
 };
 let data = (entry?.data ?? {}) as Data;
 const sys = data.system && entry ? systemPage(entry.slug) : undefined;
+// The home page is the one built-in page whose content is edited here too.
+const isHome = sys?.path === '/';
+let home = mergeHome(data.home);
 
 let error = '';
 let title = entry?.title ?? '';
@@ -47,17 +53,23 @@ if (Astro.request.method === 'POST') {
   }
 
   if (sys && entry) {
-    // Built-in page: only what search engines see.
-    data = { ...withSeo(data, new FormData()), system: sys.path };
+    // Built-in page: what search engines see — and, for the home page, its content.
+    const read = isHome ? await readHome(form, home) : undefined;
+    if (read) home = read.home;
+    data = { ...withSeo(data, new FormData()), system: sys.path, ...(read ? { home } : {}) };
     const seoTitle = str(form, 'seoTitle', 160);
     const seo: SeoData = { ...(seoTitle ? { title: seoTitle } : {}), ...(form.get('noindex') === 'on' ? { noindex: true } : {}) };
     const seoDescription = str(form, 'seoDescription', 300);
     data = { ...data, ...(Object.keys(seo).length ? { seo } : {}), ...(seoDescription ? { seoDescription } : {}) };
     if (!seoDescription) delete data.seoDescription;
+    if (read && !read.ok) error = read.error;
+    else {
     await saveEntry(entry, { title: entry.title, status: 'published', data, links: [] }, user.id);
     return Astro.redirect(`${list}${entry.id}/?saved=1`);
+    }
   }
 
+  if (!sys) {
   title = str(form, 'title', 200);
   const rawStatus = str(form, 'status', 16) as Status;
   status = STATUSES.includes(rawStatus) ? rawStatus : status;
@@ -85,7 +97,18 @@ if (Astro.request.method === 'POST') {
     await saveEntry(entry, { title, status, data, links: [], publishAt, slug }, user.id, created ? 'Створено' : moved ? 'Змінено адресу сторінки' : '');
     return Astro.redirect(`${list}${entry.id}/?${created ? 'created' : 'saved'}=1${moved && entry.status !== 'draft' ? '&moved=1' : ''}`);
   }
+  }
 }
+
+// Choices for the home page editor: doctors and pages that are on the site now.
+const pick = isHome ? await Promise.all([listEntries('doctor'), listEntries('service'), listEntries('page')]) : undefined;
+const live = <T extends { status: string }>(rows: T[]) => rows.filter((r) => r.status === 'published');
+const homeDoctors = pick ? live(pick[0]).map((d) => ({ value: d.slug, label: d.title })) : [];
+const homeLinks = pick ? [
+  ...SYSTEM_PAGES.filter((p) => p.path !== '/').map((p) => ({ value: p.path, label: p.name, group: 'Сторінки' })),
+  ...live(pick[2]).filter((p) => !(p.data as Data).system).map((p) => ({ value: `/${p.slug}/`, label: p.title, group: 'Сторінки' })),
+  ...live(pick[1]).map((s) => ({ value: `/services/${s.slug}/`, label: s.title, group: 'Послуги' })),
+] : [];
 
 const history = entry ? await listRevisions(entry.id, 8) : [];
 const q = Astro.url.searchParams;
@@ -104,8 +127,14 @@ const publicHref = sys ? sys.path : entry && v?.key === 'published' ? `/${entry.
   )}
 
   <div class="adm-edit">
-    <form method="post" id="page" class="adm-fields">
-      {sys ? (
+    <form method="post" id="page" class="adm-fields" enctype="multipart/form-data">
+      {isHome ? (
+        <>
+          <HomeFields home={home} doctors={homeDoctors} links={homeLinks} />
+          <SeoFields seo={data.seo} description={data.seoDescription ?? ''} autoTitle={sys!.title} autoH1="" autoDescription={sys!.description}
+            base={sys!.path} plain />
+        </>
+      ) : sys ? (
         <>
           <p class="adm-note adm-note--warn adm-note--block"><Icon name="info" size={18} />
             <span>Це одна з основних сторінок сайту: її вигляд і зміст є частиною дизайну. Тут змінюється лише те, як її показують пошукові системи.</span></p>
@@ -141,7 +170,7 @@ const publicHref = sys ? sys.path : entry && v?.key === 'published' ? `/${entry.
     </form>
 
     {sys
-      ? <EntryRail form="page" status="published" updatedAt={entry!.updatedAt} history={history} what="налаштування" fixed />
+      ? <EntryRail form="page" status="published" updatedAt={entry!.updatedAt} history={history} what={isHome ? 'сторінку' : 'налаштування'} fixed />
       : <EntryRail form="page" status={status} updatedAt={entry?.updatedAt ?? new Date()} history={history} what="сторінку"
           allowDraft schedule={dateToKyivInput(publishAt)}
           previewHref={entry ? `/admin/preview/pages/${entry.id}/` : undefined}
