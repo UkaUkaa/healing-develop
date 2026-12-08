@@ -18,6 +18,7 @@ import type { PageHead } from '@/data/heads';
 import { SERVICES, SERVICE_ALIASES, type ServiceMeta } from '@/data/services';
 import { DOCTOR_GROUPS, type DoctorGroupId } from '@/data/doctors';
 import { applySite, mergeSite, type SiteSettings } from './site-settings';
+import { BINOTEL } from '@/data/analytics';
 
 const MAX_AGE_MS = 30_000;
 const PROMO_LINK: NavItem = { label: 'Акції', href: '/promo/' };
@@ -77,6 +78,7 @@ async function load() {
     || (r.type === 'promo' && (r.data as Partial<PromoContent>).afterEnd === 'show'));
   const setting = (key: string) => saved.find((r) => r.key === key)?.value;
   applySite(mergeSite(setting('site') as Partial<SiteSettings> | undefined));
+  Object.assign(BINOTEL, { getcall: '', calltracking: '', ...setting('binotel-widgets') });
   redirectMap = new Map(moved.map((r) => [r.from, r.to]));
 
   const seo: Record<string, SeoData> = {};

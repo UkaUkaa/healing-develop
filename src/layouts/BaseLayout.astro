@@ -13,7 +13,7 @@ import BookingDialog from '@/components/forms/BookingDialog.astro';
 import { INDEXING, SITE } from '@/data/site';
 import { breadcrumbSchema, type JsonLd } from '@/lib/schema';
 import { getSeo } from '@/lib/content';
-import { ANALYTICS } from '@/data/analytics';
+import { ANALYTICS, BINOTEL } from '@/data/analytics';
 import type { Crumb } from '@/components/navigation/Breadcrumbs.astro';
 
 interface Props {
@@ -50,6 +50,8 @@ if (image) {
 // Counters from the admin panel. With Tag Manager the other two are set up inside it, so only it is loaded.
 const { gtm, ga4, ads } = ANALYTICS;
 const gtagIds = gtm ? [] : [ga4, ads].filter(Boolean);
+// Binotel widgets: each code set in the admin panel loads Binotel's own script.
+const binotel = (['getcall', 'calltracking'] as const).filter((k) => BINOTEL[k]).map((k) => `https://widgets.binotel.com/${k}/widgets/${BINOTEL[k]}.js`);
 
 const schemas = [...jsonLd];
 if (breadcrumbs?.length) schemas.push(breadcrumbSchema(site, breadcrumbs));
@@ -113,6 +115,7 @@ if (breadcrumbs?.length) schemas.push(breadcrumbSchema(site, breadcrumbs));
     <Footer />
     <MobileBar />
     <BookingDialog />
+    {binotel.map((src) => <script is:inline async src={src}></script>)}
     <script>
       import '@/scripts/main';
     </script>
