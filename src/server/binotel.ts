@@ -14,6 +14,7 @@ import { eq } from 'drizzle-orm';
 import { getDb, settings } from './db';
 import { dateToKyivInput, kyivInputToDate } from './admin';
 import { invalidateContent } from './store';
+import { diff, logAction } from './audit';
 
 const API = 'https://api.binotel.com/api/4.0';
 export const TEST_KEYS = { key: 'test', secret: 'test' } as const;
@@ -33,9 +34,18 @@ export async function readBinotelKeys(): Promise<BinotelKeys> {
 
 export async function saveBinotelKeys(key: string, secret: string, userId: number) {
   const now = new Date(), value = { key, secret };
+  const [row] = await getDb().select().from(settings).where(eq(settings.key, 'binotel')).limit(1);
+  const was = (row?.value ?? {}) as { key?: string; secret?: string };
   await getDb().insert(settings).values({ key: 'binotel', value, updatedAt: now, updatedBy: userId })
     .onDuplicateKeyUpdate({ set: { value, updatedAt: now, updatedBy: userId } });
   cache.clear();
+  // Keys are secrets: the journal gets the masked key and the fact that the secret changed, never the values.
+  const shown = (k?: string) => (k ? (k === TEST_KEYS.key ? 'тестовий' : maskKey(k)) : '');
+  const changes = [
+    ...(was.key !== key && (was.key || key) ? [{ field: 'Ключ', before: shown(was.key), after: shown(key) }] : []),
+    ...(was.secret !== secret && (was.secret || secret) ? [{ field: 'Секретний ключ', before: '', after: secret ? 'змінено' : 'прибрано' }] : []),
+  ];
+  await logAction({ userId, action: key ? 'update' : 'delete', section: 'binotel', target: 'ключі', note: changes.length ? '' : 'Збережено без змін', changes });
 }
 
 // ——— Widgets on the public site: the callback button (GetCall) and number substitution (Call Tracking) ———
@@ -49,9 +59,12 @@ export async function readBinotelWidgets(): Promise<BinotelWidgets> {
 
 export async function saveBinotelWidgets(value: BinotelWidgets, userId: number) {
   const now = new Date();
+  const was = await readBinotelWidgets();
   await getDb().insert(settings).values({ key: 'binotel-widgets', value: { ...value }, updatedAt: now, updatedBy: userId })
     .onDuplicateKeyUpdate({ set: { value: { ...value }, updatedAt: now, updatedBy: userId } });
   invalidateContent();
+  const changes = diff(was, value);
+  await logAction({ userId, action: 'update', section: 'binotel', target: 'віджети на сайті', note: changes.length ? '' : 'Збережено без змін', changes });
 }
 
 /**

@@ -1,0 +1,140 @@
+---
+import AdminLayout from '@/components/admin/AdminLayout.astro';
+import Icon from '@/components/ui/Icon.astro';
+import { ACTION_LABEL, listActions, SECTION_LABEL, SECTION_NOUN, type AuditAction, type AuditSection } from '@/server/audit';
+import { listUsers } from '@/server/users';
+import { formatWhen, kyivInputToDate, pluralUk, TYPE_PATH } from '@/server/admin';
+import type { EntryType } from '@/server/db';
+
+export const prerender = false;
+
+const me = Astro.locals.user!;
+if (me.role !== 'admin') return Astro.redirect('/admin/');
+
+const PER_PAGE = 50;
+const q = Astro.url.searchParams;
+const day = (key: string) => (/^\d{4}-\d{2}-\d{2}$/.test(q.get(key) ?? '') ? q.get(key)! : '');
+const filter = {
+  user: Number(q.get('user')) || 0,
+  section: q.get('section') && q.get('section')! in SECTION_LABEL ? q.get('section')! : '',
+  from: day('from'),
+  to: day('to'),
+};
+const page = Math.max(1, Math.floor(Number(q.get('page')) || 1));
+// "По" is a whole day: everything before the next midnight in Kyiv.
+const until = filter.to ? kyivInputToDate(filter.to) : null;
+const [{ total, rows }, people] = await Promise.all([
+  listActions({
+    userId: filter.user || undefined, section: filter.section || undefined,
+    from: filter.from ? kyivInputToDate(filter.from) : null,
+    to: until ? new Date(until.getTime() + 86_400_000) : null,
+  }, page, PER_PAGE),
+  listUsers(),
+]);
+const pages = Math.max(1, Math.ceil(total / PER_PAGE));
+const filtered = Boolean(filter.user || filter.section || filter.from || filter.to);
+
+const link = (n: number) => {
+  const p = new URLSearchParams();
+  if (filter.user) p.set('user', String(filter.user));
+  if (filter.section) p.set('section', filter.section);
+  if (filter.from) p.set('from', filter.from);
+  if (filter.to) p.set('to', filter.to);
+  if (n > 1) p.set('page', String(n));
+  const s = p.toString();
+  return `/admin/log/${s ? `?${s}` : ''}`;
+};
+
+/** "Змінено послугу", "Вхід до адмінпанелі". */
+const what = (action: string, section: string) =>
+  [ACTION_LABEL[action as AuditAction] ?? action, SECTION_NOUN[section as AuditSection] ?? ''].filter(Boolean).join(' ');
+/** Where the thing can be opened now — nothing for what was deleted. */
+const href = (r: (typeof rows)[number]) => {
+  if (!r.targetId || r.action === 'delete') return undefined;
+  if (r.section === 'user') return `/admin/users/${r.targetId}/`;
+  const base = TYPE_PATH[r.section as EntryType];
+  return base ? `${base}${r.targetId}/` : undefined;
+};
+const tone = (action: string) => (action === 'delete' || action === 'login-failed' ? 'bad' : action === 'create' || action === 'upload' || action === 'import' ? 'new' : action === 'login' || action === 'logout' ? 'quiet' : 'edit');
+---
+<AdminLayout title="Журнал" section="log">
+  <p slot="lead" class="adm-hint">Хто, коли і що саме зробив в адмінпанелі. Записи не редагуються і не видаляються. Паролі та секретні ключі сюди не потрапляють — лише те, що їх змінено.</p>
+
+  <form method="get" class="adm-tools adm-log-filter">
+    <label class="adm-sr" for="f-user">Користувач</label>
+    <select class="adm-select" id="f-user" name="user">
+      <option value="">Усі користувачі</option>
+      {people.map((u) => <option value={u.id} selected={u.id === filter.user}>{u.name}</option>)}
+    </select>
+    <label class="adm-sr" for="f-section">Розділ</label>
+    <select class="adm-select" id="f-section" name="section">
+      <option value="">Усі розділи</option>
+      {Object.entries(SECTION_LABEL).map(([id, name]) => <option value={id} selected={id === filter.section}>{name}</option>)}
+    </select>
+    <label class="adm-log-filter__date"><span>з</span> <input class="adm-input" type="date" name="from" value={filter.from} /></label>
+    <label class="adm-log-filter__date"><span>по</span> <input class="adm-input" type="date" name="to" value={filter.to} /></label>
+    <button class="adm-btn" type="submit">Показати</button>
+    {filtered && <a class="adm-btn adm-btn--quiet" href="/admin/log/">Скинути</a>}
+  </form>
+
+  <div class="adm-panel">
+    {rows.length === 0 ? (
+      <p class="adm-empty">{filtered ? 'За цими умовами записів немає.' : 'Записів ще немає. Вони з’являтимуться після кожної дії в адмінпанелі.'}</p>
+    ) : (
+      <ul class="adm-list adm-log">
+        {rows.map((r) => {
+          const open = href(r);
+          const hasMore = r.changes.length > 0;
+          const Row = hasMore ? 'details' : 'div';
+          const Head = hasMore ? 'summary' : 'div';
+          return (
+            <li>
+              <Row class="adm-log__row">
+                <Head class="adm-log__head">
+                  <span class:list={['adm-log__mark', `adm-log__mark--${tone(r.action)}`]} aria-hidden="true"></span>
+                  <span class="adm-log__what">
+                    <b>{what(r.action, r.section)}{r.target && <>{' '}<span class="adm-log__target">«{r.target}»</span></>}</b>
+                    <small>
+                      {r.userName || 'Невідомо'}
+                      {r.note && <> · {r.note}</>}
+                      {r.ip && <> · адреса {r.ip}</>}
+                      {hasMore && <> · {r.changes.length} {pluralUk(r.changes.length, ['зміна', 'зміни', 'змін'])}</>}
+                    </small>
+                  </span>
+                  <time class="adm-small adm-muted" datetime={r.createdAt.toISOString()}>{formatWhen(r.createdAt)}</time>
+                </Head>
+                {hasMore && (
+                  <div class="adm-log__body">
+                    <div class="adm-scroll">
+                      <table class="adm-log__table">
+                        <thead><tr><th>Що</th><th>Було</th><th>Стало</th></tr></thead>
+                        <tbody>
+                          {r.changes.map((c) => (
+                            <tr>
+                              <th scope="row">{c.field}</th>
+                              <td class:list={{ 'adm-log__none': !c.before }}>{c.before || '—'}</td>
+                              <td class:list={{ 'adm-log__none': !c.after }}>{c.after || '—'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    {open && <a class="adm-btn adm-btn--quiet adm-btn--sm" href={open}>Відкрити <Icon name="arrow-right" size={16} /></a>}
+                  </div>
+                )}
+              </Row>
+            </li>
+          );
+        })}
+      </ul>
+    )}
+  </div>
+
+  {pages > 1 && (
+    <nav class="adm-log-pager" aria-label="Сторінки журналу">
+      {page > 1 ? <a class="adm-btn adm-btn--quiet adm-btn--sm" href={link(page - 1)}><Icon name="arrow-left" size={16} /> Новіші</a> : <span></span>}
+      <span class="adm-small adm-muted">Сторінка {page} з {pages} · усього {total}</span>
+      {page < pages ? <a class="adm-btn adm-btn--quiet adm-btn--sm" href={link(page + 1)}>Давніші <Icon name="arrow-right" size={16} /></a> : <span></span>}
+    </nav>
+  )}
+</AdminLayout>

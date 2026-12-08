@@ -59,7 +59,7 @@ if (Astro.request.method === 'POST') {
     return Astro.redirect(`${list}${entry.id}/?${ok ? 'restored' : 'missing'}=1`);
   }
   if (entry && form.get('_action') === 'delete') {
-    await deleteEntry(entry);
+    await deleteEntry(entry, user.id);
     return Astro.redirect(`${list}?deleted=1`);
   }
 

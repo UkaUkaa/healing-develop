@@ -6,6 +6,7 @@ import { endSessions } from '@/server/auth';
 import { hashPassword, MIN_PASSWORD } from '@/server/password';
 import { getDb, ROLES, users, type Role } from '@/server/db';
 import { ROLE_HINT, ROLE_LABEL, str } from '@/server/admin';
+import { logAction } from '@/server/audit';
 
 export const prerender = false;
 
@@ -45,9 +46,23 @@ if (Astro.request.method === 'POST') {
         .where(eq(users.id, existing.id));
       // A blocked account or a changed password must stop working at once, on every device.
       if (!isMe && (blocked || password)) await endSessions(existing.id);
+      const yes = (v: boolean) => (v ? 'так' : 'ні');
+      const changes = [
+        ...(existing.name !== name ? [{ field: 'Ім’я', before: existing.name, after: name }] : []),
+        ...(existing.login !== login ? [{ field: 'Логін', before: existing.login, after: login }] : []),
+        ...(existing.role !== role ? [{ field: 'Роль', before: ROLE_LABEL[existing.role], after: ROLE_LABEL[role] }] : []),
+        ...(existing.blocked !== blocked ? [{ field: 'Заблоковано', before: yes(existing.blocked), after: yes(blocked) }] : []),
+        // The password itself is never written anywhere but its hash in the account.
+        ...(password ? [{ field: 'Пароль', before: '', after: 'змінено' }] : []),
+      ];
+      await logAction({ userId: me.id, action: 'update', section: 'user', target: name, targetId: existing.id, note: changes.length ? '' : 'Збережено без змін', changes });
       return Astro.redirect('/admin/users/?saved=1');
     }
-    await db.insert(users).values({ name, login, role, blocked, passwordHash: await hashPassword(password), createdAt: new Date() });
+    const [res] = await db.insert(users).values({ name, login, role, blocked, passwordHash: await hashPassword(password), createdAt: new Date() });
+    await logAction({
+      userId: me.id, action: 'create', section: 'user', target: name, targetId: res.insertId,
+      changes: [{ field: 'Логін', before: '', after: login }, { field: 'Роль', before: '', after: ROLE_LABEL[role] }, ...(blocked ? [{ field: 'Заблоковано', before: '', after: 'так' }] : [])],
+    });
     return Astro.redirect('/admin/users/?created=1');
   }
 }

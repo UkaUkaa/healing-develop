@@ -18,7 +18,7 @@ let bulkNotice = '';
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
   if (form.get('_action') === 'delete') {
-    await deleteRedirect(Number(form.get('id')));
+    await deleteRedirect(Number(form.get('id')), user.id);
     return Astro.redirect(`${self}?deleted=1`);
   }
   const hosts = [Astro.url.hostname, ...(Astro.site ? [Astro.site.hostname] : [])];

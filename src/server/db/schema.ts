@@ -117,3 +117,29 @@ export const formEvents = mysqlTable('form_events', {
   /** Technical reason of a failure ("SMTP: connection refused"); empty on success. */
   detail: varchar('detail', { length: 255 }).notNull().default(''),
 }, (t) => [index('form_events_created').on(t.createdAt)]);
+
+/** One line of "було → стало" in the action journal. Values are already texts a person can read. */
+export interface AuditChange { field: string; before: string; after: string }
+
+/**
+ * Action journal of the admin panel ("Журнал"): who did what and when, with the changed fields.
+ * `userName` is a copy, so a line stays readable whatever happens to the account later.
+ * Passwords and secret keys are never written here — only the fact that they changed.
+ */
+export const auditLog = mysqlTable('audit_log', {
+  id: int('id').autoincrement().primaryKey(),
+  createdAt: datetime('created_at').notNull(),
+  userId: int('user_id').references(() => users.id, { onDelete: 'set null' }),
+  userName: varchar('user_name', { length: 120 }).notNull().default(''),
+  /** create, update, delete, restore, import, upload, login, login-failed, logout. */
+  action: varchar('action', { length: 24 }).notNull(),
+  /** What was touched: an entry type, "settings", "booking", "binotel", "redirect", "user" or "auth". */
+  section: varchar('section', { length: 24 }).notNull(),
+  /** Name of the thing as it was at that moment ("МРТ 3 Тесла"). */
+  target: varchar('target', { length: 255 }).notNull().default(''),
+  targetId: int('target_id'),
+  note: varchar('note', { length: 255 }).notNull().default(''),
+  changes: json<AuditChange[]>('changes').notNull(),
+  /** Filled for sign-ins only. */
+  ip: varchar('ip', { length: 45 }).notNull().default(''),
+}, (t) => [index('audit_log_created').on(t.createdAt), index('audit_log_user').on(t.userId)]);

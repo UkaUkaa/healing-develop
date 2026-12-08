@@ -2,6 +2,7 @@
 import { eq } from 'drizzle-orm';
 import { getDb, settings } from './db';
 import { invalidateContent } from './store';
+import { diff, logAction } from './audit';
 import { DEFAULT_BOOKING, type BookingSettings } from '@/lib/content';
 
 export async function readBookingSettings(): Promise<BookingSettings> {
@@ -11,9 +12,12 @@ export async function readBookingSettings(): Promise<BookingSettings> {
 
 export async function saveBookingSettings(value: BookingSettings, userId: number) {
   const now = new Date();
+  const was = await readBookingSettings();
   await getDb().insert(settings).values({ key: 'booking', value: { ...value }, updatedAt: now, updatedBy: userId })
     .onDuplicateKeyUpdate({ set: { value: { ...value }, updatedAt: now, updatedBy: userId } });
   invalidateContent();
+  const changes = diff(was, value);
+  await logAction({ userId, action: 'update', section: 'booking', note: changes.length ? '' : 'Збережено без змін', changes });
 }
 
 const EMAIL = /^[^\s@,;<>]+@[^\s@,;<>]+\.[a-z]{2,}$/i;

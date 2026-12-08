@@ -8,6 +8,7 @@
 import { eq } from 'drizzle-orm';
 import { getDb, settings } from './db';
 import { invalidateContent } from './store';
+import { diff, logAction } from './audit';
 import { LOCATIONS, PHONES, SITE, type Location, type Phone } from '@/data/site';
 import { ANALYTICS } from '@/data/analytics';
 
@@ -98,8 +99,11 @@ export async function readSiteSettings(): Promise<SiteSettings> {
 
 export async function saveSiteSettings(value: SiteSettings, userId: number) {
   const now = new Date();
+  const was = await readSiteSettings();
   const json = value as unknown as Record<string, unknown>;
   await getDb().insert(settings).values({ key: 'site', value: json, updatedAt: now, updatedBy: userId })
     .onDuplicateKeyUpdate({ set: { value: json, updatedAt: now, updatedBy: userId } });
   invalidateContent();
+  const changes = diff(was, value);
+  await logAction({ userId, action: 'update', section: 'settings', note: changes.length ? '' : 'Збережено без змін', changes });
 }
