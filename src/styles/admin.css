@@ -266,15 +266,41 @@ a.adm-tile:hover { border-color: var(--pine-500); }
 .adm-body__frame { border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--white); }
 .adm-body__frame:focus-within { border-color: var(--pine-500); box-shadow: 0 0 0 3px rgba(93, 187, 91, 0.28); }
 .adm-body__tools {
-  position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 2px; align-items: center;
-  padding: 0.4rem; border-bottom: 1px solid var(--line); background: var(--paper); border-radius: var(--r-md) var(--r-md) 0 0;
+  position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; align-items: flex-start;
+  padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--line); background: var(--paper); border-radius: var(--r-md) var(--r-md) 0 0;
 }
+.adm-body__group { display: grid; gap: 0.2rem; min-width: 0; }
+.adm-body__group--grow { flex: 1 1 16rem; }
+.adm-body__cap { padding-left: 0.2rem; font-size: var(--fs-xs); color: var(--text-subtle); }
+.adm-body__btns { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.adm-body__grow { flex: 1; }
 .adm-body__tools button {
-  min-height: 2.25rem; padding: 0 0.7rem; border: 0; border-radius: var(--r-sm);
-  background: none; font-size: var(--fs-small); font-weight: 500; color: var(--text-muted); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  min-height: 2.25rem; padding: 0 0.7rem; border: 1px solid transparent; border-radius: var(--r-sm);
+  background: none; font-size: var(--fs-small); font-weight: 500; color: var(--text); cursor: pointer; white-space: nowrap;
 }
+.adm-body__tools button i { font-style: normal; font-weight: 650; color: var(--pine-500); }
 .adm-body__tools button:hover { background: var(--sage-100); color: var(--ink); }
-.adm-body__tools button[aria-pressed='true'] { background: var(--sage-200); color: var(--ink); }
+.adm-body__tools button[aria-pressed='true'] { background: var(--pine); color: var(--white); }
+.adm-body__tools button[aria-pressed='true'] i { color: inherit; }
+.adm-body__tools button:disabled { opacity: 0.4; cursor: default; background: none; }
+/* Each style button looks like what it makes. */
+.adm-body__tools .adm-body__as-h2 { font-size: 1.0625rem; font-weight: 700; }
+.adm-body__tools .adm-body__as-h3 { font-weight: 700; }
+.adm-body__tools .adm-body__as-h4 { font-size: var(--fs-xs); font-weight: 700; }
+/* Undo and redo keep their words only where the toolbar has room for them. */
+.adm-body__frame { container-type: inline-size; }
+.adm-body__tools button[data-cmd='undo'] i, .adm-body__tools button[data-cmd='redo'] i { font-size: 1.15rem; line-height: 1; }
+@container (max-width: 44rem) { .adm-body__long { display: none; } }
+.adm-body__notemark { width: 3px; height: 1rem; border-radius: 2px; background: var(--moss); }
+.adm-body__tools .adm-body__add { border-color: var(--line-strong); background: var(--white); color: var(--pine); font-weight: 600; }
+/* The line the toolbar will change, and a prompt in an empty text. */
+.adm-body__text .ProseMirror > * { position: relative; }
+.adm-body__text .ProseMirror-focused > .is-current::after {
+  content: ''; position: absolute; left: -0.9rem; top: 0.1em; bottom: 0.1em; width: 3px; border-radius: 2px; background: var(--moss);
+}
+.adm-body__text .ProseMirror > p.is-empty::before { content: 'Почніть писати тут або вставте готовий текст'; float: left; height: 0; color: var(--text-subtle); pointer-events: none; }
+.adm-body__text .ProseMirror ::selection { background: var(--sage-200); }
 .adm-body__sep { width: 1px; height: 1.4rem; background: var(--line); margin: 0 0.3rem; }
 .adm-body__text .ProseMirror { min-height: 18rem; padding: var(--s-4) var(--s-5); outline: none; line-height: 1.65; max-width: 70ch; }
 .adm-body__text .ProseMirror > * + * { margin-top: 0.85em; }
@@ -283,6 +309,7 @@ a.adm-tile:hover { border-color: var(--pine-500); }
 .adm-body__text h4 { font-size: 1rem; font-weight: 650; color: var(--ink); margin-top: 1.2em; }
 .adm-body__kept { padding: var(--s-3) var(--s-4); border: 1px dashed var(--line-strong); border-radius: var(--r-md); background: var(--sage-50); color: var(--text-muted); font-size: var(--fs-small); cursor: default; user-select: none; }
 .adm-body__kept.ProseMirror-selectednode { border-color: var(--pine-500); border-style: solid; }
+.adm-body__kept small { display: block; margin-top: var(--s-1); }
 .adm-body__text ul, .adm-body__text ol { padding-left: 1.4rem; margin-bottom: 0; }
 .adm-body__text li + li { margin-top: 0.3em; }
 .adm-body__text li p { margin: 0; }
@@ -385,8 +412,54 @@ a.adm-tile:hover { border-color: var(--pine-500); }
 .adm-body__fig { margin: 0; padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--sage-50); cursor: pointer; max-width: 32rem; }
 .adm-body__fig img { display: block; width: 100%; height: auto; max-height: 20rem; object-fit: contain; border-radius: var(--r-sm); background: var(--white); }
 .adm-body__fig figcaption { margin-top: var(--s-2); font-size: var(--fs-small); color: var(--text-muted); }
+/* Photo with text around it: the editor shows the same arrangement as the site. */
+.adm-body__text .ProseMirror { display: flow-root; }
+.adm-body__fig--left, .adm-body__fig--right { width: 48%; margin-bottom: var(--s-2); }
+.adm-body__fig--small { width: 32%; }
+.adm-body__fig--left { float: left; margin-right: var(--s-4); }
+.adm-body__fig--right { float: right; margin-left: var(--s-4); }
+.adm-body__text :is(h2, h3, h4), .adm-body__note, .adm-body__cta, .adm-body__kept { clear: both; }
+.adm-body__text :is(ul, ol) { display: flow-root; }
+.adm-body__acts { flex-wrap: wrap; }
+
+/* Where the photo stands: three small pictures of a page */
+.adm-place { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.adm-place legend { grid-column: 1 / -1; }
+.adm-place label { grid-template-columns: 1fr; justify-items: start; gap: var(--s-2); position: relative; font-size: var(--fs-small); }
+.adm-place input { position: absolute; opacity: 0; }
+.adm-place label:has(input:focus-visible) { outline: 2px solid var(--moss); outline-offset: 2px; }
+.adm-place__pic {
+  position: relative; width: 100%; height: 3.4rem; border-radius: var(--r-sm);
+  background: repeating-linear-gradient(var(--line-strong) 0 2px, transparent 2px 8px) 0 2.1rem / 100% 1.3rem no-repeat;
+}
+.adm-place__pic::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 1.8rem; border-radius: 3px; background: var(--sage-300); }
+.adm-place__pic--left, .adm-place__pic--right { background-position: 0 0; background-size: 100% 100%; }
+.adm-place__pic--left::before, .adm-place__pic--right::before { width: 46%; height: 2.2rem; box-shadow: 0 0 0 4px var(--white); }
+.adm-place__pic--right::before { left: auto; right: 0; }
+.adm-place label:has(input:checked) .adm-place__pic::before { background: var(--moss); box-shadow: 0 0 0 4px var(--sage-50); }
+.adm-place label:has(input:checked) .adm-place__pic:not(.adm-place__pic--left, .adm-place__pic--right)::before { box-shadow: none; }
+
+/* Preview of the page, almost full screen */
+.adm-preview { width: min(84rem, calc(100vw - 2rem)); height: calc(100dvh - 2rem); max-width: none; max-height: none; padding: 0; border: 0; border-radius: var(--r-lg); background: var(--paper); color: var(--text); box-shadow: 0 24px 60px rgba(16, 32, 24, 0.28); overflow: hidden; }
+.adm-preview[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.adm-preview::backdrop { background: rgba(16, 32, 24, 0.45); }
+.adm-preview__top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-5); padding: var(--s-3) var(--s-5); border-bottom: 1px solid var(--line); }
+.adm-preview__top > div:first-child { flex: 1 1 18rem; }
+.adm-preview__top h3 { font-size: 1.1rem; font-weight: 650; color: var(--ink); }
+.adm-preview__stage { display: grid; justify-items: center; background: var(--sage-100); min-height: 0; }
+.adm-preview iframe { width: 100%; height: 100%; border: 0; background: var(--white); }
+.adm-preview--phone iframe { width: 390px; max-width: 100%; box-shadow: 0 0 0 1px var(--line-strong); }
+
 .adm-body__cta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--sage-50); cursor: pointer; }
 .adm-body__btn { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.3rem; border-radius: 999px; background: var(--pine); color: var(--white); font-weight: 600; }
+/* Name of the block and its own buttons */
+.adm-body__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); width: 100%; margin-bottom: var(--s-2); font-size: var(--fs-small); color: var(--text-muted); }
+.adm-body__bar b { font-weight: 600; margin-right: auto; overflow-wrap: anywhere; }
+.adm-body__kept .adm-body__bar { margin-bottom: 0; }
+.adm-body__acts { display: flex; gap: 3px; }
+.adm-body__acts button { min-width: 2rem; min-height: 2rem; padding: 0 0.6rem; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--white); color: var(--pine); font-size: var(--fs-small); font-weight: 600; cursor: pointer; }
+.adm-body__acts button:hover { background: var(--sage-100); }
+.adm-body__acts button.is-danger { color: var(--danger); }
 .adm-body__cta small { color: var(--text-muted); font-size: var(--fs-small); overflow-wrap: anywhere; }
 .adm-body__fig.ProseMirror-selectednode, .adm-body__cta.ProseMirror-selectednode { border-color: var(--pine-500); box-shadow: 0 0 0 3px rgba(93, 187, 91, 0.28); }
 .adm-body__note { padding: var(--s-3) var(--s-4); background: var(--sage-100); border-left: 3px solid var(--moss); border-radius: var(--r-sm); min-height: 1.65em; }

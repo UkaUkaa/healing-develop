@@ -2,9 +2,12 @@
 /**
  * Shows a saved but unpublished doctor, service, news item or promo exactly as the public page will render it.
  * Lives under /admin, so only a signed-in user can open it.
+ * The editor can also send the text it holds right now (POST, field "body"): the page is then shown with that text, nothing is saved.
  */
 import { getEntry, getLinks, listEntries } from '@/server/entries';
 import { isKind, KINDS } from '@/server/kinds';
+import { fromFlat, readFlat } from '@/server/body';
+import type { Block, Section } from '@/lib/content';
 import { ensureContent, toPromo } from '@/server/store';
 import { toDoctor, toNewsItem, toService, type DoctorContent, type NewsContent, type PageContent, type SeoData, type ServiceContent } from '@/lib/content';
 import { DOCTOR_GROUPS, type DoctorGroupId } from '@/data/doctors';
@@ -13,18 +16,22 @@ import type { ServiceMeta } from '@/data/services';
 export const prerender = false;
 
 const kind = Astro.params.kind;
+const draft = Astro.request.method === 'POST' ? readFlat(String((await Astro.request.formData()).get('body') ?? '')) : null;
+const withDraft = <T extends { intro?: Block[]; sections?: Section[] }>(d: T): T => (draft ? { ...d, ...fromFlat(draft, d.sections) } : d);
+// The request body is already read, so the public page is asked for with a plain GET.
+const show = (path: string) => Astro.rewrite(draft ? new Request(new URL(path, Astro.url), { headers: Astro.request.headers }) : path);
 
 // Text pages: same idea, their own route.
 if (kind === 'pages') {
   const page = await getEntry('page', Number(Astro.params.id));
-  const d = (page?.data ?? {}) as Partial<PageContent> & { system?: string; seo?: SeoData };
+  const d = withDraft((page?.data ?? {}) as Partial<PageContent> & { system?: string; seo?: SeoData });
   if (!page || d.system) return Astro.redirect('/admin/pages/');
   await ensureContent();
   Astro.locals.preview = {
     seo: d.seo ?? {},
     page: { slug: page.slug, title: page.title, summary: d.summary ?? '', intro: d.intro ?? [], sections: d.sections ?? [], seoDescription: d.seoDescription ?? '' },
   };
-  return Astro.rewrite(`/${page.slug}/`);
+  return show(`/${page.slug}/`);
 }
 // Doctors and services: the profile itself comes from the saved entry; everything it links to
 // (services of a doctor, doctors of a service) is shown only if it is already on the site.
@@ -37,23 +44,24 @@ if (kind === 'doctors' || kind === 'services') {
   const others = (await getLinks(item)).map((id) => slugs.get(id)).filter((x): x is string => Boolean(x));
   const seo = (item.data as { seo?: SeoData }).seo ?? {};
   if (type === 'doctor') {
-    const { group, ...data } = item.data as { group?: string };
+    const { group, ...data } = withDraft(item.data as { group?: string; intro?: Block[]; sections?: Section[] });
     const g = (DOCTOR_GROUPS.some((x) => x.id === group) ? group : 'other') as DoctorGroupId;
     Astro.locals.preview = { seo, doctor: toDoctor(item.slug, g, { ...data, name: item.title } as DoctorContent, others) };
   } else {
     const { content, order: _order, ...meta } = item.data as { content?: ServiceContent; order?: number };
-    Astro.locals.preview = { seo, service: toService({ ...meta, slug: item.slug, title: item.title, doctors: others } as ServiceMeta, content) };
+    Astro.locals.preview = { seo, service: toService({ ...meta, slug: item.slug, title: item.title, doctors: others } as ServiceMeta, draft ? withDraft(content ?? {} as ServiceContent) : content) };
   }
-  return Astro.rewrite(`/${kind}/${item.slug}/`);
+  return show(`/${kind}/${item.slug}/`);
 }
 if (!isKind(kind)) return Astro.redirect('/admin/');
-const entry = await getEntry(KINDS[kind].type, Number(Astro.params.id));
-if (!entry) return Astro.redirect(`/admin/${kind}/`);
+const saved = await getEntry(KINDS[kind].type, Number(Astro.params.id));
+if (!saved) return Astro.redirect(`/admin/${kind}/`);
+const entry = { ...saved, data: withDraft(saved.data as { intro?: Block[]; sections?: Section[] }) };
 
 await ensureContent();
 const seo = (entry.data as { seo?: SeoData }).seo ?? {};
 Astro.locals.preview = kind === 'news'
   ? { seo, news: toNewsItem(entry.slug, { ...entry.data, title: entry.title } as NewsContent) }
   : { seo, promo: toPromo(entry) };
-return Astro.rewrite(`${KINDS[kind].publicBase}${entry.slug}/`);
+return show(`${KINDS[kind].publicBase}${entry.slug}/`);
 ---

@@ -185,7 +185,7 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
         <ImageField name="cover" label="Обкладинка" current={getImage('news', data.cover)}
           hint={isNews ? 'Горизонтальне фото для списку новин і початку статті. Необов’язково.' : 'Горизонтальне фото для списку акцій і початку сторінки. Необов’язково.'} />
 
-        <BodyEditor name="body" blocks={blocks} label={isNews ? 'Текст новини' : 'Умови та подробиці'}
+        <BodyEditor name="body" blocks={blocks} previewHref={entry ? `/admin/preview/${kind}/${entry.id}/` : undefined} label={isNews ? 'Текст новини' : 'Умови та подробиці'}
           hint="Текст можна вставити з Word або іншого сайту — зайве оформлення зникне саме." />
       </section>
 

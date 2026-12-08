@@ -201,7 +201,7 @@ const publicHref = sys ? sys.path : entry && v?.key === 'published' ? `/${entry.
               <textarea class="adm-textarea" id="summary" name="summary" maxlength="400" style="min-height:4.5rem">{data.summary ?? ''}</textarea>
               <span class="adm-hint">Необов’язково. Одне-два речення під назвою, більшим шрифтом.</span>
             </div>
-            <BodyEditor name="body" blocks={blocks} label="Текст сторінки"
+            <BodyEditor name="body" blocks={blocks} previewHref={entry ? `/admin/preview/pages/${entry.id}/` : undefined} label="Текст сторінки"
               hint="Текст можна вставити з Word або іншого сайту — зайве оформлення зникне саме." />
             <label class="adm-check">
               <input type="checkbox" name="inFooter" checked={data.inFooter ?? false} />

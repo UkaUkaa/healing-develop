@@ -63,7 +63,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
     const response = await next();
     response.headers.set('Cache-Control', 'no-store');
     response.headers.set('X-Robots-Tag', 'noindex, nofollow');
-    response.headers.set('X-Frame-Options', 'DENY');
+    // The preview is shown inside the editor, in a frame of the admin panel itself.
+    response.headers.set('X-Frame-Options', path.startsWith('/admin/preview/') ? 'SAMEORIGIN' : 'DENY');
     return response;
   }
 

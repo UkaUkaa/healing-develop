@@ -16,7 +16,8 @@ export type Block =
   | { t: 'p'; x: string }
   | { t: 'h'; l: number; x: string }
   | { t: 'ul'; items: string[]; ordered?: boolean }
-  | { t: 'img'; src: string; alt: string; caption?: string }
+  /** `wrap`: the photo stands at that side and the text flows around it; `small` makes it a third of the text width instead of a half. */
+  | { t: 'img'; src: string; alt: string; caption?: string; wrap?: 'left' | 'right'; small?: boolean }
   /** `href`: "book" opens the booking form, otherwise a page of the site or a full https address. */
   | { t: 'btn'; label: string; href: string }
   | { t: 'note'; x: string }

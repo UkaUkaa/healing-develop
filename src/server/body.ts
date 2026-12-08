@@ -63,7 +63,8 @@ export function readFlat(raw: string): Block[] | null {
     }
     else if (b?.t === 'img' && isUpload(b.src)) {
       const caption = clean(b.caption, 300);
-      out.push({ t: 'img', src: b.src, alt: clean(b.alt, 200), ...(caption ? { caption } : {}) });
+      const wrap = b.wrap === 'left' || b.wrap === 'right' ? b.wrap : undefined;
+      out.push({ t: 'img', src: b.src, alt: clean(b.alt, 200), ...(caption ? { caption } : {}), ...(wrap ? { wrap, ...(b.small ? { small: true } : {}) } : {}) });
     }
     else if (b?.t === 'btn') {
       const label = clean(b.label, 60);

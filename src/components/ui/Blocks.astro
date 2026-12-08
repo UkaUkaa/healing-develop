@@ -15,22 +15,24 @@ interface Props {
 }
 const { blocks, headingLevel = 3, imageDir = 'services', listStyle = 'plus' } = Astro.props;
 const H = `h${headingLevel}` as 'h3' | 'h4';
+// A photo with text flowing around it: lists keep clear of it, and the text after this fragment starts below it.
+const wraps = blocks.some((b) => b.t === 'img' && b.wrap);
 ---
 {blocks.map((b) => {
   if (b.t === 'p') return <p>{b.x}</p>;
   if (b.t === 'h') return <H class="blocks__h">{b.x}</H>;
   if (b.t === 'ul') {
     return b.ordered ? (
-      <ol>{b.items.map((i) => <li>{i}</li>)}</ol>
+      <ol class:list={[wraps && 'blocks__beside']}>{b.items.map((i) => <li>{i}</li>)}</ol>
     ) : (
-      <ul role="list" class:list={[listStyle === 'plus' && 'plus-list']}>{b.items.map((i) => <li>{i}</li>)}</ul>
+      <ul role="list" class:list={[listStyle === 'plus' && 'plus-list', wraps && 'blocks__beside']}>{b.items.map((i) => <li>{i}</li>)}</ul>
     );
   }
   if (b.t === 'img') {
     const img = getImage(imageDir, b.src);
     return img ? (
-      <figure class="blocks__fig">
-        <Image src={img} alt={b.alt || ''} widths={[480, 800, 1200]} sizes="(min-width: 64rem) 46rem, 100vw" loading="lazy" decoding="async" />
+      <figure class:list={['blocks__fig', b.wrap && `blocks__fig--${b.wrap}`, b.wrap && b.small && 'blocks__fig--small']}>
+        <Image src={img} alt={b.alt || ''} widths={[480, 800, 1200]} sizes={b.wrap ? '(min-width: 40rem) 24rem, 100vw' : '(min-width: 64rem) 46rem, 100vw'} loading="lazy" decoding="async" />
         {b.caption && <figcaption>{b.caption}</figcaption>}
       </figure>
     ) : null;
@@ -59,10 +61,21 @@ const H = `h${headingLevel}` as 'h3' | 'h4';
   }
   return null;
 })}
+{wraps && <div class="blocks__end"></div>}
 
 <style>
   .blocks__fig :global(img) { border-radius: var(--r-sm); width: 100%; height: auto; }
   .blocks__fig figcaption { margin-top: var(--s-2); font-size: var(--fs-small); color: var(--text-muted); }
+  /* Text flows around the photo on a wide screen; on a phone the photo takes the full width. */
+  @media (min-width: 40rem) {
+    .blocks__fig--left, .blocks__fig--right { width: min(48%, 24rem); margin-bottom: var(--s-3); }
+    .blocks__fig--small { width: min(32%, 16rem); }
+    .blocks__fig--left { float: left; margin-right: var(--s-5); }
+    .blocks__fig--right { float: right; margin-left: var(--s-5); }
+    .blocks__beside { display: flow-root; }
+  }
+  .blocks__h, .blocks__note, .blocks__table, .blocks__cta, .blocks__end { clear: both; }
+  .blocks__end { margin: 0; }
   .blocks__cta :global(a.btn) { color: var(--btn-fg); }
   .blocks__note { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-3); padding: var(--s-4) var(--s-5); background: var(--sage-100); border-left: 3px solid var(--moss); border-radius: var(--r-sm); }
   .blocks__note :global(svg) { color: var(--pine-500); margin-top: 0.2em; }

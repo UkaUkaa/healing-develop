@@ -270,7 +270,7 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
           <h2>Текст сторінки</h2>
           <p class="adm-hint">Докладний опис послуги: що це, кому потрібно, як підготуватися. «Заголовок» починає новий розділ — він з’явиться і в змісті збоку сторінки. Ціни та лікарі додаються до сторінки самі.</p>
         </div>
-        <BodyEditor name="body" blocks={blocks} label="Текст"
+        <BodyEditor name="body" blocks={blocks} previewHref={entry ? `/admin/preview/services/${entry.id}/` : undefined} label="Текст"
           hint="Текст можна вставити з Word або іншого сайту — зайве оформлення зникне саме." />
       </section>
 

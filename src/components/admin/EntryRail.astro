@@ -49,7 +49,7 @@ const shown = STATUSES.filter((s) => allowDraft || s !== 'draft' || status === '
     )}
     <div class="adm-savebar">
       <button class="adm-btn adm-btn--wide" type="submit" form={form}>{isNew ? 'Створити' : 'Зберегти'}</button>
-      {previewHref && <a class="adm-btn adm-btn--quiet adm-btn--wide" href={previewHref} target="_blank" rel="noopener" title="Показує збережену версію">Перегляд</a>}
+      {previewHref && <a class="adm-btn adm-btn--quiet adm-btn--wide" href={previewHref} target="_blank" rel="noopener" title="Показує збережену версію" data-preview-link>Перегляд</a>}
       {!isNew && <span class="adm-saved">Збережено {formatWhen(updatedAt)}</span>}
     </div>
   </section>

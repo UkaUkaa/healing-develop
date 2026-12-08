@@ -7,31 +7,46 @@
 import type { Block } from '@/lib/content';
 import { MAX_UPLOAD_MB } from '@/server/uploads';
 
-interface Props { name: string; blocks: Block[]; label: string; hint?: string }
-const { name, blocks, label, hint } = Astro.props;
+interface Props {
+  name: string; blocks: Block[]; label: string; hint?: string;
+  /** Address that shows the page with the text sent to it (see /admin/preview/…). Absent until the page is first saved. */
+  previewHref?: string;
+}
+const { name, blocks, label, hint, previewHref } = Astro.props;
 ---
-<div class="adm-field adm-body" data-body-editor>
+<div class="adm-field adm-body" data-body-editor data-preview={previewHref}>
   <span class="adm-label" id={`${name}-label`}>{label}</span>
   <div class="adm-body__frame">
     <div class="adm-body__tools" role="toolbar" aria-label="Оформлення тексту">
-      <button type="button" data-cmd="paragraph">Звичайний текст</button>
-      <button type="button" data-cmd="h2">Заголовок</button>
-      <button type="button" data-cmd="h3">Підзаголовок</button>
-      <button type="button" data-cmd="h4">Малий заголовок</button>
-      <span class="adm-body__sep" aria-hidden="true"></span>
-      <button type="button" data-cmd="bullet">Список</button>
-      <button type="button" data-cmd="ordered">Нумерований список</button>
-      <span class="adm-body__sep" aria-hidden="true"></span>
-      <button type="button" data-cmd="image">+ Фото</button>
-      <button type="button" data-cmd="button">+ Кнопка</button>
-      <button type="button" data-cmd="note">Виноска</button>
-      <span class="adm-body__sep" aria-hidden="true"></span>
-      <button type="button" data-cmd="undo" title="Скасувати" aria-label="Скасувати">↶</button>
-      <button type="button" data-cmd="redo" title="Повернути" aria-label="Повернути">↷</button>
+      <div class="adm-body__group">
+        <span class="adm-body__cap">Вигляд рядка, де стоїть курсор</span>
+        <div class="adm-body__btns">
+          <button type="button" data-cmd="paragraph" title="Звичайний абзац тексту">Текст</button>
+          <button type="button" data-cmd="h2" class="adm-body__as-h2" title="Починає новий розділ">Заголовок</button>
+          <button type="button" data-cmd="h3" class="adm-body__as-h3" title="Частина розділу">Підзаголовок</button>
+          <button type="button" data-cmd="h4" class="adm-body__as-h4" title="Найменший заголовок">Малий заголовок</button>
+          <span class="adm-body__sep" aria-hidden="true"></span>
+          <button type="button" data-cmd="bullet" title="Перелік із крапками"><i aria-hidden="true">•</i>Список</button>
+          <button type="button" data-cmd="ordered" title="Перелік із номерами"><i aria-hidden="true">1.</i>Нумерований</button>
+          <button type="button" data-cmd="note" title="Виділений блок: важливе зауваження"><i class="adm-body__notemark" aria-hidden="true"></i>Виноска</button>
+        </div>
+      </div>
+      <div class="adm-body__group adm-body__group--grow">
+        <span class="adm-body__cap">Додати під курсором</span>
+        <div class="adm-body__btns">
+          <button type="button" data-cmd="image" class="adm-body__add">+ Фото</button>
+          <button type="button" data-cmd="button" class="adm-body__add">+ Кнопка</button>
+          <span class="adm-body__grow" aria-hidden="true"></span>
+          <button type="button" data-cmd="preview" class="adm-body__add" disabled={!previewHref}
+            title={previewHref ? 'Показує сторінку з текстом, який зараз у редакторі. Нічого не зберігає.' : 'З’явиться після першого збереження'}>Як на сайті</button>
+          <button type="button" data-cmd="undo" title="Скасувати останню дію" aria-label="Скасувати"><i aria-hidden="true">↶</i><span class="adm-body__long">Скасувати</span></button>
+          <button type="button" data-cmd="redo" title="Повернути скасоване" aria-label="Повернути"><i aria-hidden="true">↷</i><span class="adm-body__long">Повернути</span></button>
+        </div>
+      </div>
     </div>
     <div class="adm-body__text" data-mount aria-labelledby={`${name}-label`}></div>
   </div>
-  <span class="adm-hint">{hint} Фото або кнопку в тексті можна змінити: клацніть двічі.</span>
+  <span class="adm-hint">{hint} Зелена риска зліва показує рядок, який зміниться, коли ви оберете вигляд угорі. Фото й кнопки мають власні кнопки: «Змінити», «↑ ↓» і «Прибрати». «Як на сайті» показує готову сторінку, нічого не зберігаючи.</span>
 
   <dialog class="adm-dialog" data-dialog="image" aria-labelledby={`${name}-img-t`}>
     <h3 id={`${name}-img-t`}>Фото в тексті</h3>
@@ -40,6 +55,20 @@ const { name, blocks, label, hint } = Astro.props;
         <label for={`${name}-img-file`}>Файл</label>
         <input class="adm-file" id={`${name}-img-file`} type="file" accept="image/jpeg,image/png,image/webp" data-f="file" />
         <span class="adm-hint" data-f="file-hint" data-new={`JPG, PNG або WebP до ${MAX_UPLOAD_MB} МБ. Фото саме зменшиться до потрібного розміру.`}>JPG, PNG або WebP до {MAX_UPLOAD_MB} МБ. Фото саме зменшиться до потрібного розміру.</span>
+      </div>
+      <fieldset class="adm-choice adm-place">
+        <legend>Де стоїть фото</legend>
+        <label><input type="radio" name={`${name}-img-wrap`} value="" data-f="wrap" /><i class="adm-place__pic" aria-hidden="true"></i><b>На всю ширину</b></label>
+        <label><input type="radio" name={`${name}-img-wrap`} value="left" data-f="wrap" /><i class="adm-place__pic adm-place__pic--left" aria-hidden="true"></i><b>Ліворуч, текст обтікає</b></label>
+        <label><input type="radio" name={`${name}-img-wrap`} value="right" data-f="wrap" /><i class="adm-place__pic adm-place__pic--right" aria-hidden="true"></i><b>Праворуч, текст обтікає</b></label>
+      </fieldset>
+      <div class="adm-field" data-for-wrap hidden>
+        <label for={`${name}-img-size`}>Розмір фото</label>
+        <select class="adm-select" id={`${name}-img-size`} data-f="size">
+          <option value="">Половина ширини тексту</option>
+          <option value="small">Третина ширини тексту</option>
+        </select>
+        <span class="adm-hint">Фото стане поруч з абзацом, у якому стоїть курсор, і текст обтікатиме його. На телефоні фото завжди на всю ширину.</span>
       </div>
       <div class="adm-field">
         <label for={`${name}-img-alt`}>Що на фото</label>
@@ -90,18 +119,34 @@ const { name, blocks, label, hint } = Astro.props;
       <button type="button" class="adm-link adm-link--danger" data-remove hidden>Прибрати з тексту</button>
     </div>
   </dialog>
+  <dialog class="adm-preview" data-dialog="preview" aria-labelledby={`${name}-pv-t`}>
+    <header class="adm-preview__top">
+      <div>
+        <h3 id={`${name}-pv-t`}>Як це виглядатиме на сайті</h3>
+        <p class="adm-hint">Текст — із редактора, разом із незбереженими змінами. Решта полів (назва, обкладинка) — як збережено.</p>
+      </div>
+      <div class="adm-seg" role="group" aria-label="Ширина екрана">
+        <label><input type="radio" name={`${name}-pv-w`} value="" checked /> Комп’ютер</label>
+        <label><input type="radio" name={`${name}-pv-w`} value="phone" /> Телефон</label>
+      </div>
+      <button type="button" class="adm-btn adm-btn--quiet" data-cancel>Закрити</button>
+    </header>
+    <div class="adm-preview__stage"><iframe name={`${name}-pv-frame`} title="Перегляд сторінки"></iframe></div>
+  </dialog>
   <input type="hidden" name={name} value={JSON.stringify(blocks)} />
 </div>
 
 <script>
-  import { Editor, Node, type JSONContent } from '@tiptap/core';
+  import { Editor, Extension, Node, type JSONContent } from '@tiptap/core';
   import StarterKit from '@tiptap/starter-kit';
+  import { NodeSelection, Plugin } from '@tiptap/pm/state';
+  import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
   type Block =
     | { t: 'p'; x: string }
     | { t: 'h'; l: number; x: string }
     | { t: 'ul'; items: string[]; ordered?: boolean }
-    | { t: 'img'; src: string; alt?: string; caption?: string }
+    | { t: 'img'; src: string; alt?: string; caption?: string; wrap?: 'left' | 'right'; small?: boolean }
     | { t: 'btn'; label: string; href: string }
     | { t: 'note'; x: string }
     | { t: 'table'; [key: string]: unknown };
@@ -117,11 +162,45 @@ const { name, blocks, label, hint } = Astro.props;
     if (b.t === 'p') return `<p>${esc(b.x)}</p>`;
     if (b.t === 'h') { const l = b.l === 3 || b.l === 4 ? b.l : 2; return `<h${l}>${esc(b.x)}</h${l}>`; }
     if (b.t === 'ul') { const tag = b.ordered ? 'ol' : 'ul'; return `<${tag}>${b.items.map((i) => `<li><p>${esc(i)}</p></li>`).join('')}</${tag}>`; }
-    if (b.t === 'img') return `<figure data-img="${esc(b.src)}" data-alt="${esc(b.alt ?? '')}" data-caption="${esc(b.caption ?? '')}"></figure>`;
+    if (b.t === 'img') return `<figure data-img="${esc(b.src)}" data-alt="${esc(b.alt ?? '')}" data-caption="${esc(b.caption ?? '')}" data-wrap="${b.wrap ?? ''}" data-small="${b.wrap && b.small ? '1' : ''}"></figure>`;
     if (b.t === 'btn') return `<div data-btn="${esc(b.href)}" data-label="${esc(b.label)}"></div>`;
     if (b.t === 'note') return `<aside data-note>${esc(b.x)}</aside>`;
     return '';
   }).join('');
+
+  /** Buttons every photo, button and placeholder carries, so nothing hides behind a double click. */
+  type Spec = [string, Record<string, string>, ...unknown[]];
+  const act = (name: string, label: string, title: string): Spec =>
+    ['button', { type: 'button', 'data-act': name, title, 'aria-label': title, ...(name === 'remove' ? { class: 'is-danger' } : {}) }, label];
+  const bar = (what: string, editable: boolean): Spec => ['div', { class: 'adm-body__bar' },
+    ['b', {}, what],
+    ['span', { class: 'adm-body__acts' },
+      ...(editable ? [act('edit', 'Змінити', 'Змінити')] : []),
+      act('up', '↑', 'Пересунути вище'), act('down', '↓', 'Пересунути нижче'),
+      act('remove', 'Прибрати', 'Прибрати з тексту')]];
+
+  /** Marks the block the cursor is in (or every block of a selection), and an empty text. */
+  const Current = Extension.create({
+    name: 'current',
+    addProseMirrorPlugins() {
+      return [new Plugin({
+        props: {
+          decorations({ doc, selection }) {
+            const out: Decoration[] = [];
+            const first = doc.firstChild;
+            if (doc.childCount === 1 && first?.type.name === 'paragraph' && first.content.size === 0) {
+              out.push(Decoration.node(0, first.nodeSize, { class: 'is-empty' }));
+            }
+            doc.forEach((node, pos) => {
+              if (node.isAtom) return;
+              if (pos < selection.to && pos + node.nodeSize > selection.from) out.push(Decoration.node(pos, pos + node.nodeSize, { class: 'is-current' }));
+            });
+            return DecorationSet.create(doc, out);
+          },
+        },
+      })];
+    },
+  });
 
   /** A photo uploaded here. Shown as it is; alt text and caption are changed in the dialog. */
   const Figure = Node.create({
@@ -135,12 +214,19 @@ const { name, blocks, label, hint } = Astro.props;
         src: { default: '', parseHTML: (el) => el.getAttribute('data-img') ?? '' },
         alt: { default: '', parseHTML: (el) => el.getAttribute('data-alt') ?? '' },
         caption: { default: '', parseHTML: (el) => el.getAttribute('data-caption') ?? '' },
+        wrap: { default: '', parseHTML: (el) => el.getAttribute('data-wrap') ?? '' },
+        small: { default: '', parseHTML: (el) => el.getAttribute('data-small') ?? '' },
       };
     },
     parseHTML() { return [{ tag: 'figure[data-img]' }]; },
     renderHTML({ node }) {
-      const { src, alt, caption } = node.attrs;
-      return ['figure', { 'data-img': src, 'data-alt': alt, 'data-caption': caption, class: 'adm-body__fig', contenteditable: 'false' },
+      const { src, alt, caption, wrap, small } = node.attrs;
+      const side = wrap === 'left' || wrap === 'right' ? wrap : '';
+      return ['figure', {
+        'data-img': src, 'data-alt': alt, 'data-caption': caption, 'data-wrap': side, 'data-small': small, contenteditable: 'false',
+        class: `adm-body__fig${side ? ` adm-body__fig--${side}${small ? ' adm-body__fig--small' : ''}` : ''}`,
+      },
+        bar(side === 'left' ? 'Фото ліворуч' : side === 'right' ? 'Фото праворуч' : 'Фото', true),
         ['img', { src: `/media/${src}`, alt: '' }],
         ['figcaption', {}, caption || (alt ? `Опис: ${alt}` : 'Без підпису')]];
     },
@@ -163,7 +249,8 @@ const { name, blocks, label, hint } = Astro.props;
     renderHTML({ node }) {
       const { href, label } = node.attrs;
       return ['div', { 'data-btn': href, 'data-label': label, class: 'adm-body__cta', contenteditable: 'false' },
-        ['span', { class: 'adm-body__btn' }, label], ['small', {}, `Кнопка — ${whereTo(href)}`]];
+        bar('Кнопка', true),
+        ['span', { class: 'adm-body__btn' }, label], ['small', {}, `Після натискання ${whereTo(href)}`]];
     },
   });
 
@@ -188,16 +275,20 @@ const { name, blocks, label, hint } = Astro.props;
     addAttributes() {
       return {
         i: { default: 0, parseHTML: (el) => Number(el.getAttribute('data-kept')) },
-        label: { default: '', parseHTML: (el) => el.textContent ?? '' },
+        label: { default: '', parseHTML: (el) => el.getAttribute('data-label') ?? '' },
       };
     },
     parseHTML() { return [{ tag: 'div[data-kept]' }]; },
-    renderHTML({ node }) { return ['div', { 'data-kept': String(node.attrs.i), class: 'adm-body__kept', contenteditable: 'false' }, node.attrs.label]; },
+    renderHTML({ node }) {
+      return ['div', { 'data-kept': String(node.attrs.i), 'data-label': node.attrs.label, class: 'adm-body__kept', contenteditable: 'false' },
+        bar(node.attrs.label, false), ['small', {}, 'Тут не редагується, але залишиться на сторінці.']];
+    },
   });
 
   const toBlocks = (doc: JSONContent, kept: Block[]): Block[] => (doc.content ?? []).flatMap((n): Block[] => {
     if (n.type === 'kept') return kept[n.attrs?.i] ? [kept[n.attrs?.i]] : [];
-    if (n.type === 'figure') return [{ t: 'img', src: n.attrs?.src, alt: n.attrs?.alt ?? '', ...(n.attrs?.caption ? { caption: n.attrs.caption } : {}) }];
+    if (n.type === 'figure') return [{ t: 'img', src: n.attrs?.src, alt: n.attrs?.alt ?? '', ...(n.attrs?.caption ? { caption: n.attrs.caption } : {}),
+      ...(n.attrs?.wrap === 'left' || n.attrs?.wrap === 'right' ? { wrap: n.attrs.wrap, ...(n.attrs.small ? { small: true } : {}) } : {}) }];
     if (n.type === 'cta') return [{ t: 'btn', label: n.attrs?.label ?? '', href: n.attrs?.href ?? 'book' }];
     if (n.type === 'note') return [{ t: 'note', x: text(n) }];
     if (n.type === 'paragraph') return [{ t: 'p', x: text(n) }];
@@ -219,12 +310,12 @@ const { name, blocks, label, hint } = Astro.props;
     })).replace(/<p>\u0000(\d+)<\/p>/g, (_, i) => {
       const b = kept[Number(i)];
       const label = b.t === 'img' ? `Зображення${b.alt ? `: ${b.alt}` : ''}` : 'Таблиця';
-      return `<div data-kept="${i}">${esc(`${label} — тут не редагується, але залишиться на сторінці`)}</div>`;
+      return `<div data-kept="${i}" data-label="${esc(label)}"></div>`;
     });
 
     const editor = new Editor({
       element: root.querySelector<HTMLElement>('[data-mount]')!,
-      extensions: [Kept, Figure, Cta, Note, StarterKit.configure({
+      extensions: [Current, Kept, Figure, Cta, Note, StarterKit.configure({
         heading: { levels: [2, 3, 4] },
         bold: false, italic: false, strike: false, underline: false, code: false, codeBlock: false,
         blockquote: false, horizontalRule: false, link: false, hardBreak: false,
@@ -250,7 +341,11 @@ const { name, blocks, label, hint } = Astro.props;
         bullet: editor.isActive('bulletList'),
         ordered: editor.isActive('orderedList'),
       };
-      for (const b of buttons) if (b.dataset.cmd! in active) b.setAttribute('aria-pressed', String(active[b.dataset.cmd!]));
+      for (const b of buttons) {
+        if (b.dataset.cmd! in active) b.setAttribute('aria-pressed', String(active[b.dataset.cmd!]));
+        if (b.dataset.cmd === 'undo') b.disabled = !editor.can().undo();
+        if (b.dataset.cmd === 'redo') b.disabled = !editor.can().redo();
+      }
     }
     for (const b of buttons) {
       // Keep the cursor where it is: a toolbar button must not take focus away from the text.
@@ -266,6 +361,7 @@ const { name, blocks, label, hint } = Astro.props;
           ordered: () => chain.toggleOrderedList().run(),
           image: () => { openImage(); return true; },
           button: () => { openButton(); return true; },
+          preview: () => { openPreview(); return true; },
           note: () => (editor.isActive('note') ? chain.setParagraph().run() : chain.setNode('note').run()),
           undo: () => chain.undo().run(),
           redo: () => chain.redo().run(),
@@ -300,6 +396,8 @@ const { name, blocks, label, hint } = Astro.props;
       if (editing) return editor.chain().focus().updateAttributes(type, attrs).run();
       // A new block goes below the paragraph (or photo, or list) the cursor is in; an empty paragraph is replaced by it.
       const { $from, $to } = editor.state.selection;
+      // A photo with text around it goes above the paragraph the cursor is in: that paragraph is the text beside it.
+      if (attrs.wrap && $from.depth) return editor.chain().focus().insertContentAt($from.before(1), { type, attrs }).run();
       const emptyLine = $from.depth === 1 && $from.parent.type.name === 'paragraph' && $from.parent.content.size === 0;
       const at = emptyLine ? { from: $from.before(1), to: $from.after(1) } : $to.depth ? $to.after(1) : $to.pos;
       // An empty line follows, with the cursor in it: the editor can keep typing or add the next block.
@@ -308,12 +406,19 @@ const { name, blocks, label, hint } = Astro.props;
 
     const img = dialog('image');
     let imgEditing = false;
+    const sides = [...img.el.querySelectorAll<HTMLInputElement>('[data-f="wrap"]')];
+    const side = () => sides.find((r) => r.checked)?.value ?? '';
+    const showSize = () => { img.el.querySelector<HTMLElement>('[data-for-wrap]')!.hidden = !side(); };
+    for (const r of sides) r.addEventListener('change', showSize);
     function openImage() {
       const now = selected('figure');
       imgEditing = Boolean(now);
       img.f('file').value = '';
       img.f('alt').value = now?.alt ?? '';
       img.f('caption').value = now?.caption ?? '';
+      for (const r of sides) r.checked = r.value === (now?.wrap ?? '');
+      img.f<HTMLSelectElement>('size').value = now?.small ? 'small' : '';
+      showSize();
       img.f<HTMLElement>('file-hint').textContent = now
         ? 'Залиште порожнім, щоб не міняти фото, або виберіть інше.'
         : img.f<HTMLElement>('file-hint').dataset.new!;
@@ -334,7 +439,10 @@ const { name, blocks, label, hint } = Astro.props;
         if (!res?.ok || !res.file) return img.fail(res?.error ?? 'Не вдалося завантажити фото. Перевірте з’єднання і спробуйте ще раз.');
         src = res.file;
       }
-      put('figure', { src, alt: img.f('alt').value.trim(), caption: img.f('caption').value.trim() }, imgEditing);
+      put('figure', {
+        src, alt: img.f('alt').value.trim(), caption: img.f('caption').value.trim(),
+        wrap: side(), small: side() && img.f<HTMLSelectElement>('size').value ? '1' : '',
+      }, imgEditing);
       img.el.close();
     });
 
@@ -388,13 +496,64 @@ const { name, blocks, label, hint } = Astro.props;
       btn.el.close();
     });
 
-    // Double click on a photo or a button opens its dialog.
-    editor.view.dom.addEventListener('dblclick', (e) => {
-      const el = (e.target as HTMLElement).closest('.adm-body__fig, .adm-body__cta');
-      if (!el) return;
+    // ——— Preview: the real page of the site with the text as it is in the editor right now ———
+    const pv = root.querySelector<HTMLDialogElement>('[data-dialog="preview"]')!;
+    const frame = pv.querySelector('iframe')!;
+    pv.querySelector('[data-cancel]')!.addEventListener('click', () => pv.close());
+    pv.addEventListener('close', () => { frame.src = 'about:blank'; });
+    pv.addEventListener('input', (e) => e.stopPropagation());
+    pv.addEventListener('change', (e) => {
+      e.stopPropagation();
+      pv.classList.toggle('adm-preview--phone', (e.target as HTMLInputElement).value === 'phone');
+    });
+    function openPreview() {
+      if (!root.dataset.preview) return;
+      // Posted into the frame by a form of its own, outside the page form: nothing here gets saved.
+      const form = Object.assign(document.createElement('form'), { method: 'post', action: root.dataset.preview, target: frame.name, hidden: true });
+      form.append(Object.assign(document.createElement('input'), { type: 'hidden', name: 'body', value: field.value }));
+      document.body.append(form);
+      pv.showModal();
+      form.submit();
+      form.remove();
+    }
+    // "Перегляд" next to the save button shows the same thing.
+    const link = root.dataset.preview ? document.querySelector<HTMLAnchorElement>('[data-preview-link]') : null;
+    if (link) {
+      link.title = 'Показує сторінку з текстом, який зараз у редакторі';
+      link.addEventListener('click', (e) => { e.preventDefault(); openPreview(); });
+    }
+
+    // A photo, a button or a placeholder: its own buttons change, move or remove it; a double click also opens the dialog.
+    const blockAt = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>('.adm-body__fig, .adm-body__cta, .adm-body__kept');
+    const edit = (el: HTMLElement) => {
       // Make sure the block itself is selected, whatever part of it was clicked.
       editor.commands.setNodeSelection(editor.view.posAtDOM(el, 0));
-      if (el.matches('.adm-body__fig')) openImage(); else openButton();
+      if (el.matches('.adm-body__fig')) openImage(); else if (el.matches('.adm-body__cta')) openButton();
+    };
+    const move = (pos: number, dir: -1 | 1) => {
+      const { doc, tr } = editor.state;
+      const i = doc.resolve(pos).index(0);
+      const node = doc.child(i);
+      const other = doc.maybeChild(i + dir);
+      if (!other) return;
+      const to = dir < 0 ? pos - other.nodeSize : pos + other.nodeSize;
+      tr.delete(pos, pos + node.nodeSize).insert(to, node);
+      editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, to)).scrollIntoView());
+    };
+    editor.view.dom.addEventListener('click', (e) => {
+      const name = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
+      const el = blockAt(e);
+      if (!name || !el) return;
+      e.preventDefault();
+      const pos = editor.view.posAtDOM(el, 0);
+      if (name === 'edit') edit(el);
+      if (name === 'up') move(pos, -1);
+      if (name === 'down') move(pos, 1);
+      if (name === 'remove') editor.chain().focus().setNodeSelection(pos).deleteSelection().run();
+    });
+    editor.view.dom.addEventListener('dblclick', (e) => {
+      const el = blockAt(e);
+      if (el && !(e.target as HTMLElement).closest('[data-act]')) edit(el);
     });
   }
 </script>

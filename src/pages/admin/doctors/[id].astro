@@ -212,7 +212,7 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
           <h2>Докладно про лікаря</h2>
           <p class="adm-hint">Освіта, досвід, з чим допомагає, де приймає. «Заголовок» починає новий розділ на сторінці лікаря.</p>
         </div>
-        <BodyEditor name="body" blocks={blocks} label="Текст"
+        <BodyEditor name="body" blocks={blocks} previewHref={entry ? `/admin/preview/doctors/${entry.id}/` : undefined} label="Текст"
           hint="Текст можна вставити з Word або іншого сайту — зайве оформлення зникне саме." />
       </section>
 
