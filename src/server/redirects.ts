@@ -6,6 +6,7 @@
 import { desc, eq } from 'drizzle-orm';
 import { getDb, redirects, users } from './db';
 import { invalidateContent } from './store';
+import { logAction } from './audit';
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0];
 type Runner = ReturnType<typeof getDb> | Tx;
@@ -62,7 +63,7 @@ export async function putRedirect(db: Runner, from: string, to: string, userId: 
 }
 
 /** Adds a redirect typed in by a person. Returns an error text for the form, or null when saved. */
-export async function addRedirect(rawFrom: string, rawTo: string, userId: number, hosts: string[]): Promise<string | null> {
+export async function addRedirect(rawFrom: string, rawTo: string, userId: number, hosts: string[], journal = true): Promise<string | null> {
   if (!rawFrom.trim()) return 'Вкажіть стару адресу.';
   const from = normalizePath(rawFrom);
   if (!from) return 'Головну сторінку перенаправити не можна.';
@@ -78,8 +79,15 @@ export async function addRedirect(rawFrom: string, rawTo: string, userId: number
   if (to.length > 255) return 'Нова адреса задовга.';
   if (normalizePath(to) === from) return 'Стара і нова адреси однакові.';
   if (RESERVED.test(normalizePath(to))) return 'Сюди перенаправляти не можна.';
+  const [old] = await getDb().select({ toPath: redirects.toPath }).from(redirects).where(eq(redirects.fromPath, from)).limit(1);
   await getDb().transaction((tx) => putRedirect(tx, from, to, userId));
   invalidateContent();
+  if (journal) {
+    await logAction({
+      userId, action: old ? 'update' : 'create', section: 'redirect', target: `${from} → ${to}`,
+      changes: [{ field: 'Нова адреса', before: old?.toPath ?? '', after: to }],
+    });
+  }
   return null;
 }
 
@@ -105,16 +113,25 @@ export async function importRedirects(text: string, userId: number, hosts: strin
     if (cells.length !== 2) { failed.push({ line, reason: 'у рядку мають бути дві адреси: стара і нова' }); continue; }
     // A heading row from the spreadsheet ("Стара адреса; Нова адреса") is simply skipped.
     if (!cells.some(isAddress)) continue;
-    const problem = await addRedirect(cells[0], cells[1], userId, hosts);
+    const problem = await addRedirect(cells[0], cells[1], userId, hosts, false);
     if (problem) failed.push({ line, reason: problem.replace(/\.$/, '').replace(/^./, (c) => c.toLowerCase()) });
     else added += 1;
   }
   const skipped = Math.max(0, lines.length - MAX_IMPORT_LINES);
+  // One line for the whole list — a line per address would bury everything else in the journal.
+  if (added) {
+    await logAction({
+      userId, action: 'import', section: 'redirect', target: `${added} шт.`,
+      note: failed.length ? `Не збережено рядків: ${failed.length}` : '',
+    });
+  }
   return { added, failed, skipped };
 }
 
-export async function deleteRedirect(id: number) {
+export async function deleteRedirect(id: number, userId: number) {
   if (!Number.isInteger(id)) return;
+  const [old] = await getDb().select().from(redirects).where(eq(redirects.id, id)).limit(1);
   await getDb().delete(redirects).where(eq(redirects.id, id));
   invalidateContent();
+  if (old) await logAction({ userId, action: 'delete', section: 'redirect', target: `${old.fromPath} → ${old.toPath}` });
 }

@@ -10,7 +10,7 @@ import { BUILD } from '@/server/platform';
 interface Props {
   title: string;
   /** Highlighted item of the side menu. */
-  section?: 'home' | 'services' | 'doctors' | 'news' | 'promos' | 'pages' | 'redirects' | 'forms' | 'calls' | 'settings' | 'users';
+  section?: 'home' | 'services' | 'doctors' | 'news' | 'promos' | 'pages' | 'redirects' | 'forms' | 'calls' | 'settings' | 'users' | 'log';
   /** "Back to the list" link above the title. */
   back?: { href: string; label: string };
   /** Short green confirmation under the title ("Збережено"). */
@@ -32,6 +32,7 @@ const nav = ([
   { id: 'settings', href: '/admin/settings/', label: 'Налаштування', icon: 'globe', adminOnly: true, group: 2 },
   { id: 'redirects', href: '/admin/redirects/', label: 'Перенаправлення', icon: 'route', adminOnly: false, group: 2 },
   { id: 'users', href: '/admin/users/', label: 'Користувачі', icon: 'users', adminOnly: true, group: 2 },
+  { id: 'log', href: '/admin/log/', label: 'Журнал', icon: 'clock', adminOnly: true, group: 2 },
 ] as const).filter((item) => !item.adminOnly || user.role === 'admin');
 const GROUPS = ['', 'Вміст', 'Сайт'];
 ---

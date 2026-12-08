@@ -487,3 +487,50 @@ form[data-tabs] .adm-body__tools { top: 3.5rem; }
 .adm-table td { padding: 0.6rem 0.75rem 0.6rem 0; border-bottom: 1px solid var(--line); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .adm-table tr:last-child td { border-bottom: 0; }
 .adm-table .adm-num { text-align: right; padding-right: 0; }
+
+/* ————————————————————————————————————————————————
+   Action journal ("Журнал")
+   ———————————————————————————————————————————————— */
+.adm-log-filter { align-items: center; }
+.adm-log-filter .adm-select { flex: 0 1 14rem; }
+.adm-log-filter__date { display: flex; align-items: center; gap: var(--s-2); color: var(--text-muted); font-size: var(--fs-small); }
+.adm-log-filter__date .adm-input { width: 10.5rem; }
+
+.adm-log__head {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s-3); align-items: center;
+  padding: 0.8rem var(--s-5); list-style: none;
+}
+.adm-log__head::-webkit-details-marker { display: none; }
+summary.adm-log__head { cursor: pointer; }
+summary.adm-log__head:hover { background: var(--sage-50); }
+.adm-log > li:first-child summary { border-radius: var(--r-lg) var(--r-lg) 0 0; }
+.adm-log > li:last-child details:not([open]) summary { border-radius: 0 0 var(--r-lg) var(--r-lg); }
+.adm-log__mark { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--line-strong); }
+.adm-log__mark--edit { background: #4a86c5; }
+.adm-log__mark--new { background: var(--moss); }
+.adm-log__mark--bad { background: var(--danger); }
+.adm-log__what b { display: block; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.adm-log__target { font-weight: 500; }
+.adm-log__what small { display: block; font-size: var(--fs-small); color: var(--text-muted); overflow-wrap: anywhere; }
+summary.adm-log__head time::after {
+  content: ''; display: inline-block; width: 0.45rem; height: 0.45rem; margin: 0 0.2rem 0.15rem 0.7rem;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; rotate: 45deg;
+}
+details[open] > summary.adm-log__head time::after { rotate: 225deg; margin-bottom: -0.1rem; }
+.adm-log__body { display: grid; gap: var(--s-3); justify-items: start; padding: 0 var(--s-5) var(--s-4) calc(var(--s-5) + 0.6rem + var(--s-3)); }
+.adm-log__body .adm-scroll { margin-top: 0; width: 100%; }
+.adm-log__table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); table-layout: fixed; }
+.adm-log__table th, .adm-log__table td { padding: 0.45rem 0.75rem 0.45rem 0; text-align: left; vertical-align: top; border-top: 1px solid var(--line); overflow-wrap: anywhere; white-space: pre-wrap; }
+.adm-log__table thead th { border-top: 0; font-weight: 500; color: var(--text-muted); font-size: var(--fs-xs); }
+.adm-log__table tbody th { width: 28%; font-weight: 600; color: var(--ink); }
+.adm-log__none { color: var(--text-muted); }
+.adm-log-pager { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--s-3); margin-top: var(--s-4); }
+.adm-log-pager > :last-child { justify-self: end; }
+.adm-log-pager > :first-child { justify-self: start; }
+@media (max-width: 52rem) {
+  .adm-log__head { grid-template-columns: auto minmax(0, 1fr); padding-inline: var(--s-4); }
+  .adm-log__head time { grid-column: 2; }
+  .adm-log__body { padding-inline: var(--s-4); }
+  .adm-log__table { min-width: 30rem; }
+  .adm-log-filter .adm-select, .adm-log-filter__date, .adm-log-filter__date .adm-input { flex: 1 1 100%; width: 100%; }
+}

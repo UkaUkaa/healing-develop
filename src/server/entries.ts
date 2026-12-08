@@ -3,7 +3,8 @@ import { and, asc, count, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { invalidateContent, PUBLIC_BASE } from './store';
 import { normalizePath, putRedirect } from './redirects';
 import { RESERVED_SLUGS } from './pages';
-import { formatWhen } from './admin';
+import { formatWhen, STATUS_LABEL } from './admin';
+import { diff, logAction, type AuditAction } from './audit';
 import { entries, getDb, revisions, serviceDoctors, users, type EntryType, type Snapshot, type Status } from './db';
 
 export type Entry = typeof entries.$inferSelect;
@@ -50,8 +51,22 @@ export interface EntryChange {
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
+/** An entry as the journal compares it: states and dates as texts, linked entries by name. */
+async function forJournal(e: { slug: string; title: string; status: Status; publishAt: Date | null; expiresAt: Date | null; data: unknown }, links: number[]) {
+  const names = links.length
+    ? (await getDb().select({ title: entries.title }).from(entries).where(inArray(entries.id, links)).orderBy(asc(entries.title))).map((r) => r.title)
+    : [];
+  return {
+    title: e.title, slug: e.slug, status: STATUS_LABEL[e.status],
+    publishAt: e.publishAt ? formatWhen(e.publishAt) : '', expiresAt: e.expiresAt ? formatWhen(e.expiresAt) : '',
+    links: names, data: e.data,
+  };
+}
+
 export async function saveEntry(entry: Entry, change: EntryChange, userId: number | null, note = '') {
   const now = new Date();
+  // Scripts (content import) save with no user and are not journalled.
+  const was = userId ? await forJournal(entry, await getLinks(entry)) : null;
   const publishAt = change.publishAt === undefined ? entry.publishAt : change.publishAt;
   const expiresAt = change.expiresAt === undefined ? entry.expiresAt : change.expiresAt;
   const slug = change.slug ?? entry.slug;
@@ -96,7 +111,23 @@ export async function saveEntry(entry: Entry, change: EntryChange, userId: numbe
   });
   // The public site must show the change on the very next page view.
   invalidateContent();
+
+  if (was && userId) {
+    const created = note === CREATED;
+    const action: AuditAction = created ? 'create' : note.startsWith(RESTORED) ? 'restore' : 'update';
+    const next = await forJournal({ slug, title: change.title, status: change.status, publishAt, expiresAt, data: change.data }, change.links);
+    // A new entry starts empty, so everything typed into it is listed.
+    const changes = diff(created ? {} : was, next);
+    await logAction({
+      userId, action, section: entry.type, target: change.title, targetId: entry.id,
+      note: created ? '' : note || (changes.length ? '' : 'Збережено без змін'), changes,
+    });
+  }
 }
+
+/** Notes saveEntry() recognises: the editors pass the first one for a new entry, restoreRevision() starts with the second. */
+export const CREATED = 'Створено';
+const RESTORED = 'Відновлено версію';
 
 const TRANSLIT: Record<string, string> = {
   а: 'a', б: 'b', в: 'v', г: 'h', ґ: 'g', д: 'd', е: 'e', є: 'ie', ж: 'zh', з: 'z', и: 'y', і: 'i', ї: 'i', й: 'i',
@@ -129,9 +160,12 @@ export async function createEntry(type: EntryType, title: string, userId: number
 }
 
 /** Removes an entry together with its history. Cannot be undone. */
-export async function deleteEntry(entry: Entry) {
+export async function deleteEntry(entry: Entry, userId: number) {
+  const was = await forJournal(entry, await getLinks(entry));
   await getDb().delete(entries).where(eq(entries.id, entry.id));
   invalidateContent();
+  // The journal keeps what the entry held, since its own history goes with it.
+  await logAction({ userId, action: 'delete', section: entry.type, target: entry.title, targetId: entry.id, changes: diff(was, {}) });
 }
 
 export const listRevisions = (entryId: number, limit = 30) =>
@@ -152,7 +186,7 @@ export async function restoreRevision(entry: Entry, revisionId: number, userId: 
     title: s.title, status: s.status, data: s.data, links: s.links ?? [],
     publishAt: s.publishAt ? new Date(s.publishAt) : null,
     expiresAt: s.expiresAt ? new Date(s.expiresAt) : null,
-  }, userId, `Відновлено версію від ${label}`);
+  }, userId, `${RESTORED} від ${label}`);
   return true;
 }
 
