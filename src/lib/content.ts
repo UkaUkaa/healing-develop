@@ -281,7 +281,7 @@ export interface NewsItem extends NewsContent {
   excerpt: string;
 }
 
-const newsCategoryOf = (slug: string, title: string): NewsCategory => {
+export const newsCategoryOf = (slug: string, title: string): NewsCategory => {
   if (/флебектом|варикоз/i.test(title)) return NEWS_CATEGORIES[1];
   if (/шунтув|тромб|аневризм|ендартеректом|симпатектом|аорт/i.test(title + slug)) return NEWS_CATEGORIES[0];
   return NEWS_CATEGORIES[2];
