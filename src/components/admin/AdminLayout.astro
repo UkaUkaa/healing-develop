@@ -5,11 +5,12 @@ import '@/styles/admin.css';
 import Icon from '@/components/ui/Icon.astro';
 import Logo from '@/components/ui/Logo.astro';
 import { ROLE_LABEL } from '@/server/admin';
+import { BUILD } from '@/server/platform';
 
 interface Props {
   title: string;
   /** Highlighted item of the side menu. */
-  section?: 'home' | 'services' | 'doctors' | 'news' | 'promos' | 'pages' | 'redirects' | 'forms' | 'settings' | 'users';
+  section?: 'home' | 'services' | 'doctors' | 'news' | 'promos' | 'pages' | 'redirects' | 'forms' | 'calls' | 'settings' | 'users';
   /** "Back to the list" link above the title. */
   back?: { href: string; label: string };
   /** Short green confirmation under the title ("Збережено"). */
@@ -27,6 +28,7 @@ const nav = ([
   { id: 'promos', href: '/admin/promos/', label: 'Акції', icon: 'star', adminOnly: false, group: 1 },
   { id: 'pages', href: '/admin/pages/', label: 'Сторінки', icon: 'info', adminOnly: false, group: 1 },
   { id: 'forms', href: '/admin/forms/', label: 'Форма запису', icon: 'calendar', adminOnly: true, group: 2 },
+  { id: 'calls', href: '/admin/calls/', label: 'Дзвінки', icon: 'phone', adminOnly: true, group: 2 },
   { id: 'settings', href: '/admin/settings/', label: 'Налаштування', icon: 'globe', adminOnly: true, group: 2 },
   { id: 'redirects', href: '/admin/redirects/', label: 'Перенаправлення', icon: 'route', adminOnly: false, group: 2 },
   { id: 'users', href: '/admin/users/', label: 'Користувачі', icon: 'users', adminOnly: true, group: 2 },
@@ -78,6 +80,7 @@ const GROUPS = ['', 'Вміст', 'Сайт'];
             </button>
           </form>
         </div>
+        {BUILD && <p class="adm-build">Збірка {BUILD}</p>}
       </div>
     </aside>
 
@@ -97,6 +100,15 @@ const GROUPS = ['', 'Вміст', 'Сайт'];
     <script is:inline>
       // Runs before the first paint, so help texts never flash on the page.
       (() => {
+        // The menu scrolls on a short screen: keep the current section in view.
+        const nav = document.querySelector('.adm-nav');
+        const here = nav?.querySelector('[aria-current]');
+        if (here) {
+          const a = here.getBoundingClientRect(), b = nav.getBoundingClientRect();
+          if (a.bottom > b.bottom || a.top < b.top) nav.scrollTop += a.top - b.top - (b.height - a.height) / 2;
+          if (a.right > b.right || a.left < b.left) nav.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+        }
+
         // ——— Help texts: a "?" next to the label instead of a paragraph under every field ———
         const clean = (el) => {
           const first = el.firstChild;

@@ -3,6 +3,7 @@ import { defineConfig } from 'astro/config';
 import node from '@astrojs/node';
 import netlify from '@astrojs/netlify';
 import { loadEnv } from 'vite';
+import { execFileSync } from 'node:child_process';
 
 const env = loadEnv(process.env.NODE_ENV ?? 'production', process.cwd(), '');
 
@@ -27,6 +28,21 @@ const INDEXING = env.SITE_INDEXING === 'true';
 const siteHost = new URL(SITE_URL).hostname;
 const allowedHosts = [...new Set([siteHost, `www.${siteHost}`, ...netlifyUrls.map((u) => new URL(u).hostname),
   ...(env.ALLOWED_HOSTS ?? '').split(',').map((h) => h.trim()).filter(Boolean)])];
+
+/**
+ * Build number shown in the admin panel: 1.01 for the first push to `main` after BUILD_BASE, then +0.01 per push.
+ * Counted from git history along the main line, so a merged pull request is one step however many commits it has
+ * (several commits pushed straight to `main` at once count one each). Empty when git history is not available.
+ */
+const BUILD_BASE = '0e04f19';
+function buildNumber() {
+  try {
+    const n = Number(execFileSync('git', ['rev-list', '--count', '--first-parent', `${BUILD_BASE}..HEAD`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+    return n > 0 ? (1 + n / 100).toFixed(2) : '';
+  } catch {
+    return '';
+  }
+}
 
 export default defineConfig({
   site: SITE_URL,
@@ -54,6 +70,7 @@ export default defineConfig({
     define: {
       __SITE_INDEXING__: JSON.stringify(INDEXING),
       __NETLIFY__: JSON.stringify(ON_NETLIFY),
+      __BUILD__: JSON.stringify(buildNumber()),
     },
   },
 });

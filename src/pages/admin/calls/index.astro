@@ -1,0 +1,260 @@
+---
+/** Call statistics from Binotel: how many people called, how many were not answered and who still waits for a call back. */
+import AdminLayout from '@/components/admin/AdminLayout.astro';
+import Icon from '@/components/ui/Icon.astro';
+import { formatWhen, pluralUk, str } from '@/server/admin';
+import { BinotelError, callStats, formatDuration, isTest, maskKey, PERIODS, parseWidgetCode, readBinotelKeys, readBinotelWidgets, saveBinotelKeys, saveBinotelWidgets, TEST_KEYS, type CallStats, type PeriodId } from '@/server/binotel';
+import { formatPhone } from '@/server/site-settings';
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+if (user.role !== 'admin') return Astro.redirect('/admin/');
+const self = '/admin/calls/';
+
+let keys = await readBinotelKeys();
+let widgets = await readBinotelWidgets();
+let formError = '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = form.get('_action');
+  if (action === 'widgets') {
+    const getcall = parseWidgetCode(str(form, 'getcall', 2000)), calltracking = parseWidgetCode(str(form, 'calltracking', 2000));
+    if (getcall === null || calltracking === null) {
+      formError = 'Код віджета — це рядок із латинських літер і цифр із кабінету Binotel. Можна вставити і весь код для сайту — сайт сам знайде в ньому потрібне.';
+      widgets = { getcall: getcall ?? str(form, 'getcall', 200), calltracking: calltracking ?? str(form, 'calltracking', 200) };
+    } else {
+      await saveBinotelWidgets({ getcall, calltracking }, user.id);
+      return Astro.redirect(`${self}?saved=widgets`);
+    }
+  } else if (keys.source === 'env') formError = 'Ключі задано на хостингу — змінити їх тут неможливо.';
+  else if (action === 'test') {
+    await saveBinotelKeys(TEST_KEYS.key, TEST_KEYS.secret, user.id);
+    return Astro.redirect(`${self}?saved=test`);
+  } else if (action === 'clear') {
+    await saveBinotelKeys('', '', user.id);
+    return Astro.redirect(`${self}?saved=off`);
+  } else {
+    const key = str(form, 'key', 200);
+    // An empty secret means "keep the saved one".
+    const secret = str(form, 'secret', 200) || (key === keys.key ? keys.secret : '');
+    if (!key || !secret) formError = 'Потрібні обидва значення: ключ і секрет. Їх видає підтримка Binotel.';
+    else {
+      await saveBinotelKeys(key, secret, user.id);
+      return Astro.redirect(`${self}?saved=1`);
+    }
+  }
+}
+
+const q = Astro.url.searchParams;
+const period = (PERIODS.find((p) => p.id === q.get('period'))?.id ?? 'week') as PeriodId;
+const connected = keys.source !== 'none';
+const test = connected && isTest(keys);
+
+let stats: CallStats | undefined;
+let loadError = '';
+if (connected) {
+  try {
+    stats = await callStats(period, keys, q.has('fresh'));
+  } catch (e) {
+    loadError = e instanceof BinotelError ? e.message : 'Не вдалося прочитати відповідь Binotel.';
+  }
+}
+
+const saved = q.get('saved');
+const notice = !saved || (loadError && saved !== 'widgets') ? undefined
+  : saved === 'test' ? 'Тестові ключі ввімкнено: нижче — вигадані дзвінки для ознайомлення.'
+  : saved === 'widgets' ? 'Збережено. Віджети на сайті оновляться протягом пів хвилини.'
+  : saved === 'off' ? 'Binotel відключено. Ключі видалено.'
+  : 'Ключі збережено, Binotel відповідає.';
+const error = formError || (loadError ? `${loadError} Перевірте ключ і секрет праворуч.` : '');
+
+const share = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
+const peak = Math.max(1, ...(stats?.buckets ?? []).map((b) => b.answered + b.missed));
+const labelEvery = Math.ceil((stats?.buckets.length ?? 1) / 10);
+const calls = (n: number) => `${n} ${pluralUk(n, ['дзвінок', 'дзвінки', 'дзвінків'])}`;
+const SHOWN = 60;
+const missedList = stats ? [...stats.missedCalls].sort((a, b) => Number(a.returned) - Number(b.returned)).slice(0, SHOWN) : [];
+const periodLabel = { today: 'сьогодні', week: 'за 7 днів', month: 'за 30 днів' }[period];
+---
+<AdminLayout title="Дзвінки" section="calls" notice={notice} error={error || undefined}>
+  <p slot="lead">Статистика телефонії Binotel. Номери й розмови на сайті не зберігаються.</p>
+  <div slot="actions">
+    {stats && <a class="adm-btn adm-btn--quiet adm-btn--sm" href={`${self}?period=${period}&fresh=1`}>Оновити</a>}
+  </div>
+
+  {test && (
+    <p class="adm-note adm-note--warn adm-note--block"><Icon name="info" size={18} />
+      <span><b>Тестові ключі: усі цифри й номери нижче вигадані.</b> Щойно ви введете справжні ключ і секрет Binotel праворуч, тут з’являться дзвінки центру.</span></p>
+  )}
+
+  <div class="adm-edit">
+    <div class="adm-fields adm-calls">
+      {!connected && (
+        <section class="adm-panel adm-panel--pad adm-fields">
+          <h2>Binotel ще не підключено</h2>
+          <p>Введіть праворуч ключ і секрет, які видає підтримка Binotel, — і тут з’являться вхідні, пропущені та вихідні дзвінки.</p>
+          <p>Ключів ще немає? Увімкніть тестові — розділ покаже вигадані дзвінки, щоб побачити, як усе виглядатиме.</p>
+          <form method="post">
+            <input type="hidden" name="_action" value="test" />
+            <button class="adm-btn" type="submit">Увімкнути тестові ключі</button>
+          </form>
+        </section>
+      )}
+
+      {stats && (
+        <>
+          <nav class="adm-periods" aria-label="Період">
+            {PERIODS.map((p) => <a href={`${self}?period=${p.id}`} aria-current={p.id === period ? 'page' : undefined}>{p.label}</a>)}
+          </nav>
+
+          <div class="adm-tiles adm-tiles--calls">
+            <div class="adm-tile"><b>{stats.incoming}</b><span>Вхідних</span><small>{periodLabel}</small></div>
+            <div class="adm-tile"><b>{stats.answered}</b><span>Прийнято</span><small>{share(stats.answered, stats.incoming)}% вхідних</small></div>
+            <div class="adm-tile"><b class:list={{ 'adm-over': stats.missed > 0 }}>{stats.missed}</b><span>Пропущено</span><small>{share(stats.missed, stats.incoming)}% вхідних</small></div>
+            <div class="adm-tile"><b class:list={{ 'adm-over': stats.waiting > 0 }}>{stats.waiting}</b><span>Не передзвонили</span><small>з пропущених</small></div>
+            <div class="adm-tile"><b>{stats.outgoing}</b><span>Вихідних</span><small>додзвонилися: {stats.outgoingAnswered}</small></div>
+            <div class="adm-tile"><b>{formatDuration(stats.avgWait)}</b><span>Чекають відповіді</span><small>у середньому; розмова — {formatDuration(stats.avgTalk)}</small></div>
+          </div>
+
+          <section class="adm-panel adm-panel--pad">
+            <div class="adm-chart__head">
+              <h2>{period === 'today' ? 'Вхідні за годинами' : 'Вхідні за днями'}</h2>
+              <span class="adm-chart__legend"><i class="adm-chart__dot"></i> прийнято <i class="adm-chart__dot adm-chart__dot--missed"></i> пропущено</span>
+            </div>
+            {stats.incoming === 0 ? <p class="adm-empty">За цей період вхідних дзвінків не було.</p> : (
+              <ol class="adm-chart">
+                {stats.buckets.map((b, i) => (
+                  <li title={`${b.title}: прийнято ${b.answered}, пропущено ${b.missed}`}>
+                    <span class="adm-chart__num">{b.answered + b.missed || ''}</span>
+                    <span class="adm-chart__bar" style={`height:${((b.answered + b.missed) / peak) * 100}%`}>
+                      {b.missed > 0 && <i class="adm-chart__missed" style={`flex:${b.missed}`}></i>}
+                      {b.answered > 0 && <i style={`flex:${b.answered}`}></i>}
+                    </span>
+                    <span class="adm-chart__label">{i % labelEvery === 0 ? b.label : ''}</span>
+                    <span class="adm-sr">{b.title}: прийнято {b.answered}, пропущено {b.missed}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+
+          <section class="adm-panel adm-panel--pad">
+            <h2>Пропущені дзвінки</h2>
+            {missedList.length === 0 ? <p class="adm-empty">Пропущених немає — на всі дзвінки відповіли.</p> : (
+              <div class="adm-scroll">
+                <table class="adm-table">
+                  <thead><tr><th>Коли</th><th>Номер</th><th>Стан</th><th>Лінія</th><th>Чекали</th></tr></thead>
+                  <tbody>
+                    {missedList.map(({ call, returned }) => (
+                      <tr>
+                        <td>{formatWhen(call.at)}</td>
+                        <td>{call.number ? <a class="adm-link" href={`tel:${call.number}`}>{formatPhone(call.number) ?? call.number}</a> : 'Номер приховано'}</td>
+                        <td><span class:list={['adm-status', returned ? 'adm-status--published' : 'adm-status--blocked']}>{returned ? 'Поговорили пізніше' : 'Чекає на дзвінок'}</span></td>
+                        <td>{call.line || '—'}</td>
+                        <td>{formatDuration(call.wait)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {stats.missedCalls.length > SHOWN && <p class="adm-small adm-muted" style="margin-top: var(--s-3)">Показано {SHOWN} із {calls(stats.missedCalls.length)}: спершу ті, кому ще не передзвонили.</p>}
+          </section>
+
+          {stats.staff.length > 0 && (
+            <section class="adm-panel adm-panel--pad">
+              <h2>Хто відповідає</h2>
+              <div class="adm-scroll">
+                <table class="adm-table">
+                  <thead><tr><th>Працівник</th><th class="adm-num">Прийняв</th><th class="adm-num">Вихідних</th><th class="adm-num">Час розмов</th></tr></thead>
+                  <tbody>
+                    {stats.staff.map((s) => (
+                      <tr><td>{s.name}</td><td class="adm-num">{s.answered}</td><td class="adm-num">{s.outgoing}</td><td class="adm-num">{formatDuration(s.talk)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </>
+      )}
+    </div>
+
+    <aside class="adm-edit__rail">
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <h2>Підключення</h2>
+        {keys.source === 'env' ? (
+          <p class="adm-small" data-keep>Ключі Binotel задано на хостингу (змінні BINOTEL_KEY і BINOTEL_SECRET). Змінює їх розробник.</p>
+        ) : (
+          <>
+            <form method="post" class="adm-fields" autocomplete="off">
+              <div class="adm-field">
+                <label for="key">Ключ (key)</label>
+                <input class="adm-input" id="key" name="key" value={keys.key} maxlength="200" spellcheck="false" autocomplete="off" required />
+              </div>
+              <div class="adm-field">
+                <label for="secret">Секрет (secret)</label>
+                <input class="adm-input" id="secret" name="secret" type="password" maxlength="200" autocomplete="new-password" placeholder={keys.secret ? maskKey(keys.secret) : ''} required={!keys.secret} />
+                <span class="adm-hint">{keys.secret ? 'Секрет збережено й тут не показується. Залиште поле порожнім, якщо міняєте лише ключ.' : 'Ключ і секрет видає підтримка Binotel на запит власника кабінету.'}</span>
+              </div>
+              <button class="adm-btn adm-btn--wide" type="submit">Зберегти</button>
+            </form>
+            {!test && (
+              <form method="post">
+                <input type="hidden" name="_action" value="test" />
+                <button class="adm-btn adm-btn--quiet adm-btn--wide" type="submit">Увімкнути тестові ключі</button>
+              </form>
+            )}
+            {connected && (
+              <form method="post">
+                <input type="hidden" name="_action" value="clear" />
+                <button class="adm-link adm-link--danger" type="submit">Відключити Binotel</button>
+              </form>
+            )}
+            <p class="adm-saved" data-keep>Тестові ключі: ключ <b>{TEST_KEYS.key}</b>, секрет <b>{TEST_KEYS.secret}</b> — показують вигадані дзвінки.</p>
+          </>
+        )}
+      </section>
+
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div>
+          <h2>Віджети на сайті</h2>
+          <p class="adm-hint">Коди віджетів є в кабінеті Binotel, у налаштуваннях кожного віджета. Це не ключ і секрет — вони окремі.</p>
+        </div>
+        <form method="post" class="adm-fields" autocomplete="off">
+          <input type="hidden" name="_action" value="widgets" />
+          <div class="adm-field">
+            <label for="getcall">Зворотний дзвінок (GetCall)</label>
+            <input class="adm-input" id="getcall" name="getcall" value={widgets.getcall} maxlength="2000" spellcheck="false" />
+            <span class="adm-hint">Кнопка «Передзвонити вам?» у кутку кожної сторінки.</span>
+          </div>
+          <div class="adm-field">
+            <label for="calltracking">Підміна номерів (Call Tracking)</label>
+            <input class="adm-input" id="calltracking" name="calltracking" value={widgets.calltracking} maxlength="2000" spellcheck="false" />
+            <span class="adm-hint">Показує відвідувачам різні номери залежно від реклами, з якої вони прийшли. Потрібна окрема послуга Binotel.</span>
+          </div>
+          <button class="adm-btn adm-btn--wide" type="submit">Зберегти віджети</button>
+        </form>
+        <p class="adm-saved" data-keep>Порожнє поле — віджет вимкнено.</p>
+      </section>
+
+      {stats && stats.lines.length > 0 && (
+        <section class="adm-panel adm-panel--pad">
+          <h2>Лінії</h2>
+          <ul class="adm-history">
+            {stats.lines.map((l) => (
+              <li>
+                <b>{l.name}</b>
+                <small>{calls(l.answered + l.missed)}, пропущено {l.missed}</small>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {stats && <p class="adm-saved">Дані отримано {formatWhen(stats.loadedAt)}. Оновлюються раз на дві хвилини.</p>}
+    </aside>
+  </div>
+</AdminLayout>
