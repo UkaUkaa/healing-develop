@@ -5,6 +5,7 @@ import '@/styles/admin.css';
 import Icon from '@/components/ui/Icon.astro';
 import Logo from '@/components/ui/Logo.astro';
 import { ROLE_LABEL } from '@/server/admin';
+import { BUILD } from '@/server/platform';
 
 interface Props {
   title: string;
@@ -79,6 +80,7 @@ const GROUPS = ['', 'Вміст', 'Сайт'];
             </button>
           </form>
         </div>
+        {BUILD && <p class="adm-build">Збірка {BUILD}</p>}
       </div>
     </aside>
 
