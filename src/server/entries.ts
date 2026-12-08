@@ -5,6 +5,7 @@ import { normalizePath, putRedirect } from './redirects';
 import { RESERVED_SLUGS } from './pages';
 import { formatWhen, STATUS_LABEL } from './admin';
 import { diff, logAction, type AuditAction } from './audit';
+import { entryView, type Names } from './audit-view';
 import { entries, getDb, revisions, serviceDoctors, users, type EntryType, type Snapshot, type Status } from './db';
 
 export type Entry = typeof entries.$inferSelect;
@@ -51,15 +52,26 @@ export interface EntryChange {
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
-/** An entry as the journal compares it: states and dates as texts, linked entries by name. */
-async function forJournal(e: { slug: string; title: string; status: Status; publishAt: Date | null; expiresAt: Date | null; data: unknown }, links: number[]) {
-  const names = links.length
-    ? (await getDb().select({ title: entries.title }).from(entries).where(inArray(entries.id, links)).orderBy(asc(entries.title))).map((r) => r.title)
-    : [];
+/** An entry as the journal compares it: what its editor shows — states and dates as texts, linked entries by name. */
+async function forJournal(e: { type: EntryType; slug: string; title: string; status: Status; publishAt: Date | null; expiresAt: Date | null; data: unknown }, links: number[]) {
+  const all = await getDb().select({ id: entries.id, type: entries.type, slug: entries.slug, title: entries.title }).from(entries)
+    .where(inArray(entries.type, ['doctor', 'service']));
+  const names: Names = { service: new Map(), doctor: new Map() };
+  for (const r of all) names[r.type as 'doctor' | 'service'].set(r.slug, r.title);
+  let data = e.data as Record<string, unknown>;
+  if (e.type === 'news') {
+    // A news item with no rubric chosen is shown under one picked by its title — that is what the editor displays.
+    const { NEWS_CATEGORIES, newsCategoryOf } = await import('@/lib/content');
+    const id = data.categoryId;
+    data = { ...data, categoryId: (NEWS_CATEGORIES.find((c) => c.id === id) ?? newsCategoryOf(e.slug, e.title)).title };
+  }
+  const linked = all.filter((r) => links.includes(r.id)).map((r) => r.title).sort((a, b) => a.localeCompare(b, 'uk'));
   return {
     title: e.title, slug: e.slug, status: STATUS_LABEL[e.status],
     publishAt: e.publishAt ? formatWhen(e.publishAt) : '', expiresAt: e.expiresAt ? formatWhen(e.expiresAt) : '',
-    links: names, data: e.data,
+    // A doctor's services, a service's doctors.
+    [e.type === 'doctor' ? 'Послуги' : 'Лікарі']: linked,
+    data: entryView(e.type, data, names),
   };
 }
 
@@ -115,7 +127,7 @@ export async function saveEntry(entry: Entry, change: EntryChange, userId: numbe
   if (was && userId) {
     const created = note === CREATED;
     const action: AuditAction = created ? 'create' : note.startsWith(RESTORED) ? 'restore' : 'update';
-    const next = await forJournal({ slug, title: change.title, status: change.status, publishAt, expiresAt, data: change.data }, change.links);
+    const next = await forJournal({ type: entry.type, slug, title: change.title, status: change.status, publishAt, expiresAt, data: change.data }, change.links);
     // A new entry starts empty, so everything typed into it is listed.
     const changes = diff(created ? {} : was, next);
     await logAction({

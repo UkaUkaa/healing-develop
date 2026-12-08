@@ -1,7 +1,7 @@
 ---
 import AdminLayout from '@/components/admin/AdminLayout.astro';
 import Icon from '@/components/ui/Icon.astro';
-import { ACTION_LABEL, listActions, SECTION_LABEL, SECTION_NOUN, type AuditAction, type AuditSection } from '@/server/audit';
+import { ACTION_LABEL, listActions, SECTION_LABEL, SECTION_NOUN, wordDiff, type AuditAction, type AuditSection } from '@/server/audit';
 import { listUsers } from '@/server/users';
 import { formatWhen, kyivInputToDate, pluralUk, TYPE_PATH } from '@/server/admin';
 import type { EntryType } from '@/server/db';
@@ -109,13 +109,17 @@ const tone = (action: string) => (action === 'delete' || action === 'login-faile
                       <table class="adm-log__table">
                         <thead><tr><th>Що</th><th>Було</th><th>Стало</th></tr></thead>
                         <tbody>
-                          {r.changes.map((c) => (
-                            <tr>
-                              <th scope="row">{c.field}</th>
-                              <td class:list={{ 'adm-log__none': !c.before }}>{c.before || '—'}</td>
-                              <td class:list={{ 'adm-log__none': !c.after }}>{c.after || '—'}</td>
-                            </tr>
-                          ))}
+                          {r.changes.map((c) => {
+                            // Only the words that differ are marked; the rest is there to find the place.
+                            const d = wordDiff(c.before, c.after);
+                            return (
+                              <tr>
+                                <th scope="row">{c.field}</th>
+                                <td class:list={{ 'adm-log__none': !c.before }}>{c.before ? d.before.map((p) => (p.changed ? <del>{p.text}</del> : p.text)) : '—'}</td>
+                                <td class:list={{ 'adm-log__none': !c.after }}>{c.after ? d.after.map((p) => (p.changed ? <ins>{p.text}</ins> : p.text)) : '—'}</td>
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>

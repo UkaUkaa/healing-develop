@@ -524,6 +524,9 @@ details[open] > summary.adm-log__head time::after { rotate: 225deg; margin-botto
 .adm-log__table thead th { border-top: 0; font-weight: 500; color: var(--text-muted); font-size: var(--fs-xs); }
 .adm-log__table tbody th { width: 28%; font-weight: 600; color: var(--ink); }
 .adm-log__none { color: var(--text-muted); }
+.adm-log__table del, .adm-log__table ins { text-decoration: none; border-radius: 3px; padding: 0.05em 0.15em; margin: 0 -0.05em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.adm-log__table del { background: #fbe3df; color: #8f2318; text-decoration: line-through; text-decoration-color: rgba(143, 35, 24, 0.45); }
+.adm-log__table ins { background: #dcf1d8; color: #1f5a1c; }
 .adm-log-pager { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--s-3); margin-top: var(--s-4); }
 .adm-log-pager > :last-child { justify-self: end; }
 .adm-log-pager > :first-child { justify-self: start; }

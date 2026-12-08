@@ -9,6 +9,7 @@ import { eq } from 'drizzle-orm';
 import { getDb, settings } from './db';
 import { invalidateContent } from './store';
 import { diff, logAction } from './audit';
+import { settingsView } from './audit-view';
 import { LOCATIONS, PHONES, SITE, type Location, type Phone } from '@/data/site';
 import { ANALYTICS } from '@/data/analytics';
 
@@ -104,6 +105,6 @@ export async function saveSiteSettings(value: SiteSettings, userId: number) {
   await getDb().insert(settings).values({ key: 'site', value: json, updatedAt: now, updatedBy: userId })
     .onDuplicateKeyUpdate({ set: { value: json, updatedAt: now, updatedBy: userId } });
   invalidateContent();
-  const changes = diff(was, value);
+  const changes = diff(settingsView(was), settingsView(value));
   await logAction({ userId, action: 'update', section: 'settings', note: changes.length ? '' : 'Збережено без змін', changes });
 }
