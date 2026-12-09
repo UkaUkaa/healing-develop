@@ -117,6 +117,12 @@
   background: var(--white); border: 1px solid var(--line-strong); border-radius: var(--r-md);
   transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
 }
+/* The browser's own arrow sits flush against the edge — draw one with room around it, as on the public site. */
+.adm-select {
+  appearance: none; padding-right: 2.6rem; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%231a4a3f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 0.95rem center;
+}
 .adm-textarea { min-height: 8rem; resize: vertical; line-height: 1.55; }
 .adm-input:focus, .adm-select:focus, .adm-textarea:focus { outline: none; border-color: var(--pine-500); box-shadow: 0 0 0 3px rgba(93, 187, 91, 0.28); }
 .adm-input[readonly] { background: var(--sage-50); color: var(--text-muted); }
