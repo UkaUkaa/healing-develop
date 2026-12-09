@@ -683,3 +683,24 @@ details[open] > summary.adm-log__head time::after { rotate: 225deg; margin-botto
   .adm-log__table { min-width: 30rem; }
   .adm-log-filter .adm-select, .adm-log-filter__date, .adm-log-filter__date .adm-input { flex: 1 1 100%; width: 100%; }
 }
+
+/* ——— Saving: a spinning ring in the middle of the screen until the next page arrives ——— */
+.adm-saving { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: rgba(245, 242, 235, 0.55); cursor: progress; animation: adm-saving-in 0.15s ease-out; }
+.adm-saving[hidden] { display: none; }
+.adm-saving__ring {
+  width: 4rem; height: 4rem; border-radius: 50%;
+  border: 0.4rem solid var(--sage-200); border-top-color: var(--pine);
+  background: var(--paper); box-shadow: 0 0 0 0.75rem var(--paper), 0 10px 30px 0.75rem rgba(17, 41, 27, 0.18);
+  animation: adm-saving-spin 0.8s linear infinite;
+}
+.adm-saving > * { grid-area: 1 / 1; }
+.adm-saving__check { width: 2.4rem; height: 2.4rem; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0; z-index: 1; }
+/* Saved: the ring stops, fills with green and the check mark is drawn. */
+.adm-saving.is-done { animation: none; cursor: default; transition: opacity 0.25s; }
+.adm-saving.is-out { opacity: 0; }
+.adm-saving.is-done .adm-saving__ring { animation: adm-saving-pop 0.3s ease-out; border-color: var(--pine); background: var(--pine); }
+.adm-saving.is-done .adm-saving__check { opacity: 1; stroke-dasharray: 20; stroke-dashoffset: 20; animation: adm-saving-draw 0.3s 0.1s ease-out forwards; }
+@keyframes adm-saving-spin { to { rotate: 360deg; } }
+@keyframes adm-saving-pop { 50% { scale: 1.12; } }
+@keyframes adm-saving-draw { to { stroke-dashoffset: 0; } }
+@keyframes adm-saving-in { from { opacity: 0; } }
