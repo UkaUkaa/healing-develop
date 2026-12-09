@@ -177,6 +177,43 @@ a.adm-tile:hover { border-color: var(--pine-500); }
 .adm-tile span { color: var(--text-muted); }
 .adm-tile small { color: var(--text-subtle); font-size: var(--fs-xs); }
 
+.adm-dash { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: var(--s-5); align-items: start; }
+.adm-dash .adm-h2 { margin-bottom: var(--s-3); }
+
+/* Publication calendar: one row per day that has something scheduled. */
+.adm-cal { list-style: none; margin: 0; padding: 0; }
+.adm-cal__day { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr); gap: var(--s-3); padding: var(--s-3) var(--s-4); }
+.adm-cal__day + .adm-cal__day { border-top: 1px solid var(--line); }
+.adm-cal__date { display: grid; align-content: center; justify-items: center; height: 3.25rem; border-radius: var(--r-md); background: var(--sage-100); color: var(--pine-600); }
+.adm-cal__date b { font-size: 1.25rem; font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.adm-cal__date span { font-size: var(--fs-xs); }
+.adm-cal__events { display: grid; gap: 0.15rem; min-width: 0; }
+.adm-cal__label { font-size: var(--fs-xs); color: var(--text-subtle); text-transform: uppercase; letter-spacing: 0.04em; padding-inline: var(--s-2); }
+.adm-cal__event { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--s-3); padding: 0.4rem var(--s-2); border-radius: var(--r-md); text-decoration: none; }
+.adm-cal__event:hover { background: var(--sage-50); }
+.adm-cal__mark { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; }
+.adm-cal__mark--start { background: var(--sage-200); color: var(--pine); }
+.adm-cal__mark--end { background: #fbf1dc; color: #6f4a0c; }
+
+/* Completeness: what is still not filled in, by kind. */
+.adm-gaps details > summary { list-style: none; cursor: pointer; }
+.adm-gaps details > summary::-webkit-details-marker { display: none; }
+.adm-gap { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--s-3); padding: 0.7rem var(--s-4); }
+.adm-gap--ok { grid-template-columns: auto minmax(0, 1fr) auto; color: var(--text-muted); }
+summary.adm-gap:hover { background: var(--sage-50); }
+.adm-gaps > li:first-child summary.adm-gap { border-radius: var(--r-lg) var(--r-lg) 0 0; }
+.adm-gaps > li:last-child details:not([open]) summary.adm-gap { border-radius: 0 0 var(--r-lg) var(--r-lg); }
+.adm-gap > svg { color: var(--text-subtle); transition: rotate 0.15s; }
+details[open] > .adm-gap > svg { rotate: 180deg; }
+.adm-gap__mark { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: #fbf1dc; color: #6f4a0c; }
+.adm-gap--ok .adm-gap__mark { background: var(--sage-100); color: var(--pine-600); }
+.adm-gap__label { font-weight: 600; color: var(--ink); }
+.adm-gap--ok .adm-gap__label { font-weight: 400; color: inherit; }
+.adm-gap__count { font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.adm-gap__count small { font-weight: 400; color: var(--text-subtle); font-size: var(--fs-xs); }
+.adm-gap__items { list-style: none; margin: 0; padding: 0 var(--s-4) var(--s-3) calc(var(--s-4) + 1.75rem + var(--s-3)); display: grid; gap: 0.1rem; }
+.adm-gap__items a { display: block; padding: 0.3rem 0; }
+
 /* ——— Editor: form + side rail ——— */
 .adm-edit { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: var(--s-5); align-items: start; }
 .adm-edit__rail { display: grid; gap: var(--s-4); position: sticky; top: var(--s-5); }
