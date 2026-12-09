@@ -1,11 +1,12 @@
 /**
  * Doctor catalogue metadata (grouping for filters). Biographies live in src/content/doctors/<slug>.json.
  */
-export type DoctorGroupId =
-  | 'orthopedics' | 'neurosurgery' | 'vascular' | 'neurology' | 'imaging' | 'anesthesia'
-  | 'internal' | 'mental' | 'rehab' | 'kids' | 'other';
+/** Built-in ids are fixed; groups added in the admin panel get an id made from their title. */
+export type DoctorGroupId = string;
+export interface DoctorGroup { id: DoctorGroupId; title: string }
 
-export const DOCTOR_GROUPS: { id: DoctorGroupId; title: string }[] = [
+/** What the code ships with — used until an administrator saves a list of their own. */
+export const DEFAULT_DOCTOR_GROUPS: readonly Readonly<DoctorGroup>[] = [
   { id: 'orthopedics', title: 'Ортопедія і травматологія' },
   { id: 'neurosurgery', title: 'Нейрохірургія' },
   { id: 'vascular', title: 'Серце та судини' },
@@ -18,6 +19,14 @@ export const DOCTOR_GROUPS: { id: DoctorGroupId; title: string }[] = [
   { id: 'anesthesia', title: 'Анестезіологія' },
   { id: 'other', title: 'Інші спеціалісти' },
 ];
+
+/**
+ * The list the site reads ("напрями" in the doctor filter). An administrator can rename, reorder, add and
+ * remove groups (src/server/doctor-groups.ts) — the saved list replaces the contents of this array in place.
+ */
+export const DOCTOR_GROUPS: DoctorGroup[] = DEFAULT_DOCTOR_GROUPS.map((g) => ({ ...g }));
+/** A doctor always has a group: an id that no longer exists falls back to the last one ("Інші спеціалісти" by default). */
+export const doctorGroupId = (id: string | undefined): DoctorGroupId => (DOCTOR_GROUPS.some((g) => g.id === id) ? id! : DOCTOR_GROUPS.at(-1)!.id);
 
 /** slug → group. Child specialists are grouped under "kids" (confirmed by their specialty on the source). */
 export const DOCTOR_GROUP: Record<string, DoctorGroupId> = {

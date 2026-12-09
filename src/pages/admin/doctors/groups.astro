@@ -1,0 +1,111 @@
+---
+/**
+ * Doctor groups ("напрями" of the doctor filter): the same editable list as service categories —
+ * reordered by dragging, renamed in place, everything applied by one "Зберегти".
+ */
+import AdminLayout from '@/components/admin/AdminLayout.astro';
+import CategoryRow from '@/components/admin/CategoryRow.astro';
+import Icon from '@/components/ui/Icon.astro';
+import { pluralUk, str } from '@/server/admin';
+import { countDoctorsByGroup, MAX_DOCTOR_GROUPS, moveDoctors, newDoctorGroupId, readDoctorGroups, saveDoctorGroups } from '@/server/doctor-groups';
+import type { DoctorGroup } from '@/data/doctors';
+
+export const prerender = false;
+
+interface Row { key: string; title: string; count: number; isNew: boolean; open: boolean; deleted: boolean; moveTo: string }
+
+const user = Astro.locals.user!;
+const here = '/admin/doctors/groups/';
+const saved: DoctorGroup[] = await readDoctorGroups();
+const counts = await countDoctorsByGroup(saved);
+let rows: Row[] = saved.map((g) => ({ key: g.id, title: g.title, count: counts[g.id] ?? 0, isNew: false, open: false, deleted: false, moveTo: '' }));
+let error = '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  // The order of the lines on the page; anything the page did not send keeps its place at the end.
+  const sent = str(form, 'order', 2000).split(',').filter((k) => /^[a-z0-9-]+$/.test(k));
+  const keys = [...new Set([...sent.filter((k) => saved.some((g) => g.id === k) || /^new\d+$/.test(k)), ...saved.map((g) => g.id)])];
+  rows = keys.map((key) => ({
+    key,
+    title: str(form, `title_${key}`, 60),
+    count: counts[key] ?? 0,
+    isNew: !saved.some((g) => g.id === key),
+    open: false,
+    deleted: form.get(`delete_${key}`) === '1',
+    moveTo: str(form, `moveto_${key}`, 40),
+  }));
+  // A new line that was removed before saving never existed.
+  rows = rows.filter((r) => !(r.isNew && r.deleted));
+
+  const kept = rows.filter((r) => !r.deleted);
+  const fail = (row: Row, text: string) => { row.open = true; error ||= text; };
+
+  const unnamed = kept.find((r) => !r.title);
+  if (unnamed) fail(unnamed, 'У напряму має бути назва. Заповніть поле «Назва».');
+  const twin = kept.find((r, i) => r.title && kept.findIndex((o) => o.title.toLowerCase() === r.title.toLowerCase()) !== i);
+  if (twin) fail(twin, `Напрям «${twin.title}» є у списку двічі.`);
+  if (!kept.length) error ||= 'Має лишитися хоча б один напрям — без нього лікарів ніде показати.';
+  if (kept.length > MAX_DOCTOR_GROUPS) error ||= `Напрямів може бути не більше ${MAX_DOCTOR_GROUPS}.`;
+  for (const r of rows.filter((x) => x.deleted && x.count > 0)) {
+    if (!kept.some((k) => k.key === r.moveTo && !k.isNew)) {
+      fail(r, `У напрямі «${r.title || r.key}» ${r.count} ${pluralUk(r.count, ['лікар', 'лікарі', 'лікарів'])}. Оберіть, куди їх перенести, — напрям, який лишається.`);
+    }
+  }
+
+  if (!error) {
+    const taken = saved.map((g) => g.id);
+    const list: DoctorGroup[] = kept.map((r) => {
+      const id = r.isNew ? newDoctorGroupId(r.title, taken) : r.key;
+      if (r.isNew) taken.push(id);
+      return { id, title: r.title };
+    });
+    for (const r of rows.filter((x) => x.deleted && x.count > 0)) {
+      await moveDoctors(r.key, r.moveTo, saved, kept.find((k) => k.key === r.moveTo)!.title, user.id);
+    }
+    await saveDoctorGroups(list, user.id);
+    return Astro.redirect(`${here}?saved`);
+  }
+}
+
+const targets = (key: string) => rows.filter((r) => r.key !== key && !r.isNew).map((r) => ({ id: r.key, title: r.title || r.key }));
+const notice = Astro.url.searchParams.has('saved') ? 'Зміни збережено. На сайті вже нова версія.' : undefined;
+---
+<AdminLayout title="Напрями лікарів" section="doctors" back={{ href: '/admin/doctors/', label: 'Лікарі' }} notice={error ? undefined : notice} error={error || undefined}>
+  <p slot="lead">Групи, за якими лікарів фільтрують на сторінці «Лікарі».</p>
+
+  <div class="adm-edit">
+    <form method="post" id="groups" class="adm-fields" data-max={MAX_DOCTOR_GROUPS} data-max-text={`Напрямів може бути не більше ${MAX_DOCTOR_GROUPS}.`} data-move-text="Оберіть, куди перенести лікарів">
+      <input type="hidden" name="order" value={rows.map((r) => r.key).join(',')} />
+      <div class="adm-panel">
+        <ul class="adm-list adm-catlist" data-list>
+          {rows.map((r) => <CategoryRow kind="group" {...r} targets={targets(r.key)} />)}
+        </ul>
+      </div>
+      <div><button type="button" class="adm-btn adm-btn--quiet" data-add><Icon name="plus" size={18} /> Додати напрям</button></div>
+    </form>
+
+    <aside class="adm-edit__rail">
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div class="adm-savebar">
+          <button class="adm-btn adm-btn--wide" type="submit" form="groups">Зберегти</button>
+          <a class="adm-btn adm-btn--quiet adm-btn--wide" href="/doctors/" target="_blank" rel="noopener">Лікарі на сайті</a>
+        </div>
+        <p class="adm-note adm-note--warn" data-dirty hidden>Є незбережені зміни.</p>
+        <ul class="adm-catlist__tips adm-small adm-muted">
+          <li>Порядок: перетягніть рядок за <span aria-hidden="true">⠿</span> або натискайте стрілки. У такому ж порядку стоять кнопки-фільтри на сайті.</li>
+          <li>Натисніть рядок, щоб змінити назву.</li>
+          <li>Напрям без лікарів на сайті не показується — оберіть його в полі «Напрям» у профілі лікаря.</li>
+          <li>Лікар без напряму потрапляє в останній у списку.</li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+
+  <template id="cat-new"><CategoryRow kind="group" key="__KEY__" isNew open /></template>
+</AdminLayout>
+
+<script>
+  import { initEditableList } from '@/scripts/admin/editable-list';
+  initEditableList(document.querySelector<HTMLFormElement>('#groups')!);
+</script>

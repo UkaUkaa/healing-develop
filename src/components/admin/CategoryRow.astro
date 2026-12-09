@@ -1,19 +1,22 @@
 ---
 /**
- * One service category on the categories page: a compact line that opens into its fields.
+ * One line of an editable list — a service category or a doctor group: compact, opens into its fields.
+ * The behaviour is in src/scripts/admin/editable-list.ts.
  * Also rendered once into a <template> with key "__KEY__" — the page clones it for "Додати категорію".
  */
 import Icon from '@/components/ui/Icon.astro';
 import { pluralUk } from '@/server/admin';
 
 interface Props {
-  /** Category id, or "new1", "new2"… for one that is not saved yet. */
+  /** A doctor group has a name only; a service category also has a short name, a description and the menu flag. */
+  kind?: 'category' | 'group';
+  /** Id, or "new1", "new2"… for a line that is not saved yet. */
   key: string;
   title?: string;
   short?: string;
   description?: string;
   menu?: boolean;
-  /** Services in the category (published or not). */
+  /** Services in the category or doctors in the group (published or not). */
   count?: number;
   isNew?: boolean;
   open?: boolean;
@@ -23,8 +26,12 @@ interface Props {
   moveTo?: string;
   targets?: { id: string; title: string }[];
 }
-const { key, title = '', short = '', description = '', menu = true, count = 0, isNew = false, open = false, deleted = false, moveTo = '', targets = [] } = Astro.props;
-const services = count > 0 ? `${count} ${pluralUk(count, ['послуга', 'послуги', 'послуг'])}` : isNew ? 'нова' : 'послуг немає';
+const { kind = 'category', key, title = '', short = '', description = '', menu = true, count = 0, isNew = false, open = false, deleted = false, moveTo = '', targets = [] } = Astro.props;
+const group = kind === 'group';
+const forms: [string, string, string] = group ? ['лікар', 'лікарі', 'лікарів'] : ['послуга', 'послуги', 'послуг'];
+const services = count > 0 ? `${count} ${pluralUk(count, forms)}` : isNew ? (group ? 'новий' : 'нова') : `${forms[2]} немає`;
+// "куди перенести 3 послуги / 5 лікарів" — the accusative differs for people.
+const moved = group ? `${count} ${pluralUk(count, ['лікаря', 'лікарів', 'лікарів'])}` : `${count} ${pluralUk(count, ['послугу', 'послуги', 'послуг'])}`;
 ---
 <li class:list={['adm-catrow', deleted && 'is-deleted']} data-cat={key} data-new={isNew ? '' : undefined}>
   <input type="hidden" name={`delete_${key}`} value={deleted ? '1' : ''} data-delete />
@@ -36,10 +43,10 @@ const services = count > 0 ? `${count} ${pluralUk(count, ['послуга', 'п�
         <button type="button" class="adm-icon" data-move="1" aria-label="Опустити нижче" title="Нижче">↓</button>
       </span>
       <span class="adm-catrow__name">
-        <b data-title>{title || 'Нова категорія'}</b>
+        <b data-title>{title || (group ? 'Новий напрям' : 'Нова категорія')}</b>
         <small>
           <span>{services}</span>
-          <span data-menu-off hidden={menu}> · лише в каталозі</span>
+          {!group && <span data-menu-off hidden={menu}> · лише в каталозі</span>}
           <span class="adm-catrow__gone"> · буде видалено після збереження</span>
         </small>
       </span>
@@ -52,35 +59,41 @@ const services = count > 0 ? `${count} ${pluralUk(count, ['послуга', 'п�
         <div class="adm-field">
           <label for={`title_${key}`}>Назва</label>
           <input class="adm-input" id={`title_${key}`} name={`title_${key}`} value={title} maxlength="60" data-title-input />
-          <span class="adm-hint" data-keep>У меню, каталозі та на головній.</span>
+          <span class="adm-hint" data-keep>{group ? 'На кнопках-фільтрах сторінки «Лікарі» та у профілі лікаря.' : 'У меню, каталозі та на головній.'}</span>
         </div>
+        {!group && (
+          <div class="adm-field">
+            <label for={`short_${key}`}>Коротка назва</label>
+            <input class="adm-input" id={`short_${key}`} name={`short_${key}`} value={short} maxlength="24" placeholder="як назва" />
+            <span class="adm-hint" data-keep>На кнопках-фільтрах у каталозі.</span>
+          </div>
+        )}
+      </div>
+      {!group && (
         <div class="adm-field">
-          <label for={`short_${key}`}>Коротка назва</label>
-          <input class="adm-input" id={`short_${key}`} name={`short_${key}`} value={short} maxlength="24" placeholder="як назва" />
-          <span class="adm-hint" data-keep>На кнопках-фільтрах у каталозі.</span>
+          <label for={`description_${key}`}>Опис</label>
+          <textarea class="adm-textarea" id={`description_${key}`} name={`description_${key}`} maxlength="300" style="min-height:4.5rem">{description}</textarea>
+          <span class="adm-hint" data-keep>Одне-два речення під заголовком у каталозі та на головній.</span>
         </div>
-      </div>
-      <div class="adm-field">
-        <label for={`description_${key}`}>Опис</label>
-        <textarea class="adm-textarea" id={`description_${key}`} name={`description_${key}`} maxlength="300" style="min-height:4.5rem">{description}</textarea>
-        <span class="adm-hint" data-keep>Одне-два речення під заголовком у каталозі та на головній.</span>
-      </div>
-      <label class="adm-check">
-        <input type="checkbox" name={`menu_${key}`} checked={menu} data-menu-input />
-        <span>Окрема колонка в меню, рядок на головній і колонка внизу сайту</span>
-      </label>
+      )}
+      {!group && (
+        <label class="adm-check">
+          <input type="checkbox" name={`menu_${key}`} checked={menu} data-menu-input />
+          <span>Окрема колонка в меню, рядок на головній і колонка внизу сайту</span>
+        </label>
+      )}
 
       <div class="adm-catrow__remove">
         {count > 0 && (
           <div class="adm-field">
-            <label for={`moveto_${key}`}>Якщо видаляти — куди перенести {services}</label>
+            <label for={`moveto_${key}`}>Якщо видаляти — куди перенести {moved}</label>
             <select class="adm-select" id={`moveto_${key}`} name={`moveto_${key}`}>
-              <option value="">Оберіть категорію</option>
+              <option value="">{group ? 'Оберіть напрям' : 'Оберіть категорію'}</option>
               {targets.map((t) => <option value={t.id} selected={t.id === moveTo}>{t.title}</option>)}
             </select>
           </div>
         )}
-        <button type="button" class="adm-link adm-link--danger" data-remove>{isNew ? 'Прибрати' : 'Видалити категорію'}</button>
+        <button type="button" class="adm-link adm-link--danger" data-remove>{isNew ? 'Прибрати' : group ? 'Видалити напрям' : 'Видалити категорію'}</button>
       </div>
     </div>
   </details>

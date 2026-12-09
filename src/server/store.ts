@@ -16,9 +16,10 @@ import { mergeHome, type HomeContent } from '@/data/home';
 import { mergeAbout, type AboutContent } from '@/data/about';
 import type { PageHead } from '@/data/heads';
 import { CATEGORIES, SERVICES, SERVICE_ALIASES, type ServiceMeta } from '@/data/services';
-import { DOCTOR_GROUPS, type DoctorGroupId } from '@/data/doctors';
+import { doctorGroupId } from '@/data/doctors';
 import { applySite, mergeSite, type SiteSettings } from './site-settings';
 import { applyCategories } from './categories';
+import { applyDoctorGroups } from './doctor-groups';
 import { BINOTEL } from '@/data/analytics';
 
 const MAX_AGE_MS = 30_000;
@@ -80,6 +81,7 @@ async function load() {
   const setting = (key: string) => saved.find((r) => r.key === key)?.value;
   applySite(mergeSite(setting('site') as Partial<SiteSettings> | undefined));
   applyCategories(setting('categories'));
+  applyDoctorGroups(setting('doctor-groups'));
   Object.assign(BINOTEL, { getcall: '', calltracking: '', ...setting('binotel-widgets') });
   redirectMap = new Map(moved.map((r) => [r.from, r.to]));
 
@@ -132,7 +134,7 @@ async function load() {
       const { group, ...data } = r.data as { group?: string };
       return {
         slug: r.slug,
-        group: (DOCTOR_GROUPS.some((g) => g.id === group) ? group : 'other') as DoctorGroupId,
+        group: doctorGroupId(group),
         data: { ...data, name: r.title } as DoctorContent,
       };
     }),
