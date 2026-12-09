@@ -5,15 +5,18 @@ import Icon from '@/components/ui/Icon.astro';
 import { listEntries } from '@/server/entries';
 import { pluralUk, STATUS_LABEL } from '@/server/admin';
 import { getImage } from '@/lib/content';
-import { DOCTOR_GROUPS } from '@/data/doctors';
+import { doctorGroupId } from '@/data/doctors';
+import { readDoctorGroups } from '@/server/doctor-groups';
 
 export const prerender = false;
 
+const DOCTOR_GROUPS = await readDoctorGroups();
 const doctors = (await listEntries('doctor')).sort((a, b) => a.title.localeCompare(b.title, 'uk'));
 const hidden = doctors.filter((d) => d.status !== 'published').length;
 const initials = (name: string) => name.split(' ').slice(0, 2).map((p) => p[0]).join('');
 ---
 <AdminLayout title="Лікарі" section="doctors" notice={Astro.url.searchParams.has('deleted') ? 'Профіль лікаря видалено.' : undefined}>
+  <a slot="actions" class="adm-btn adm-btn--quiet" href="/admin/doctors/groups/">Напрями</a>
   <a slot="actions" class="adm-btn" href="/admin/doctors/new/"><Icon name="plus" size={18} /> Додати лікаря</a>
   <p slot="lead">
     {doctors.length} {pluralUk(doctors.length, ['профіль', 'профілі', 'профілів'])}{hidden > 0 && `, з них ${hidden} не на сайті`}
@@ -40,7 +43,7 @@ const initials = (name: string) => name.split(' ').slice(0, 2).map((p) => p[0]).
         const data = d.data as { specialty?: string; photo?: string | null; group?: string };
         const photo = getImage('doctors', data.photo);
         return (
-          <li data-text={`${d.title} ${data.specialty ?? ''}`.toLowerCase()} data-group={data.group} data-status={d.status}>
+          <li data-text={`${d.title} ${data.specialty ?? ''}`.toLowerCase()} data-group={doctorGroupId(data.group)} data-status={d.status}>
             <a class="adm-item" href={`/admin/doctors/${d.id}/`}>
               {photo
                 ? <Image class="adm-avatar" src={photo} alt="" width={88} height={88} loading="lazy" />

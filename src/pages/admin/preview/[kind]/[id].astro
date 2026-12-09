@@ -10,7 +10,7 @@ import { fromFlat, readFlat } from '@/server/body';
 import type { Block, Section } from '@/lib/content';
 import { ensureContent, toPromo } from '@/server/store';
 import { toDoctor, toNewsItem, toService, type DoctorContent, type NewsContent, type PageContent, type SeoData, type ServiceContent } from '@/lib/content';
-import { DOCTOR_GROUPS, type DoctorGroupId } from '@/data/doctors';
+import { doctorGroupId } from '@/data/doctors';
 import type { ServiceMeta } from '@/data/services';
 
 export const prerender = false;
@@ -45,7 +45,7 @@ if (kind === 'doctors' || kind === 'services') {
   const seo = (item.data as { seo?: SeoData }).seo ?? {};
   if (type === 'doctor') {
     const { group, ...data } = withDraft(item.data as { group?: string; intro?: Block[]; sections?: Section[] });
-    const g = (DOCTOR_GROUPS.some((x) => x.id === group) ? group : 'other') as DoctorGroupId;
+    const g = doctorGroupId(group);
     Astro.locals.preview = { seo, doctor: toDoctor(item.slug, g, { ...data, name: item.title } as DoctorContent, others) };
   } else {
     const { content, order: _order, ...meta } = item.data as { content?: ServiceContent; order?: number };

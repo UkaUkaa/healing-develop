@@ -14,7 +14,8 @@ import { getImage, prettySpecialty, type SeoData } from '@/lib/content';
 import { readSlug, withSeo } from '@/server/seo';
 import { fromFlat, readFaq, readFlat, toFlat } from '@/server/body';
 import type { Block, FaqItem, Section } from '@/lib/content';
-import { DOCTOR_GROUPS } from '@/data/doctors';
+import { doctorGroupId } from '@/data/doctors';
+import { readDoctorGroups } from '@/server/doctor-groups';
 import { LOCATIONS } from '@/data/site';
 import { readCategories } from '@/server/categories';
 import { categoryById } from '@/data/services';
@@ -45,7 +46,7 @@ const isNew = Astro.params.id === 'new';
 let entry = isNew ? undefined : await getEntry('doctor', Number(Astro.params.id));
 if (!isNew && !entry) return Astro.redirect(list);
 
-const CATEGORIES = await readCategories();
+const [CATEGORIES, DOCTOR_GROUPS] = await Promise.all([readCategories(), readDoctorGroups()]);
 let error = '';
 let data = (entry?.data ?? {}) as DoctorData;
 let title = entry?.title ?? '';
@@ -95,7 +96,7 @@ if (Astro.request.method === 'POST') {
     faq: faq ?? data.faq ?? [],
     ...(photo.ok ? { photo: photo.file } : {}),
     specialty,
-    group: DOCTOR_GROUPS.some((g) => g.id === group) ? group : 'other',
+    group: doctorGroupId(group),
     summary: str(form, 'summary', 1200),
     seoDescription: str(form, 'seoDescription', 300),
     experience,
@@ -152,7 +153,7 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
           <div class="adm-field">
             <label for="group">Напрям</label>
             <select class="adm-select" id="group" name="group">
-              {DOCTOR_GROUPS.map((g) => <option value={g.id} selected={g.id === (data.group ?? 'other')}>{g.title}</option>)}
+              {DOCTOR_GROUPS.map((g) => <option value={g.id} selected={g.id === doctorGroupId(data.group)}>{g.title}</option>)}
             </select>
             <span class="adm-hint">За напрямом лікаря знаходять у фільтрі на сторінці «Лікарі».</span>
           </div>
