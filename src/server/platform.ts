@@ -8,5 +8,5 @@ declare const __NETLIFY__: boolean;
 export const ON_NETLIFY: boolean = typeof __NETLIFY__ !== 'undefined' ? __NETLIFY__ : false;
 
 declare const __BUILD__: string;
-/** Build number for the admin panel ("1.01", "1.02", …), counted in astro.config.mjs. Empty when unknown. */
+/** Build number for the admin panel ("1.05.0912": build 1.05, last commit on 9 December), counted in astro.config.mjs. Empty when unknown. */
 export const BUILD: string = typeof __BUILD__ !== 'undefined' ? __BUILD__ : '';
