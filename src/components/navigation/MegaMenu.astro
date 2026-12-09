@@ -1,15 +1,15 @@
 ---
 import Icon from '@/components/ui/Icon.astro';
-import { CATEGORIES, servicesIn, serviceUrl } from '@/data/services';
+import { liveCategories, servicesIn, serviceUrl } from '@/data/services';
 
-const columns = CATEGORIES.filter((c) => c.id !== 'support');
+const columns = liveCategories().filter((c) => c.menu);
 ---
 <div id="mega-menu" class="mega" data-mega-panel hidden>
   <div class="container mega__inner">
-    <div class="mega__cols">
+    <div class="mega__cols" style={`--mega-cols:${Math.min(Math.max(columns.length, 1), 5)}`}>
       {columns.map((cat, i) => (
         <section class="mega__col" aria-labelledby={`mega-${cat.id}`}>
-          <p class="mega__index tabular">0{i + 1}</p>
+          <p class="mega__index tabular">{String(i + 1).padStart(2, '0')}</p>
           <h2 class="mega__title" id={`mega-${cat.id}`}>
             <a href={`/services/#${cat.id}`}>{cat.title}</a>
           </h2>
@@ -59,7 +59,7 @@ const columns = CATEGORIES.filter((c) => c.id !== 'support');
     gap: var(--s-7);
     padding-block: var(--s-6) var(--s-7);
   }
-  .mega__cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-6); }
+  .mega__cols { display: grid; grid-template-columns: repeat(var(--mega-cols, 4), minmax(0, 1fr)); gap: var(--s-6); }
   .mega__index { font-size: var(--fs-xs); color: var(--text-subtle); margin-bottom: var(--s-2); }
   .mega__title {
     font-family: var(--font-sans);

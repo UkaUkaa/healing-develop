@@ -2,7 +2,7 @@
 import Logo from '@/components/ui/Logo.astro';
 import Icon from '@/components/ui/Icon.astro';
 import BookButton from '@/components/ui/BookButton.astro';
-import { CATEGORIES, servicesIn, serviceUrl } from '@/data/services';
+import { liveCategories, servicesIn, serviceUrl } from '@/data/services';
 import { MAIN_NAV } from '@/data/navigation';
 import { PHONES, LOCATIONS } from '@/data/site';
 
@@ -19,7 +19,7 @@ const others = MAIN_NAV.filter((n) => !n.mega);
   <nav class="mm__body" aria-label="Мобільна навігація">
     <p class="mm__label">Послуги</p>
     <ul role="list" class="mm__cats">
-      {CATEGORIES.map((cat) => (
+      {liveCategories().map((cat) => (
         <li>
           <details class="mm__cat">
             <summary>

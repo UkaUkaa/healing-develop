@@ -9,7 +9,7 @@ import Icon from '@/components/ui/Icon.astro';
 import { createEntry, deleteEntry, getEntry, getLinks, listEntries, listRevisions, restoreFromForm, saveEntry } from '@/server/entries';
 import { ints, str } from '@/server/admin';
 import { STATUSES, type Status } from '@/server/db';
-import { CATEGORIES } from '@/data/services';
+import { readCategories } from '@/server/categories';
 import { LOCATIONS } from '@/data/site';
 import { getImage, type PriceGroup } from '@/lib/content';
 import { readImageField } from '@/server/uploads';
@@ -66,6 +66,7 @@ const isNew = Astro.params.id === 'new';
 let entry = isNew ? undefined : await getEntry('service', Number(Astro.params.id));
 if (!isNew && !entry) return Astro.redirect(list);
 
+const CATEGORIES = await readCategories();
 let error = '';
 // A new service gets what every service page needs, and goes to the end of its section.
 let data = (entry?.data ?? { category: CATEGORIES[0].id, layout: 'consultation', related: [], keywords: [], locations: [] }) as ServiceData;

@@ -1,0 +1,156 @@
+---
+/** Service categories: names, descriptions, order, new ones, removal. One form — any button also keeps what was typed. */
+import AdminLayout from '@/components/admin/AdminLayout.astro';
+import Icon from '@/components/ui/Icon.astro';
+import { pluralUk, str } from '@/server/admin';
+import { countServicesByCategory, MAX_CATEGORIES, newCategoryId, readCategories, saveCategories } from '@/server/categories';
+import type { Category } from '@/data/services';
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+const here = '/admin/services/categories/';
+let list: Category[] = await readCategories();
+const counts = await countServicesByCategory(list);
+let error = '';
+let fresh = { title: '', short: '', description: '', menu: true };
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const [action, target = ''] = str(form, '_action', 60).split(':');
+
+  // What is typed in the rows is kept whichever button was pressed.
+  list = list.map((c) => ({
+    id: c.id,
+    title: str(form, `title_${c.id}`, 60),
+    short: str(form, `short_${c.id}`, 24),
+    description: str(form, `description_${c.id}`, 300),
+    menu: form.get(`menu_${c.id}`) === 'on',
+  }));
+  fresh = { title: str(form, 'new_title', 60), short: str(form, 'new_short', 24), description: str(form, 'new_description', 300), menu: form.get('new_menu') === 'on' };
+
+  let note = '';
+  let done = 'saved';
+  const at = list.findIndex((c) => c.id === target);
+  const unnamed = list.find((c) => !c.title && !(action === 'delete' && c.id === target));
+  if (unnamed) error = 'У категорії має бути назва. Заповніть порожнє поле «Назва».';
+  else if (action === 'up' || action === 'down') {
+    const to = at + (action === 'up' ? -1 : 1);
+    if (at >= 0 && to >= 0 && to < list.length) {
+      [list[at], list[to]] = [list[to], list[at]];
+      note = 'Змінено порядок категорій';
+    }
+  } else if (action === 'delete' && at >= 0) {
+    const name = list[at].title || 'без назви';
+    if (list.length === 1) error = 'Це остання категорія — без жодної категорії послуги ніде показати.';
+    else if (counts[target] > 0) error = `У категорії «${name}» ще ${counts[target]} ${pluralUk(counts[target], ['послуга', 'послуги', 'послуг'])}. Спершу перенесіть їх в іншу категорію — поле «Категорія» в редакторі послуги.`;
+    else {
+      list.splice(at, 1);
+      note = `Видалено категорію «${name}»`;
+      done = 'deleted';
+    }
+  } else if (action === 'add') {
+    if (!fresh.title) error = 'Вкажіть назву нової категорії.';
+    else if (list.length >= MAX_CATEGORIES) error = `Категорій може бути не більше ${MAX_CATEGORIES}.`;
+    else if (list.some((c) => c.title.toLowerCase() === fresh.title.toLowerCase())) error = `Категорія «${fresh.title}» уже є.`;
+    else {
+      list.push({ id: newCategoryId(fresh.title, list.map((c) => c.id)), ...fresh });
+      note = `Додано категорію «${fresh.title}»`;
+      done = 'added';
+    }
+  }
+
+  if (!error) {
+    await saveCategories(list.map((c) => ({ ...c, short: c.short || c.title.slice(0, 24) })), user.id, note);
+    return Astro.redirect(`${here}?${done}`);
+  }
+}
+
+const q = Astro.url.searchParams;
+const notice = q.has('added') ? 'Категорію додано. Вона з’явиться на сайті, щойно в ній буде хоча б одна опублікована послуга.'
+  : q.has('deleted') ? 'Категорію видалено.'
+  : q.has('saved') ? 'Зміни збережено. На сайті вже нова версія.' : undefined;
+---
+<AdminLayout title="Категорії послуг" section="services" back={{ href: '/admin/services/', label: 'Послуги та ціни' }} notice={error ? undefined : notice} error={error || undefined}>
+  <p slot="lead">Групи, на які поділено каталог послуг, меню та форму запису.</p>
+
+  <form method="post" class="adm-fields adm-cats">
+    {/* Enter in any field saves — without this the first button on the page ("вище") would fire. */}
+    <button type="submit" name="_action" value="save" hidden tabindex="-1"></button>
+
+    {list.map((c, i) => (
+      <section class="adm-panel adm-panel--pad adm-fields adm-cat">
+        <div class="adm-cat__head">
+          <span class="adm-sort">
+            <button class="adm-icon" name="_action" value={`up:${c.id}`} disabled={i === 0} aria-label={`Підняти вище: ${c.title}`} title="Вище">↑</button>
+            <button class="adm-icon" name="_action" value={`down:${c.id}`} disabled={i === list.length - 1} aria-label={`Опустити нижче: ${c.title}`} title="Нижче">↓</button>
+          </span>
+          <h2>{c.title || 'Без назви'}</h2>
+          <span class="adm-small adm-muted">
+            {counts[c.id] > 0 ? `${counts[c.id]} ${pluralUk(counts[c.id], ['послуга', 'послуги', 'послуг'])}` : 'послуг немає'}
+          </span>
+          {counts[c.id] > 0 || list.length === 1 ? (
+            <span class="adm-small adm-muted adm-cat__del" title={list.length === 1 ? 'Останню категорію видалити не можна' : 'Спершу перенесіть послуги в іншу категорію'}>Видалити не можна</span>
+          ) : (
+            <button class="adm-link adm-link--danger adm-cat__del" name="_action" value={`delete:${c.id}`} data-confirm={`Видалити категорію «${c.title}»?`}>Видалити</button>
+          )}
+        </div>
+        <div class="adm-row">
+          <div class="adm-field">
+            <label for={`title_${c.id}`}>Назва</label>
+            <input class="adm-input" id={`title_${c.id}`} name={`title_${c.id}`} value={c.title} maxlength="60" required />
+            <span class="adm-hint">Заголовок у меню, каталозі та на головній.</span>
+          </div>
+          <div class="adm-field">
+            <label for={`short_${c.id}`}>Коротка назва</label>
+            <input class="adm-input" id={`short_${c.id}`} name={`short_${c.id}`} value={c.short} maxlength="24" placeholder={c.title} />
+            <span class="adm-hint">Для кнопок-фільтрів у каталозі. Порожньо — як назва.</span>
+          </div>
+        </div>
+        <div class="adm-field">
+          <label for={`description_${c.id}`}>Опис</label>
+          <textarea class="adm-textarea" id={`description_${c.id}`} name={`description_${c.id}`} maxlength="300" style="min-height:4.5rem">{c.description}</textarea>
+          <span class="adm-hint">Одне-два речення під заголовком у каталозі та на головній.</span>
+        </div>
+        <label class="adm-check">
+          <input type="checkbox" name={`menu_${c.id}`} checked={c.menu} />
+          <span>Окрема колонка в меню <span class="adm-hint">— а також рядок на головній і колонка внизу сайту. Без позначки категорія лишається в каталозі, мобільному меню та формі запису.</span></span>
+        </label>
+      </section>
+    ))}
+
+    <div><button class="adm-btn" type="submit" name="_action" value="save">Зберегти зміни</button></div>
+
+    <section class="adm-panel adm-panel--pad adm-fields">
+      <div>
+        <h2>Нова категорія</h2>
+        <p class="adm-hint">Після додавання оберіть її в полі «Категорія» у потрібних послугах — порожня категорія на сайті не показується.</p>
+      </div>
+      <div class="adm-row">
+        <div class="adm-field">
+          <label for="new_title">Назва</label>
+          <input class="adm-input" id="new_title" name="new_title" value={fresh.title} maxlength="60" />
+        </div>
+        <div class="adm-field">
+          <label for="new_short">Коротка назва</label>
+          <input class="adm-input" id="new_short" name="new_short" value={fresh.short} maxlength="24" />
+        </div>
+      </div>
+      <div class="adm-field">
+        <label for="new_description">Опис</label>
+        <textarea class="adm-textarea" id="new_description" name="new_description" maxlength="300" style="min-height:4.5rem">{fresh.description}</textarea>
+      </div>
+      <label class="adm-check">
+        <input type="checkbox" name="new_menu" checked={fresh.menu} />
+        <span>Окрема колонка в меню</span>
+      </label>
+      <div><button class="adm-btn adm-btn--quiet" type="submit" name="_action" value="add"><Icon name="plus" size={18} /> Додати категорію</button></div>
+    </section>
+  </form>
+</AdminLayout>
+
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-confirm]')) {
+    button.addEventListener('click', (e) => { if (!confirm(button.dataset.confirm)) e.preventDefault(); });
+  }
+</script>

@@ -3,7 +3,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import Breadcrumbs from '@/components/navigation/Breadcrumbs.astro';
 import Icon from '@/components/ui/Icon.astro';
 import SymptomGuide from '@/components/sections/SymptomGuide.astro';
-import { CATEGORIES, SERVICES, servicesIn, serviceUrl } from '@/data/services';
+import { liveCategories, SERVICES, servicesIn, serviceUrl } from '@/data/services';
 import { locationById, PHONES } from '@/data/site';
 import { normalize } from '@/lib/search';
 import { doctorsFor } from '@/lib/content';
@@ -12,6 +12,7 @@ import { rich } from '@/lib/rich';
 
 const head = getHead('/services/');
 const vars = homeVars();
+const cats = liveCategories();
 
 const crumbs = [
   { name: 'Головна', href: '/' },
@@ -49,7 +50,7 @@ const crumbs = [
       </div>
       <div class="cat-tabs" role="group" aria-label="Категорії">
         <button type="button" class="cat-tab" aria-pressed="true" data-cat-tab="all">Усі <span class="tabular">{SERVICES.length}</span></button>
-        {CATEGORIES.map((c) => (
+        {cats.map((c) => (
           <button type="button" class="cat-tab" aria-pressed="false" data-cat-tab={c.id}>{c.short} <span class="tabular">{servicesIn(c.id).length}</span></button>
         ))}
       </div>
@@ -58,10 +59,10 @@ const crumbs = [
 
   <div class="container cat-body">
     <p class="visually-hidden" role="status" aria-live="polite" data-catalog-status></p>
-    {CATEGORIES.map((c, i) => (
+    {cats.map((c, i) => (
       <section class="cat-section" id={c.id} aria-labelledby={`${c.id}-h`} data-cat-section={c.id}>
         <div class="cat-section__head">
-          <span class="cat-section__n tabular">0{i + 1}</span>
+          <span class="cat-section__n tabular">{String(i + 1).padStart(2, '0')}</span>
           <h2 id={`${c.id}-h`} class="cat-section__title">{c.title}</h2>
           <p class="cat-section__desc">{c.description}</p>
         </div>

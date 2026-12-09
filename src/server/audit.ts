@@ -9,7 +9,7 @@ import { and, count, desc, eq, gte, lt, type SQL } from 'drizzle-orm';
 import { auditLog, getDb, users, type AuditChange } from './db';
 
 export type AuditAction = 'create' | 'update' | 'delete' | 'restore' | 'import' | 'upload' | 'login' | 'login-failed' | 'logout';
-export type AuditSection = 'doctor' | 'service' | 'news' | 'promo' | 'page' | 'settings' | 'booking' | 'binotel' | 'redirect' | 'user' | 'auth' | 'media';
+export type AuditSection = 'doctor' | 'service' | 'news' | 'promo' | 'page' | 'category' | 'settings' | 'booking' | 'binotel' | 'redirect' | 'user' | 'auth' | 'media';
 
 export const ACTION_LABEL: Record<AuditAction, string> = {
   create: 'Створено', update: 'Змінено', delete: 'Видалено', restore: 'Відновлено з історії', import: 'Імпортовано',
@@ -17,12 +17,12 @@ export const ACTION_LABEL: Record<AuditAction, string> = {
 };
 /** What the action was done to, in the form that follows the verb: "Змінено послугу". */
 export const SECTION_NOUN: Record<AuditSection, string> = {
-  doctor: 'лікаря', service: 'послугу', news: 'новину', promo: 'акцію', page: 'сторінку', settings: 'налаштування сайту',
+  doctor: 'лікаря', service: 'послугу', news: 'новину', promo: 'акцію', page: 'сторінку', category: 'категорії послуг', settings: 'налаштування сайту',
   booking: 'форму запису', binotel: 'налаштування Binotel', redirect: 'перенаправлення', user: 'користувача', auth: '', media: 'фото',
 };
 /** Names of the sections in the filter. */
 export const SECTION_LABEL: Record<AuditSection, string> = {
-  service: 'Послуги', doctor: 'Лікарі', news: 'Новини', promo: 'Акції', page: 'Сторінки', settings: 'Налаштування сайту',
+  service: 'Послуги', doctor: 'Лікарі', news: 'Новини', promo: 'Акції', page: 'Сторінки', category: 'Категорії послуг', settings: 'Налаштування сайту',
   booking: 'Форма запису', binotel: 'Дзвінки (Binotel)', redirect: 'Перенаправлення', user: 'Користувачі', auth: 'Вхід і вихід', media: 'Фото',
 };
 
