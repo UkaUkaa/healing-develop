@@ -1,0 +1,87 @@
+---
+/**
+ * One service category on the categories page: a compact line that opens into its fields.
+ * Also rendered once into a <template> with key "__KEY__" — the page clones it for "Додати категорію".
+ */
+import Icon from '@/components/ui/Icon.astro';
+import { pluralUk } from '@/server/admin';
+
+interface Props {
+  /** Category id, or "new1", "new2"… for one that is not saved yet. */
+  key: string;
+  title?: string;
+  short?: string;
+  description?: string;
+  menu?: boolean;
+  /** Services in the category (published or not). */
+  count?: number;
+  isNew?: boolean;
+  open?: boolean;
+  /** Marked for removal — applied on save. */
+  deleted?: boolean;
+  /** Where the services go when the category is removed. */
+  moveTo?: string;
+  targets?: { id: string; title: string }[];
+}
+const { key, title = '', short = '', description = '', menu = true, count = 0, isNew = false, open = false, deleted = false, moveTo = '', targets = [] } = Astro.props;
+const services = count > 0 ? `${count} ${pluralUk(count, ['послуга', 'послуги', 'послуг'])}` : isNew ? 'нова' : 'послуг немає';
+---
+<li class:list={['adm-catrow', deleted && 'is-deleted']} data-cat={key} data-new={isNew ? '' : undefined}>
+  <input type="hidden" name={`delete_${key}`} value={deleted ? '1' : ''} data-delete />
+  <details open={open}>
+    <summary class="adm-catrow__head">
+      <span class="adm-catrow__grip" data-grip title="Перетягніть, щоб змінити порядок" aria-hidden="true">⠿</span>
+      <span class="adm-sort">
+        <button type="button" class="adm-icon" data-move="-1" aria-label="Підняти вище" title="Вище">↑</button>
+        <button type="button" class="adm-icon" data-move="1" aria-label="Опустити нижче" title="Нижче">↓</button>
+      </span>
+      <span class="adm-catrow__name">
+        <b data-title>{title || 'Нова категорія'}</b>
+        <small>
+          <span>{services}</span>
+          <span data-menu-off hidden={menu}> · лише в каталозі</span>
+          <span class="adm-catrow__gone"> · буде видалено після збереження</span>
+        </small>
+      </span>
+      <button type="button" class="adm-link adm-catrow__undo" data-restore>Повернути</button>
+      <span class="adm-catrow__toggle"><span>Змінити</span> <Icon name="chevron-down" size={18} /></span>
+    </summary>
+
+    <div class="adm-catrow__body adm-fields">
+      <div class="adm-row">
+        <div class="adm-field">
+          <label for={`title_${key}`}>Назва</label>
+          <input class="adm-input" id={`title_${key}`} name={`title_${key}`} value={title} maxlength="60" data-title-input />
+          <span class="adm-hint" data-keep>У меню, каталозі та на головній.</span>
+        </div>
+        <div class="adm-field">
+          <label for={`short_${key}`}>Коротка назва</label>
+          <input class="adm-input" id={`short_${key}`} name={`short_${key}`} value={short} maxlength="24" placeholder="як назва" />
+          <span class="adm-hint" data-keep>На кнопках-фільтрах у каталозі.</span>
+        </div>
+      </div>
+      <div class="adm-field">
+        <label for={`description_${key}`}>Опис</label>
+        <textarea class="adm-textarea" id={`description_${key}`} name={`description_${key}`} maxlength="300" style="min-height:4.5rem">{description}</textarea>
+        <span class="adm-hint" data-keep>Одне-два речення під заголовком у каталозі та на головній.</span>
+      </div>
+      <label class="adm-check">
+        <input type="checkbox" name={`menu_${key}`} checked={menu} data-menu-input />
+        <span>Окрема колонка в меню, рядок на головній і колонка внизу сайту</span>
+      </label>
+
+      <div class="adm-catrow__remove">
+        {count > 0 && (
+          <div class="adm-field">
+            <label for={`moveto_${key}`}>Якщо видаляти — куди перенести {services}</label>
+            <select class="adm-select" id={`moveto_${key}`} name={`moveto_${key}`}>
+              <option value="">Оберіть категорію</option>
+              {targets.map((t) => <option value={t.id} selected={t.id === moveTo}>{t.title}</option>)}
+            </select>
+          </div>
+        )}
+        <button type="button" class="adm-link adm-link--danger" data-remove>{isNew ? 'Прибрати' : 'Видалити категорію'}</button>
+      </div>
+    </div>
+  </details>
+</li>

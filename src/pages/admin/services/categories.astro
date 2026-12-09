@@ -1,156 +1,217 @@
 ---
-/** Service categories: names, descriptions, order, new ones, removal. One form — any button also keeps what was typed. */
+/**
+ * Service categories: a compact list that is reordered by dragging and edited in place.
+ * Everything — new names, order, new categories, removals — is applied by one "Зберегти".
+ */
 import AdminLayout from '@/components/admin/AdminLayout.astro';
+import CategoryRow from '@/components/admin/CategoryRow.astro';
 import Icon from '@/components/ui/Icon.astro';
 import { pluralUk, str } from '@/server/admin';
-import { countServicesByCategory, MAX_CATEGORIES, newCategoryId, readCategories, saveCategories } from '@/server/categories';
+import { countServicesByCategory, MAX_CATEGORIES, moveServices, newCategoryId, readCategories, saveCategories } from '@/server/categories';
 import type { Category } from '@/data/services';
 
 export const prerender = false;
 
+interface Row { key: string; title: string; short: string; description: string; menu: boolean; count: number; isNew: boolean; open: boolean; deleted: boolean; moveTo: string }
+
 const user = Astro.locals.user!;
 const here = '/admin/services/categories/';
-let list: Category[] = await readCategories();
-const counts = await countServicesByCategory(list);
+const saved: Category[] = await readCategories();
+const counts = await countServicesByCategory(saved);
+let rows: Row[] = saved.map((c) => ({ ...c, key: c.id, count: counts[c.id] ?? 0, isNew: false, open: false, deleted: false, moveTo: '' }));
 let error = '';
-let fresh = { title: '', short: '', description: '', menu: true };
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
-  const [action, target = ''] = str(form, '_action', 60).split(':');
-
-  // What is typed in the rows is kept whichever button was pressed.
-  list = list.map((c) => ({
-    id: c.id,
-    title: str(form, `title_${c.id}`, 60),
-    short: str(form, `short_${c.id}`, 24),
-    description: str(form, `description_${c.id}`, 300),
-    menu: form.get(`menu_${c.id}`) === 'on',
+  // The order of the lines on the page; anything the page did not send keeps its place at the end.
+  const sent = str(form, 'order', 2000).split(',').filter((k) => /^[a-z0-9-]+$/.test(k));
+  const keys = [...new Set([...sent.filter((k) => saved.some((c) => c.id === k) || /^new\d+$/.test(k)), ...saved.map((c) => c.id)])];
+  rows = keys.map((key) => ({
+    key,
+    title: str(form, `title_${key}`, 60),
+    short: str(form, `short_${key}`, 24),
+    description: str(form, `description_${key}`, 300),
+    menu: form.get(`menu_${key}`) === 'on',
+    count: counts[key] ?? 0,
+    isNew: !saved.some((c) => c.id === key),
+    open: false,
+    deleted: form.get(`delete_${key}`) === '1',
+    moveTo: str(form, `moveto_${key}`, 40),
   }));
-  fresh = { title: str(form, 'new_title', 60), short: str(form, 'new_short', 24), description: str(form, 'new_description', 300), menu: form.get('new_menu') === 'on' };
+  // A new line that was removed before saving never existed.
+  rows = rows.filter((r) => !(r.isNew && r.deleted));
 
-  let note = '';
-  let done = 'saved';
-  const at = list.findIndex((c) => c.id === target);
-  const unnamed = list.find((c) => !c.title && !(action === 'delete' && c.id === target));
-  if (unnamed) error = 'У категорії має бути назва. Заповніть порожнє поле «Назва».';
-  else if (action === 'up' || action === 'down') {
-    const to = at + (action === 'up' ? -1 : 1);
-    if (at >= 0 && to >= 0 && to < list.length) {
-      [list[at], list[to]] = [list[to], list[at]];
-      note = 'Змінено порядок категорій';
-    }
-  } else if (action === 'delete' && at >= 0) {
-    const name = list[at].title || 'без назви';
-    if (list.length === 1) error = 'Це остання категорія — без жодної категорії послуги ніде показати.';
-    else if (counts[target] > 0) error = `У категорії «${name}» ще ${counts[target]} ${pluralUk(counts[target], ['послуга', 'послуги', 'послуг'])}. Спершу перенесіть їх в іншу категорію — поле «Категорія» в редакторі послуги.`;
-    else {
-      list.splice(at, 1);
-      note = `Видалено категорію «${name}»`;
-      done = 'deleted';
-    }
-  } else if (action === 'add') {
-    if (!fresh.title) error = 'Вкажіть назву нової категорії.';
-    else if (list.length >= MAX_CATEGORIES) error = `Категорій може бути не більше ${MAX_CATEGORIES}.`;
-    else if (list.some((c) => c.title.toLowerCase() === fresh.title.toLowerCase())) error = `Категорія «${fresh.title}» уже є.`;
-    else {
-      list.push({ id: newCategoryId(fresh.title, list.map((c) => c.id)), ...fresh });
-      note = `Додано категорію «${fresh.title}»`;
-      done = 'added';
+  const kept = rows.filter((r) => !r.deleted);
+  const fail = (row: Row, text: string) => { row.open = true; error ||= text; };
+
+  const unnamed = kept.find((r) => !r.title);
+  if (unnamed) fail(unnamed, 'У категорії має бути назва. Заповніть поле «Назва».');
+  const twin = kept.find((r, i) => r.title && kept.findIndex((o) => o.title.toLowerCase() === r.title.toLowerCase()) !== i);
+  if (twin) fail(twin, `Категорія «${twin.title}» є у списку двічі.`);
+  if (!kept.length) error ||= 'Має лишитися хоча б одна категорія — без неї послуги ніде показати.';
+  if (kept.length > MAX_CATEGORIES) error ||= `Категорій може бути не більше ${MAX_CATEGORIES}.`;
+  for (const r of rows.filter((x) => x.deleted && x.count > 0)) {
+    if (!kept.some((k) => k.key === r.moveTo && !k.isNew)) {
+      fail(r, `У категорії «${r.title || r.key}» ${r.count} ${pluralUk(r.count, ['послуга', 'послуги', 'послуг'])}. Оберіть, куди їх перенести, — категорію, яка лишається.`);
     }
   }
 
   if (!error) {
-    await saveCategories(list.map((c) => ({ ...c, short: c.short || c.title.slice(0, 24) })), user.id, note);
-    return Astro.redirect(`${here}?${done}`);
+    const taken = saved.map((c) => c.id);
+    const list: Category[] = kept.map((r) => {
+      const id = r.isNew ? newCategoryId(r.title, taken) : r.key;
+      if (r.isNew) taken.push(id);
+      return { id, title: r.title, short: r.short || r.title.slice(0, 24), description: r.description, menu: r.menu };
+    });
+    const first = saved[0].id;
+    for (const r of rows.filter((x) => x.deleted && x.count > 0)) {
+      await moveServices(r.key, r.moveTo, { known: saved.map((c) => c.id), first, from: saved.find((c) => c.id === r.key)!.title, to: kept.find((k) => k.key === r.moveTo)!.title }, user.id);
+    }
+    await saveCategories(list, user.id);
+    return Astro.redirect(`${here}?saved`);
   }
 }
 
-const q = Astro.url.searchParams;
-const notice = q.has('added') ? 'Категорію додано. Вона з’явиться на сайті, щойно в ній буде хоча б одна опублікована послуга.'
-  : q.has('deleted') ? 'Категорію видалено.'
-  : q.has('saved') ? 'Зміни збережено. На сайті вже нова версія.' : undefined;
+const targets = (key: string) => rows.filter((r) => r.key !== key && !r.isNew).map((r) => ({ id: r.key, title: r.title || r.key }));
+const notice = Astro.url.searchParams.has('saved') ? 'Зміни збережено. На сайті вже нова версія.' : undefined;
 ---
 <AdminLayout title="Категорії послуг" section="services" back={{ href: '/admin/services/', label: 'Послуги та ціни' }} notice={error ? undefined : notice} error={error || undefined}>
   <p slot="lead">Групи, на які поділено каталог послуг, меню та форму запису.</p>
 
-  <form method="post" class="adm-fields adm-cats">
-    {/* Enter in any field saves — without this the first button on the page ("вище") would fire. */}
-    <button type="submit" name="_action" value="save" hidden tabindex="-1"></button>
+  <div class="adm-edit">
+    <form method="post" id="cats" class="adm-fields" data-max={MAX_CATEGORIES}>
+      <input type="hidden" name="order" value={rows.map((r) => r.key).join(',')} />
+      <div class="adm-panel">
+        <ul class="adm-list adm-catlist" data-list>
+          {rows.map((r) => <CategoryRow {...r} targets={targets(r.key)} />)}
+        </ul>
+      </div>
+      <div><button type="button" class="adm-btn adm-btn--quiet" data-add><Icon name="plus" size={18} /> Додати категорію</button></div>
+    </form>
 
-    {list.map((c, i) => (
-      <section class="adm-panel adm-panel--pad adm-fields adm-cat">
-        <div class="adm-cat__head">
-          <span class="adm-sort">
-            <button class="adm-icon" name="_action" value={`up:${c.id}`} disabled={i === 0} aria-label={`Підняти вище: ${c.title}`} title="Вище">↑</button>
-            <button class="adm-icon" name="_action" value={`down:${c.id}`} disabled={i === list.length - 1} aria-label={`Опустити нижче: ${c.title}`} title="Нижче">↓</button>
-          </span>
-          <h2>{c.title || 'Без назви'}</h2>
-          <span class="adm-small adm-muted">
-            {counts[c.id] > 0 ? `${counts[c.id]} ${pluralUk(counts[c.id], ['послуга', 'послуги', 'послуг'])}` : 'послуг немає'}
-          </span>
-          {counts[c.id] > 0 || list.length === 1 ? (
-            <span class="adm-small adm-muted adm-cat__del" title={list.length === 1 ? 'Останню категорію видалити не можна' : 'Спершу перенесіть послуги в іншу категорію'}>Видалити не можна</span>
-          ) : (
-            <button class="adm-link adm-link--danger adm-cat__del" name="_action" value={`delete:${c.id}`} data-confirm={`Видалити категорію «${c.title}»?`}>Видалити</button>
-          )}
+    <aside class="adm-edit__rail">
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div class="adm-savebar">
+          <button class="adm-btn adm-btn--wide" type="submit" form="cats">Зберегти</button>
+          <a class="adm-btn adm-btn--quiet adm-btn--wide" href="/services/" target="_blank" rel="noopener">Каталог на сайті</a>
         </div>
-        <div class="adm-row">
-          <div class="adm-field">
-            <label for={`title_${c.id}`}>Назва</label>
-            <input class="adm-input" id={`title_${c.id}`} name={`title_${c.id}`} value={c.title} maxlength="60" required />
-            <span class="adm-hint">Заголовок у меню, каталозі та на головній.</span>
-          </div>
-          <div class="adm-field">
-            <label for={`short_${c.id}`}>Коротка назва</label>
-            <input class="adm-input" id={`short_${c.id}`} name={`short_${c.id}`} value={c.short} maxlength="24" placeholder={c.title} />
-            <span class="adm-hint">Для кнопок-фільтрів у каталозі. Порожньо — як назва.</span>
-          </div>
-        </div>
-        <div class="adm-field">
-          <label for={`description_${c.id}`}>Опис</label>
-          <textarea class="adm-textarea" id={`description_${c.id}`} name={`description_${c.id}`} maxlength="300" style="min-height:4.5rem">{c.description}</textarea>
-          <span class="adm-hint">Одне-два речення під заголовком у каталозі та на головній.</span>
-        </div>
-        <label class="adm-check">
-          <input type="checkbox" name={`menu_${c.id}`} checked={c.menu} />
-          <span>Окрема колонка в меню <span class="adm-hint">— а також рядок на головній і колонка внизу сайту. Без позначки категорія лишається в каталозі, мобільному меню та формі запису.</span></span>
-        </label>
+        <p class="adm-note adm-note--warn" data-dirty hidden>Є незбережені зміни.</p>
+        <ul class="adm-catlist__tips adm-small adm-muted">
+          <li>Порядок: перетягніть рядок за <span aria-hidden="true">⠿</span> або натискайте стрілки.</li>
+          <li>Натисніть рядок, щоб змінити назву й опис.</li>
+          <li>Порожня категорія на сайті не показується — оберіть її в полі «Категорія» у послугах.</li>
+        </ul>
       </section>
-    ))}
+    </aside>
+  </div>
 
-    <div><button class="adm-btn" type="submit" name="_action" value="save">Зберегти зміни</button></div>
-
-    <section class="adm-panel adm-panel--pad adm-fields">
-      <div>
-        <h2>Нова категорія</h2>
-        <p class="adm-hint">Після додавання оберіть її в полі «Категорія» у потрібних послугах — порожня категорія на сайті не показується.</p>
-      </div>
-      <div class="adm-row">
-        <div class="adm-field">
-          <label for="new_title">Назва</label>
-          <input class="adm-input" id="new_title" name="new_title" value={fresh.title} maxlength="60" />
-        </div>
-        <div class="adm-field">
-          <label for="new_short">Коротка назва</label>
-          <input class="adm-input" id="new_short" name="new_short" value={fresh.short} maxlength="24" />
-        </div>
-      </div>
-      <div class="adm-field">
-        <label for="new_description">Опис</label>
-        <textarea class="adm-textarea" id="new_description" name="new_description" maxlength="300" style="min-height:4.5rem">{fresh.description}</textarea>
-      </div>
-      <label class="adm-check">
-        <input type="checkbox" name="new_menu" checked={fresh.menu} />
-        <span>Окрема колонка в меню</span>
-      </label>
-      <div><button class="adm-btn adm-btn--quiet" type="submit" name="_action" value="add"><Icon name="plus" size={18} /> Додати категорію</button></div>
-    </section>
-  </form>
+  <template id="cat-new"><CategoryRow key="__KEY__" isNew open /></template>
 </AdminLayout>
 
 <script>
-  for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-confirm]')) {
-    button.addEventListener('click', (e) => { if (!confirm(button.dataset.confirm)) e.preventDefault(); });
-  }
+  const form = document.querySelector<HTMLFormElement>('#cats')!;
+  const list = form.querySelector<HTMLElement>('[data-list]')!;
+  const order = form.querySelector<HTMLInputElement>('[name=order]')!;
+  const dirtyNote = document.querySelector<HTMLElement>('[data-dirty]')!;
+  const rowsOf = () => [...list.querySelectorAll<HTMLElement>(':scope > [data-cat]')];
+
+  let dirty = false;
+  const changed = () => { dirty = true; dirtyNote.hidden = false; };
+  const sync = () => { order.value = rowsOf().map((r) => r.dataset.cat).join(','); };
+  form.addEventListener('input', changed);
+  form.addEventListener('submit', () => { dirty = false; });
+  window.addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
+
+  // The line shows what is typed in its fields.
+  list.addEventListener('input', (e) => {
+    const el = e.target as HTMLInputElement;
+    const row = el.closest<HTMLElement>('[data-cat]');
+    if (!row) return;
+    if (el.matches('[data-title-input]')) row.querySelector('[data-title]')!.textContent = el.value.trim() || 'Без назви';
+    if (el.matches('[data-menu-input]')) row.querySelector<HTMLElement>('[data-menu-off]')!.hidden = el.checked;
+  });
+
+  const flash = (row: HTMLElement) => { row.classList.add('is-moved'); setTimeout(() => row.classList.remove('is-moved'), 900); };
+
+  list.addEventListener('click', (e) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-move], [data-remove], [data-restore]');
+    const row = el?.closest<HTMLElement>('[data-cat]');
+    if (!el || !row) return;
+    // These sit inside <summary>: the press must not open or close the line.
+    e.preventDefault();
+    if (el.dataset.move) {
+      const rows = rowsOf();
+      const to = rows.indexOf(row) + Number(el.dataset.move);
+      if (to < 0 || to >= rows.length) return;
+      if (el.dataset.move === '-1') rows[to].before(row); else rows[to].after(row);
+      flash(row);
+      el.focus();
+    } else if ('remove' in el.dataset) {
+      if ('new' in row.dataset) row.remove();
+      else {
+        const moveTo = row.querySelector<HTMLSelectElement>('select[name^=moveto_]');
+        if (moveTo && !moveTo.value) { moveTo.focus(); moveTo.setCustomValidity('Оберіть, куди перенести послуги'); moveTo.reportValidity(); moveTo.setCustomValidity(''); return; }
+        row.classList.add('is-deleted');
+        row.querySelector<HTMLInputElement>('[data-delete]')!.value = '1';
+        row.querySelector('details')!.open = false;
+      }
+    } else {
+      row.classList.remove('is-deleted');
+      row.querySelector<HTMLInputElement>('[data-delete]')!.value = '';
+    }
+    sync();
+    changed();
+  });
+
+  // ——— Dragging a line by its grip ———
+  let dragged: HTMLElement | null = null;
+  list.addEventListener('pointerdown', (e) => {
+    const grip = (e.target as HTMLElement).closest('[data-grip]');
+    for (const r of rowsOf()) r.draggable = false;
+    if (grip) grip.closest<HTMLElement>('[data-cat]')!.draggable = true;
+  });
+  list.addEventListener('dragstart', (e) => {
+    dragged = (e.target as HTMLElement).closest<HTMLElement>('[data-cat]');
+    if (!dragged?.draggable) { dragged = null; return; }
+    e.dataTransfer!.effectAllowed = 'move';
+    e.dataTransfer!.setData('text/plain', dragged.dataset.cat ?? '');
+    requestAnimationFrame(() => dragged?.classList.add('is-dragging'));
+  });
+  list.addEventListener('dragover', (e) => {
+    if (!dragged) return;
+    e.preventDefault();
+    const over = (e.target as HTMLElement).closest<HTMLElement>('[data-cat]');
+    if (!over || over === dragged || over.parentElement !== list) return;
+    const box = over.getBoundingClientRect();
+    if (e.clientY < box.top + box.height / 2) over.before(dragged); else over.after(dragged);
+  });
+  list.addEventListener('dragend', () => {
+    if (!dragged) return;
+    dragged.classList.remove('is-dragging');
+    dragged.draggable = false;
+    flash(dragged);
+    dragged = null;
+    sync();
+    changed();
+  });
+
+  // ——— A new category: an open line at the end, saved together with everything else ———
+  let fresh = rowsOf().filter((r) => 'new' in r.dataset).length;
+  const template = document.querySelector<HTMLTemplateElement>('#cat-new')!;
+  form.querySelector('[data-add]')!.addEventListener('click', () => {
+    if (rowsOf().filter((r) => !r.classList.contains('is-deleted')).length >= Number(form.dataset.max)) {
+      alert(`Категорій може бути не більше ${form.dataset.max}.`);
+      return;
+    }
+    let key = `new${++fresh}`;
+    while (list.querySelector(`[data-cat="${key}"]`)) key = `new${++fresh}`;
+    const holder = document.createElement('ul');
+    holder.innerHTML = template.innerHTML.replaceAll('__KEY__', key);
+    const row = holder.firstElementChild as HTMLElement;
+    list.append(row);
+    sync();
+    changed();
+    row.querySelector<HTMLInputElement>('[data-title-input]')!.focus();
+    row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
 </script>
