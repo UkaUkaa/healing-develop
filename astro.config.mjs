@@ -32,8 +32,8 @@ const allowedHosts = [...new Set([siteHost, `www.${siteHost}`, ...netlifyUrls.ma
 /**
  * Build number shown in the admin panel: 1.01 for the first push to `main` after BUILD_BASE, then +0.01 per push.
  * Counted from git history along the main line, so a merged pull request is one step however many commits it has
- * (several commits pushed straight to `main` at once count one each). The day and month of the last commit
- * (Kyiv time) follow as a third part: 1.05.0912 is build 1.05 of 9 December. Empty when git history is not available.
+ * (several commits pushed straight to `main` at once count one each). The time and date of the last commit
+ * (Kyiv time, HHMMDDMM) follow as a third part: 1.05.01060912 is build 1.05 of 9 December, 01:06. Empty when git history is not available.
  */
 const BUILD_BASE = '0e04f19';
 function buildNumber() {
@@ -42,8 +42,8 @@ function buildNumber() {
       execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, ...extraEnv } }).trim();
     const n = Number(git(['rev-list', '--count', '--first-parent', `${BUILD_BASE}..HEAD`]));
     if (!(n > 0)) return '';
-    const dayMonth = git(['log', '-1', '--format=%cd', '--date=format-local:%d%m'], { TZ: 'Europe/Kyiv' });
-    return `${(1 + n / 100).toFixed(2)}.${dayMonth}`;
+    const stamp = git(['log', '-1', '--format=%cd', '--date=format-local:%H%M%d%m'], { TZ: 'Europe/Kyiv' });
+    return `${(1 + n / 100).toFixed(2)}.${stamp}`;
   } catch {
     return '';
   }
