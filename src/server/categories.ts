@@ -5,7 +5,7 @@
  * replaces the contents of that array in place, so menus, the catalogue, the footer and the booking
  * form pick it up without knowing where it came from. Nothing saved = the list the code ships with.
  */
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { entries, getDb, settings } from './db';
 import { invalidateContent } from './store';
 import { diff, logAction } from './audit';
@@ -49,7 +49,7 @@ export async function readCategories(): Promise<Category[]> {
 
 /** How many services (published or not) sit in each category. */
 export async function countServicesByCategory(list: Category[]): Promise<Record<string, number>> {
-  const rows = await getDb().select({ data: entries.data }).from(entries).where(and(eq(entries.type, 'service')));
+  const rows = await getDb().select({ data: entries.data }).from(entries).where(eq(entries.type, 'service'));
   const counts: Record<string, number> = Object.fromEntries(list.map((c) => [c.id, 0]));
   for (const r of rows) {
     const id = (r.data as { category?: string }).category;
@@ -57,6 +57,27 @@ export async function countServicesByCategory(list: Category[]): Promise<Record<
     counts[id && id in counts ? id : list[0].id]++;
   }
   return counts;
+}
+
+/**
+ * Moves every service of a removed category into another one. A service whose category was already
+ * unknown is shown in the first category, so it moves together with that one.
+ */
+export async function moveServices(fromId: string, toId: string, info: { known: string[]; first: string; from: string; to: string }, userId: number) {
+  const db = getDb();
+  const rows = await db.select({ id: entries.id, data: entries.data }).from(entries).where(eq(entries.type, 'service'));
+  const mine = rows.filter((r) => {
+    const id = (r.data as { category?: string }).category;
+    return id === fromId || (fromId === info.first && !(id && info.known.includes(id)));
+  });
+  for (const r of mine) await db.update(entries).set({ data: { ...(r.data as object), category: toId } }).where(eq(entries.id, r.id));
+  if (!mine.length) return;
+  invalidateContent();
+  await logAction({
+    userId, action: 'update', section: 'category', target: info.from,
+    note: `Послуги перенесено до категорії «${info.to}»: ${mine.length}`,
+    changes: [{ field: 'Категорія послуг', before: info.from, after: info.to }],
+  });
 }
 
 /** Id for a new category, made from its title: "Стоматологія" → "stomatolohiia". */
