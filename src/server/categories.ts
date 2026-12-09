@@ -10,13 +10,10 @@ import { entries, getDb, settings } from './db';
 import { invalidateContent } from './store';
 import { diff, logAction } from './audit';
 import { slugify } from './entries';
-import { CATEGORIES, type Category } from '@/data/services';
+import { CATEGORIES, DEFAULT_CATEGORIES, type Category } from '@/data/services';
 
 const KEY = 'categories';
 export const MAX_CATEGORIES = 12;
-
-/** What the code ships with (read once, before anything is laid over it). */
-export const DEFAULT_CATEGORIES: Category[] = CATEGORIES.map((c) => ({ ...c }));
 
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 

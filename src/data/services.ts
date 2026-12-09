@@ -17,11 +17,8 @@ export interface Category {
   menu: boolean;
 }
 
-/**
- * What the code ships with. An administrator can rename, reorder, add and remove categories
- * (src/server/categories.ts) — the saved list replaces the contents of this array in place.
- */
-export const CATEGORIES: Category[] = [
+/** What the code ships with — used until an administrator saves a list of their own. */
+export const DEFAULT_CATEGORIES: readonly Readonly<Category>[] = [
   {
     id: 'diagnostics',
     title: 'Діагностика',
@@ -58,6 +55,12 @@ export const CATEGORIES: Category[] = [
     menu: false,
   },
 ];
+
+/**
+ * The list the site reads. An administrator can rename, reorder, add and remove categories
+ * (src/server/categories.ts) — the saved list replaces the contents of this array in place.
+ */
+export const CATEGORIES: Category[] = DEFAULT_CATEGORIES.map((c) => ({ ...c }));
 
 export type ServiceLayout = 'imaging' | 'diagnostic' | 'surgery' | 'consultation' | 'kids' | 'transport' | 'lab';
 

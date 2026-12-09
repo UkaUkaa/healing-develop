@@ -196,5 +196,54 @@ const GROUPS = ['', 'Вміст', 'Сайт'];
         }
       })();
     </script>
+
+    {/*
+      Saving: a ring spins in the middle of the screen from the press of "Зберегти" until the answer arrives.
+      The answer is the next page; when it reports no error, it opens with the ring turned into a check mark.
+      The form is sent by the browser itself, so a refused save comes back exactly as it always did.
+    */}
+    <div class="adm-saving" data-saving data-failed={error ? '' : undefined} hidden role="status" aria-label="Зберігаємо, зачекайте">
+      <span class="adm-saving__ring" aria-hidden="true"></span>
+      <svg class="adm-saving__check" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12.5 4 4 8-9" /></svg>
+    </div>
+    <script is:inline>
+      (() => {
+        const veil = document.querySelector('[data-saving]');
+        const KEY = 'adm-saving';
+        const store = { get: () => { try { return sessionStorage.getItem(KEY); } catch { return null; } }, set: (v) => { try { v ? sessionStorage.setItem(KEY, v) : sessionStorage.removeItem(KEY); } catch { /* private mode */ } } };
+        let timer;
+
+        // ——— Arriving after a save: the check mark, then the page ———
+        const sentAt = Number(store.get());
+        store.set('');
+        if (sentAt && Date.now() - sentAt < 60000 && !('failed' in veil.dataset)) {
+          veil.classList.add('is-done');
+          veil.setAttribute('aria-label', 'Збережено');
+          veil.hidden = false;
+          timer = setTimeout(() => {
+            veil.classList.add('is-out');
+            timer = setTimeout(() => { veil.hidden = true; veil.classList.remove('is-done', 'is-out'); }, 250);
+          }, 800);
+        }
+
+        // ——— Leaving with a save: the ring ———
+        // On window, so it runs after the page's own handlers: a submit they cancelled (a "no" in a confirmation) shows nothing.
+        addEventListener('submit', (e) => {
+          const form = e.target;
+          if (e.defaultPrevented || form.method !== 'post' || form.target) return;
+          clearTimeout(timer);
+          veil.classList.remove('is-done', 'is-out');
+          veil.setAttribute('aria-label', 'Зберігаємо, зачекайте');
+          veil.hidden = false;
+          // Reordering a list and signing out are not "saving": the ring only, no check mark after it.
+          const action = new URL(form.getAttribute('action') || location.href, location.href).pathname;
+          if (!form.matches('.adm-sort') && !/\/admin\/logout\/?$/.test(action)) store.set(String(Date.now()));
+          // If the answer never comes, the page must not stay covered.
+          timer = setTimeout(() => { veil.hidden = true; store.set(''); }, 30000);
+        });
+        // Back from the browser's page cache: the old page is shown again as it was left.
+        addEventListener('pageshow', (e) => { if (e.persisted) { clearTimeout(timer); veil.hidden = true; store.set(''); } });
+      })();
+    </script>
   </body>
 </html>
