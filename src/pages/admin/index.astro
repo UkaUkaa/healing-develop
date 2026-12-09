@@ -1,13 +1,14 @@
 ---
 import AdminLayout from '@/components/admin/AdminLayout.astro';
 import Icon from '@/components/ui/Icon.astro';
-import { countByType, recentChanges } from '@/server/entries';
-import { formatWhen, TYPE_LABEL, TYPE_PATH } from '@/server/admin';
+import { countByType } from '@/server/entries';
+import { dashboard } from '@/server/dashboard';
+import { TYPE_LABEL, TYPE_PATH } from '@/server/admin';
 
 export const prerender = false;
 
 const user = Astro.locals.user!;
-const [counts, changes] = await Promise.all([countByType(), recentChanges(10)]);
+const [counts, { days, gaps }] = await Promise.all([countByType(), dashboard()]);
 const firstName = user.name.split(' ')[0];
 ---
 <AdminLayout title={`Вітаємо, ${firstName}`} section="home">
@@ -31,30 +32,80 @@ const firstName = user.name.split(' ')[0];
     </a>
   </div>
 
-  <h2 class="adm-h2" style="margin-bottom: var(--s-3)">Останні зміни</h2>
-  <div class="adm-panel">
-    {changes.length === 0 ? (
-      <p class="adm-empty">Змін ще не було. Відкрийте розділ «Лікарі», щоб відредагувати перший профіль.</p>
-    ) : (
-      <ul class="adm-list">
-        {changes.map((c) => {
-          const base = TYPE_PATH[c.type];
-          const Tag = base ? 'a' : 'div';
-          return (
-            <li>
-              <Tag class="adm-item" href={base ? `${base}${c.entryId}/` : undefined}>
-                <span class="adm-avatar" aria-hidden="true"><Icon name="clock" size={18} /></span>
-                <span>
-                  <span class="adm-item__title" style="display:block">{c.title}</span>
-                  <span class="adm-item__sub" style="display:block">{TYPE_LABEL[c.type]}{c.note ? ` — ${c.note}` : ''}</span>
-                </span>
-                <span class="adm-small adm-muted">{c.author ?? 'Система'}, {formatWhen(c.createdAt)}</span>
-                <span class="adm-item__go">{base && <Icon name="chevron-right" size={18} />}</span>
-              </Tag>
-            </li>
-          );
-        })}
-      </ul>
-    )}
+  <div class="adm-dash">
+    <section aria-labelledby="dash-cal">
+      <h2 class="adm-h2" id="dash-cal">Календар публікацій</h2>
+      <div class="adm-panel">
+        {days.length === 0 ? (
+          <p class="adm-empty">Нічого не заплановано. Дату виходу новини чи завершення акції можна вказати в редакторі — тоді вона з’явиться тут.</p>
+        ) : (
+          <ol class="adm-cal">
+            {days.map((day) => (
+              <li class="adm-cal__day">
+                <div class="adm-cal__date">
+                  <b>{day.day}</b>
+                  <span>{day.month}</span>
+                </div>
+                <div class="adm-cal__events">
+                  <span class="adm-cal__label">{day.label}</span>
+                  {day.events.map((ev) => (
+                    <a class="adm-cal__event" href={`${TYPE_PATH[ev.type]}${ev.id}/`}>
+                      <span class:list={['adm-cal__mark', `adm-cal__mark--${ev.kind}`]} aria-hidden="true">
+                        <Icon name={ev.kind === 'start' ? 'arrow-up-right' : 'clock'} size={16} />
+                      </span>
+                      <span>
+                        <span class="adm-item__title" style="display:block">{ev.title}</span>
+                        <span class="adm-item__sub" style="display:block">
+                          {TYPE_LABEL[ev.type]} — {ev.kind === 'start' ? 'вийде' : 'завершиться'} о {ev.time}{ev.stays ? ', залишиться на сайті як завершена' : ''}
+                        </span>
+                      </span>
+                    </a>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </section>
+
+    <section aria-labelledby="dash-gaps">
+      <h2 class="adm-h2" id="dash-gaps">Заповненість</h2>
+      <div class="adm-panel">
+        {gaps.length === 0 ? (
+          <p class="adm-empty">На сайті ще немає опублікованих записів.</p>
+        ) : (
+          <ul class="adm-list adm-gaps">
+            {gaps.map((g) => g.items.length === 0 ? (
+              <li>
+                <div class="adm-gap adm-gap--ok">
+                  <span class="adm-gap__mark" aria-hidden="true"><Icon name="check" size={16} /></span>
+                  <span class="adm-gap__label">{g.label}</span>
+                  <span class="adm-small adm-muted">немає</span>
+                </div>
+              </li>
+            ) : (
+              <li>
+                <details>
+                  <summary class="adm-gap">
+                    <span class="adm-gap__mark" aria-hidden="true"><Icon name="alert" size={16} /></span>
+                    <span>
+                      <span class="adm-gap__label">{g.label}</span>
+                      <span class="adm-item__sub" style="display:block">{g.hint}</span>
+                    </span>
+                    <span class="adm-gap__count">{g.items.length}<small> із {g.of}</small></span>
+                    <Icon name="chevron-down" size={18} />
+                  </summary>
+                  <ul class="adm-gap__items">
+                    {g.items.map((it) => <li><a href={`${TYPE_PATH[it.type]}${it.id}/`}>{it.title}</a></li>)}
+                  </ul>
+                </details>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <p class="adm-hint" style="margin-top: var(--s-2)">Перевіряються лише записи, які зараз видно на сайті.</p>
+    </section>
   </div>
 </AdminLayout>

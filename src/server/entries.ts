@@ -1,5 +1,5 @@
 /** Reading and saving entries. Every save writes a revision, so history and restore come for free. */
-import { and, asc, count, desc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray } from 'drizzle-orm';
 import { invalidateContent, PUBLIC_BASE } from './store';
 import { normalizePath, putRedirect } from './redirects';
 import { RESERVED_SLUGS } from './pages';
@@ -209,17 +209,3 @@ export async function restoreFromForm(entry: Entry, form: FormData, userId: numb
     .where(and(eq(revisions.id, id), eq(revisions.entryId, entry.id))).limit(1);
   return rev ? restoreRevision(entry, id, userId, formatWhen(rev.createdAt)) : false;
 }
-
-export const recentChanges = (limit = 8) =>
-  getDb()
-    .select({
-      id: revisions.id, createdAt: revisions.createdAt, note: revisions.note, author: users.name,
-      entryId: entries.id, type: entries.type, title: entries.title,
-    })
-    .from(revisions)
-    .innerJoin(entries, eq(entries.id, revisions.entryId))
-    .leftJoin(users, eq(users.id, revisions.userId))
-    // Changes made by people; the initial import is not interesting here.
-    .where(isNotNull(revisions.userId))
-    .orderBy(desc(revisions.id))
-    .limit(limit);
