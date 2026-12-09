@@ -1,7 +1,7 @@
 ---
 /** Category index: four directions as an editorial table of contents, not a grid of identical cards. */
 import Icon from '@/components/ui/Icon.astro';
-import { CATEGORIES, servicesIn, serviceUrl } from '@/data/services';
+import { liveCategories, servicesIn, serviceUrl } from '@/data/services';
 import type { HomeContent } from '@/data/home';
 import { rich } from '@/lib/rich';
 import { homeVars } from '@/lib/content';
@@ -9,8 +9,9 @@ import { homeVars } from '@/lib/content';
 interface Props { data: HomeContent['directions']; eyebrow: string }
 const { data, eyebrow } = Astro.props;
 const vars = homeVars();
-const cats = CATEGORIES.filter((c) => c.id !== 'support');
-const icons = { diagnostics: 'scan', surgery: 'scalpel', specialists: 'stethoscope', kids: 'child' } as const;
+const cats = liveCategories().filter((c) => c.menu);
+// Built-in categories have their own sign; one added in the admin panel gets the common one.
+const icons: Record<string, 'scan' | 'scalpel' | 'stethoscope' | 'child'> = { diagnostics: 'scan', surgery: 'scalpel', specialists: 'stethoscope', kids: 'child' };
 ---
 <section class="section dirs" aria-labelledby="dirs-title">
   <div class="container">
@@ -26,8 +27,8 @@ const icons = { diagnostics: 'scan', surgery: 'scalpel', specialists: 'stethosco
       {cats.map((cat, i) => (
         <li class="dirs__row" data-reveal>
           <div class="dirs__head">
-            <span class="dirs__num tabular">0{i + 1}</span>
-            <span class="dirs__icon"><Icon name={icons[cat.id as keyof typeof icons]} size={22} /></span>
+            <span class="dirs__num tabular">{String(i + 1).padStart(2, '0')}</span>
+            <span class="dirs__icon"><Icon name={icons[cat.id] ?? 'plus'} size={22} /></span>
             <h3 class="dirs__title"><a href={`/services/#${cat.id}`}>{cat.title}</a></h3>
             <p class="dirs__desc">{cat.description}</p>
           </div>

@@ -4,7 +4,7 @@
  * right now and hands it over with setContent() before a page is rendered.
  */
 import type { ImageMetadata } from 'astro';
-import { SERVICES, type ServiceMeta } from '@/data/services';
+import { categoryById, SERVICES, type ServiceMeta } from '@/data/services';
 import { DEFAULT_HOME, type HomeContent } from '@/data/home';
 import { DEFAULT_ABOUT, type AboutContent } from '@/data/about';
 import { HEADS, type PageHead } from '@/data/heads';
@@ -323,7 +323,7 @@ export const homeVars = () => ({
   'лікарів': getDoctors().length,
   'спеціалістів': pluralUk(getDoctors().length, ['спеціаліст', 'спеціалісти', 'спеціалістів']),
   'послуг': SERVICES.length,
-  'напрямів': SERVICES.filter((s) => s.category !== 'support').length,
+  'напрямів': SERVICES.filter((s) => categoryById(s.category).menu).length,
   'телефон': PHONES.main.display,
 });
 

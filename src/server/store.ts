@@ -15,9 +15,10 @@ import { FOOTER_LINKS, MAIN_NAV, type NavItem } from '@/data/navigation';
 import { mergeHome, type HomeContent } from '@/data/home';
 import { mergeAbout, type AboutContent } from '@/data/about';
 import type { PageHead } from '@/data/heads';
-import { SERVICES, SERVICE_ALIASES, type ServiceMeta } from '@/data/services';
+import { CATEGORIES, SERVICES, SERVICE_ALIASES, type ServiceMeta } from '@/data/services';
 import { DOCTOR_GROUPS, type DoctorGroupId } from '@/data/doctors';
 import { applySite, mergeSite, type SiteSettings } from './site-settings';
+import { applyCategories } from './categories';
 import { BINOTEL } from '@/data/analytics';
 
 const MAX_AGE_MS = 30_000;
@@ -78,6 +79,7 @@ async function load() {
     || (r.type === 'promo' && (r.data as Partial<PromoContent>).afterEnd === 'show'));
   const setting = (key: string) => saved.find((r) => r.key === key)?.value;
   applySite(mergeSite(setting('site') as Partial<SiteSettings> | undefined));
+  applyCategories(setting('categories'));
   Object.assign(BINOTEL, { getcall: '', calltracking: '', ...setting('binotel-widgets') });
   redirectMap = new Map(moved.map((r) => [r.from, r.to]));
 
@@ -144,7 +146,9 @@ async function load() {
   const services = rows
     .filter((r) => r.type === 'service')
     .map((r) => {
-      const { content, order, ...meta } = r.data as { content?: ServiceContent; order?: number };
+      const { content, order, ...meta } = r.data as { content?: ServiceContent; order?: number; category?: string };
+      // A service whose category was removed is shown in the first one rather than nowhere.
+      if (!CATEGORIES.some((c) => c.id === meta.category)) meta.category = CATEGORIES[0].id;
       if (content) state.services[r.slug] = content;
       const doctors = links
         .filter((l) => l.serviceId === r.id)

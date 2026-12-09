@@ -16,7 +16,8 @@ import { fromFlat, readFaq, readFlat, toFlat } from '@/server/body';
 import type { Block, FaqItem, Section } from '@/lib/content';
 import { DOCTOR_GROUPS } from '@/data/doctors';
 import { LOCATIONS } from '@/data/site';
-import { CATEGORIES } from '@/data/services';
+import { readCategories } from '@/server/categories';
+import { categoryById } from '@/data/services';
 
 export const prerender = false;
 
@@ -44,6 +45,7 @@ const isNew = Astro.params.id === 'new';
 let entry = isNew ? undefined : await getEntry('doctor', Number(Astro.params.id));
 if (!isNew && !entry) return Astro.redirect(list);
 
+const CATEGORIES = await readCategories();
 let error = '';
 let data = (entry?.data ?? {}) as DoctorData;
 let title = entry?.title ?? '';
@@ -231,7 +233,7 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
         </div>
         <div class="adm-services">
           {CATEGORIES.map((c) => {
-            const items = services.filter((s) => (s.data as { category?: string }).category === c.id);
+            const items = services.filter((s) => categoryById((s.data as { category?: string }).category ?? '').id === c.id);
             return items.length > 0 && (
               <div>
                 <h3>{c.title}</h3>

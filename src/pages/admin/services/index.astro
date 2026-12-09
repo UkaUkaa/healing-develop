@@ -7,14 +7,19 @@ import { eq } from 'drizzle-orm';
 import { entries, getDb, serviceDoctors } from '@/server/db';
 import { invalidateContent } from '@/server/store';
 import { logAction } from '@/server/audit';
-import { CATEGORIES } from '@/data/services';
+import { readCategories } from '@/server/categories';
 import type { PriceGroup } from '@/lib/content';
 
 export const prerender = false;
 
 interface ServiceData { category?: string; order?: number; summary?: string; content?: { prices?: PriceGroup[] } }
 
-const [all, links] = await Promise.all([listEntries('service'), getDb().select().from(serviceDoctors)]);
+const [all, links, CATEGORIES] = await Promise.all([listEntries('service'), getDb().select().from(serviceDoctors), readCategories()]);
+// A service whose category was removed is listed in the first one.
+const categoryOf = (e: { data: unknown }) => {
+  const id = (e.data as ServiceData).category;
+  return CATEGORIES.some((c) => c.id === id) ? id! : CATEGORIES[0].id;
+};
 const byOrder = <T extends { title: string; data: unknown }>(list: T[]) =>
   [...list].sort((a, b) => ((a.data as ServiceData).order ?? 9999) - ((b.data as ServiceData).order ?? 9999) || a.title.localeCompare(b.title, 'uk'));
 
@@ -24,7 +29,7 @@ if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
   const id = Number(form.get('id'));
   const step = form.get('move') === 'up' ? -1 : 1;
-  const groups = CATEGORIES.map((c) => byOrder(all.filter((e) => ((e.data as ServiceData).category ?? 'specialists') === c.id)));
+  const groups = CATEGORIES.map((c) => byOrder(all.filter((e) => categoryOf(e) === c.id)));
   const group = groups.find((g) => g.some((e) => e.id === id));
   if (group) {
     const at = group.findIndex((e) => e.id === id);
@@ -53,7 +58,7 @@ const services = all
     const data = e.data as ServiceData;
     return {
       ...e,
-      category: data.category ?? 'specialists',
+      category: categoryOf(e),
       order: data.order ?? 9999,
       prices: (data.content?.prices ?? []).reduce((n, g) => n + g.items.length, 0),
       doctors: links.filter((l) => l.serviceId === e.id).length,
@@ -63,6 +68,7 @@ const services = all
 const hidden = services.filter((s) => s.status !== 'published').length;
 ---
 <AdminLayout title="Послуги та ціни" section="services" notice={Astro.url.searchParams.has('deleted') ? 'Послугу видалено.' : undefined}>
+  <a slot="actions" class="adm-btn adm-btn--quiet" href="/admin/services/categories/">Категорії</a>
   <a slot="actions" class="adm-btn" href="/admin/services/new/"><Icon name="plus" size={18} /> Додати послугу</a>
   <p slot="lead">
     {services.length} {pluralUk(services.length, ['послуга', 'послуги', 'послуг'])}{hidden > 0 && `, з них ${hidden} не на сайті`}

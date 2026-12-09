@@ -5,7 +5,7 @@
  * Optional fields and texts are set in the admin panel ("Форма запису").
  */
 import Icon from '@/components/ui/Icon.astro';
-import { CATEGORIES, servicesIn } from '@/data/services';
+import { liveCategories, servicesIn } from '@/data/services';
 import { getBookingSettings, getDoctors } from '@/lib/content';
 import { PHONES } from '@/data/site';
 
@@ -55,7 +55,7 @@ const cfg = getBookingSettings();
         <select class="select" id={f('service')} name="service" required aria-describedby={f('service-err')} data-service-select>
           <option value="">Оберіть зі списку</option>
           <option value="unsure">Не знаю — допоможіть обрати</option>
-          {CATEGORIES.map((cat) => (
+          {liveCategories().map((cat) => (
             <optgroup label={cat.title}>
               {servicesIn(cat.id).map((s) => <option value={s.slug} selected={s.slug === service}>{s.title}</option>)}
             </optgroup>

@@ -417,6 +417,12 @@ details[open] > .adm-gap > svg { rotate: 180deg; }
 .adm-sortable { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; scroll-margin-top: 6rem; }
 .adm-sortable[hidden] { display: none; }
 .adm-sort { display: flex; gap: 2px; padding-left: var(--s-3); }
+
+/* Service categories: one panel per category, with its place and removal in the head. */
+.adm-cat__head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2) var(--s-3); }
+.adm-cat__head .adm-sort { padding-left: 0; }
+.adm-cat__head h2 { margin-right: auto; }
+.adm-cat__del { margin-left: var(--s-2); }
 .adm-sortable > .adm-item { padding-left: var(--s-3); border-radius: 0 !important; }
 .adm-sortable.is-moved { background: var(--sage-50); box-shadow: inset 3px 0 0 var(--moss); }
 

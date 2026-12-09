@@ -4,45 +4,58 @@
  */
 import type { Location } from './site';
 
-export type CategoryId = 'diagnostics' | 'surgery' | 'specialists' | 'kids' | 'support';
+/** Built-in ids are fixed; categories added in the admin panel get an id made from their title. */
+export type CategoryId = string;
 
 export interface Category {
   id: CategoryId;
   title: string;
+  /** Short name for the catalogue tabs. */
   short: string;
   description: string;
+  /** Has its own column in the menu and the footer and a row on the home page. */
+  menu: boolean;
 }
 
+/**
+ * What the code ships with. An administrator can rename, reorder, add and remove categories
+ * (src/server/categories.ts) — the saved list replaces the contents of this array in place.
+ */
 export const CATEGORIES: Category[] = [
   {
     id: 'diagnostics',
     title: 'Діагностика',
     short: 'Діагностика',
     description: 'МРТ 3 Тесла та 1,5 Тесла, УЗД, цифровий рентген, ЕЕГ, ЕНМГ, ендоскопія та аналізи.',
+    menu: true,
   },
   {
     id: 'surgery',
     title: 'Хірургія',
     short: 'Хірургія',
     description: 'Операції на хребті, суглобах, серці та судинах, лікування варикозу. Власні операційні та стаціонар.',
+    menu: true,
   },
   {
     id: 'specialists',
     title: 'Консультації спеціалістів',
     short: 'Дорослим',
     description: 'Прийом профільних лікарів: неврологія, кардіологія, гастроентерологія, ЛОР та інші напрями.',
+    menu: true,
   },
   {
     id: 'kids',
     title: 'Дітям',
     short: 'Дітям',
     description: 'Напрям «Здорова дитина»: педіатрія, дитячі хірург, невролог, ортопед, гастроентеролог, психолог і логопед.',
+    menu: true,
   },
   {
     id: 'support',
     title: 'Супровід',
     short: 'Супровід',
     description: 'Медичне перевезення пацієнтів по Україні та за кордон із лікарем у машині.',
+    menu: false,
   },
 ];
 
@@ -455,5 +468,8 @@ export const serviceBySlug = (slug: string) => {
   return SERVICES.find((s) => s.slug === current);
 };
 export const servicesIn = (cat: CategoryId) => SERVICES.filter((s) => s.category === cat);
-export const categoryById = (id: CategoryId) => CATEGORIES.find((c) => c.id === id)!;
+/** Categories the public site lists: one with no published service has nothing to show yet. */
+export const liveCategories = () => CATEGORIES.filter((c) => SERVICES.some((s) => s.category === c.id));
+/** A service always belongs to a category: an id that no longer exists falls back to the first one. */
+export const categoryById = (id: CategoryId) => CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[0];
 export const serviceUrl = (slug: string) => `/services/${slug}/`;
