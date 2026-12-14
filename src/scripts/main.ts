@@ -44,8 +44,18 @@ initReveal();
 initMobileBar();
 initTypewriters();
 
-// Calls and chats are counted for analytics; see src/scripts/track.ts.
+// Calls, chats and booking buttons are counted for analytics; see src/scripts/track.ts.
+// Capture phase: the booking dialog cancels the button's navigation, and the count must not depend on it.
 document.addEventListener('click', (e) => {
-  const link = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href^="tel:"], a[href^="viber:"]');
-  if (link) track(link.href.startsWith('tel:') ? 'phone_click' : 'viber_click', { page: location.pathname });
-});
+  const target = e.target as HTMLElement;
+  const book = target.closest<HTMLElement>('[data-book]');
+  if (book) {
+    track('booking_click', { source: book.dataset.source || 'other', page: location.pathname,
+      ...(book.dataset.service ? { service: book.dataset.service } : {}), ...(book.dataset.doctor ? { doctor: book.dataset.doctor } : {}) });
+    return;
+  }
+  const link = target.closest<HTMLAnchorElement>('a[href^="tel:"], a[href^="viber:"]');
+  if (!link) return;
+  if (link.href.startsWith('tel:')) track('phone_click', { number: link.href.slice(4).replace(/[^\d+]/g, ''), page: location.pathname });
+  else track('viber_click', { page: location.pathname });
+}, true);

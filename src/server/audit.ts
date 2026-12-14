@@ -84,7 +84,7 @@ const LABELS: Record<string, string> = {
   columns: 'колонки', faces: 'лікарі на фото', icon: 'значок', alt: 'опис фото', show: 'показувати на сторінці',
   // Settings
   phones: 'Телефони', main: 'основний', second: 'другий', viber: 'Viber', ct: 'КТ', emails: 'Електронна пошта', privacy: 'для питань про дані',
-  social: 'Соцмережі', instagram: 'Instagram', facebook: 'Facebook', analytics: 'Лічильники', gtm: 'Google Tag Manager', ga4: 'Google Analytics', ads: 'Google Ads',
+  social: 'Соцмережі', instagram: 'Instagram', facebook: 'Facebook', analytics: 'Лічильники', gtm: 'Google Tag Manager', ga4: 'Google Analytics', ads: 'Google Ads', adsBooking: 'Конверсія Ads «Заявка»', adsPhone: 'Конверсія Ads «Дзвінок»',
   street: 'адреса', hours: 'години роботи', mapQuery: 'пошук на карті', number: 'номер',
   recipients: 'Кому надсилати заявки', showDoctor: 'Поле «Лікар»', showComment: 'Поле «Коментар»', phoneHint: 'Підказка до телефону',
   commentHint: 'Підказка до коментаря', successText: 'Текст після надсилання', getcall: 'Віджет GetCall', calltracking: 'Віджет Call Tracking',

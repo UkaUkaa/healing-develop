@@ -48,8 +48,13 @@ if (image) {
 }
 
 // Counters from the admin panel. With Tag Manager the other two are set up inside it, so only it is loaded.
-const { gtm, ga4, ads } = ANALYTICS;
+const { gtm, ga4, ads, adsBooking, adsPhone } = ANALYTICS;
 const gtagIds = gtm ? [] : [ga4, ads].filter(Boolean);
+// What src/scripts/track.ts needs: which way events go and which of them are Ads conversions.
+const trackConfig = gtm ? { mode: 'gtm', conversions: {} }
+  : gtagIds.length ? { mode: 'gtag', conversions: ads ? Object.fromEntries(
+    ([['booking_sent', adsBooking], ['phone_click', adsPhone]] as const).filter(([, label]) => label).map(([e, label]) => [e, `${ads}/${label}`])) : {} }
+  : null;
 // Binotel widgets: each code set in the admin panel loads Binotel's own script.
 const binotel = (['getcall', 'calltracking'] as const).filter((k) => BINOTEL[k]).map((k) => `https://widgets.binotel.com/${k}/widgets/${BINOTEL[k]}.js`);
 
@@ -90,6 +95,7 @@ if (breadcrumbs?.length) schemas.push(breadcrumbSchema(site, breadcrumbs));
     <meta name="twitter:card" content="summary_large_image" />
 
     <script is:inline>document.documentElement.classList.add('js');</script>
+    {trackConfig && <script is:inline define:vars={{ trackConfig }}>window.healingTrack = trackConfig;</script>}
     {gtm && <script is:inline define:vars={{ gtm }}>
       window.dataLayer = window.dataLayer || [];
       window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });

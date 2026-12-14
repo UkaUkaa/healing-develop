@@ -20,7 +20,7 @@ export interface SiteSettings {
   locations: Record<Location['id'], LocationSettings>;
   emails: { main: string; privacy: string };
   social: { instagram: string; facebook: string };
-  analytics: { gtm: string; ga4: string; ads: string };
+  analytics: { gtm: string; ga4: string; ads: string; adsBooking: string; adsPhone: string };
 }
 
 /** Any way of typing a Ukrainian number → its 9 significant digits, or null. */
@@ -50,7 +50,7 @@ export const DEFAULT_SITE: SiteSettings = {
   }])) as SiteSettings['locations'],
   emails: { ...SITE.emails },
   social: { instagram: SITE.social[0].href, facebook: SITE.social[1].href },
-  analytics: { gtm: '', ga4: '', ads: '' },
+  analytics: { gtm: '', ga4: '', ads: '', adsBooking: '', adsPhone: '' },
 };
 
 /** Saved values over the defaults, section by section, so a setting added later still has a value. */
