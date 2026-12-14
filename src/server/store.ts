@@ -15,7 +15,7 @@ import { FOOTER_LINKS, MAIN_NAV, type NavItem } from '@/data/navigation';
 import { mergeHome, type HomeContent } from '@/data/home';
 import { mergeAbout, type AboutContent } from '@/data/about';
 import type { PageHead } from '@/data/heads';
-import { CATEGORIES, SERVICES, SERVICE_ALIASES, type ServiceMeta } from '@/data/services';
+import { CATEGORIES, SERVICES, SERVICE_ALIASES, relinkServices, resetServiceLookup, type ServiceMeta } from '@/data/services';
 import { doctorGroupId } from '@/data/doctors';
 import { applySite, mergeSite, type SiteSettings } from './site-settings';
 import { applyCategories } from './categories';
@@ -163,6 +163,10 @@ async function load() {
 
   // SERVICES is imported by many components as a plain list — replace its contents in place.
   SERVICES.splice(0, SERVICES.length, ...services);
+  resetServiceLookup();
+  // Links to services in the home and about pages follow the services' current addresses.
+  state.home = relinkServices(state.home);
+  state.about = relinkServices(state.about);
   // The "Акції" link exists only while at least one promo is running.
   for (const [nav, after] of [[MAIN_NAV, '/news/'], [FOOTER_LINKS, '/news/']] as [NavItem[], string][]) {
     const at = nav.findIndex((n) => n.href === PROMO_LINK.href);

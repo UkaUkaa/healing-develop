@@ -1,8 +1,10 @@
 ---
 import Icon from '@/components/ui/Icon.astro';
-import { liveCategories, servicesIn, serviceUrl } from '@/data/services';
+import { liveCategories, serviceLink, servicesIn, serviceUrl } from '@/data/services';
 
 const columns = liveCategories().filter((c) => c.menu);
+const mrt = serviceLink('mrt-3t');
+const transport = serviceLink('medical-transport');
 ---
 <div id="mega-menu" class="mega" data-mega-panel hidden>
   <div class="container mega__inner">
@@ -22,16 +24,16 @@ const columns = liveCategories().filter((c) => c.menu);
       ))}
     </div>
     <aside class="mega__aside on-dark" aria-label="Швидкий доступ">
-      <a class="mega__feature" href={serviceUrl('mrt-3t')}>
+      {mrt && <a class="mega__feature" href={mrt}>
         <span class="mega__feature-k">Новий томограф</span>
         <span class="mega__feature-t">МРТ 3 Тесла</span>
         <span class="mega__feature-d">SIEMENS MAGNETOM Verio · тунель 70 см · вул. Велика Бердичівська, 77</span>
         <span class="mega__feature-go"><Icon name="arrow-right" size={18} /></span>
-      </a>
-      <a class="mega__mini" href={serviceUrl('medical-transport')}>
+      </a>}
+      {transport && <a class="mega__mini" href={transport}>
         <Icon name="car" size={20} />
         <span><strong>Медичне перевезення</strong><br />лікар у машині, Україна та за кордон</span>
-      </a>
+      </a>}
       <a class="mega__mini" href="/services/#guide">
         <Icon name="stethoscope" size={20} />
         <span><strong>Не знаєте, до кого звернутися?</strong><br />Підказки за скаргами</span>

@@ -13,7 +13,7 @@ import ContentSections from '@/components/sections/ContentSections.astro';
 import BookingSection from '@/components/sections/BookingSection.astro';
 import { isUpload, getService, doctorsFor, getImage, blocksToText, truncate, doctorUrl, prettySpecialty, pluralUk, getSeo } from '@/lib/content';
 import { groupSections, tocLabel } from '@/lib/sections';
-import { categoryById, serviceBySlug, serviceUrl } from '@/data/services';
+import { categoryById, kidsCategory, serviceBySlug, serviceUrl } from '@/data/services';
 import { LOCATIONS, PHONES, SITE, mapsDirections } from '@/data/site';
 import { faqSchema, serviceSchema } from '@/lib/schema';
 
@@ -81,8 +81,8 @@ if (c.faq.length) schemas.push(faqSchema(c.faq.map((f) => ({ q: f.q, a: blocksTo
                 </a>
               </li>
             ))}
-            {s.slug === 'mrt-1-5t' && <li><span class="tag"><Icon name="pin" size={14} /> КТ — {SITE.ct.city}</span></li>}
-            {s.category === 'kids' && <li><span class="tag tag--solid"><Icon name="child" size={14} /> Для дітей</span></li>}
+            {s.slug === serviceBySlug('mrt-1-5t')?.slug && <li><span class="tag"><Icon name="pin" size={14} /> КТ — {SITE.ct.city}</span></li>}
+            {s.category === kidsCategory()?.id && <li><span class="tag tag--solid"><Icon name="child" size={14} /> Для дітей</span></li>}
             {priceCount > 0 && <li><a href="#prices" class="tag">{priceCount <= 3 ? 'Вартість прийому' : `Ціни: ${priceCount} ${pluralUk(priceCount, ['позиція', 'позиції', 'позицій'])}`}</a></li>}
           </ul>
 

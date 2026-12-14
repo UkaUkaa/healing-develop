@@ -6,18 +6,22 @@ import MegaMenu from '@/components/navigation/MegaMenu.astro';
 import MobileMenu from '@/components/navigation/MobileMenu.astro';
 import { MAIN_NAV } from '@/data/navigation';
 import { PHONES, LOCATIONS } from '@/data/site';
+import { serviceLink } from '@/data/services';
 
 const path = Astro.url.pathname;
 const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
 const [berd, chud] = LOCATIONS;
+const transport = serviceLink('medical-transport');
 ---
 <div class="utility" aria-label="Коротка інформація">
   <div class="container utility__inner">
     <p class="utility__item"><Icon name="clock" size={16} /> {chud.name} — <strong>{chud.hours?.toLowerCase()}</strong></p>
     <p class="utility__item"><Icon name="pin" size={16} /> {berd.name}</p>
-    <a class="utility__item utility__link" href="/services/medical-transport/">
-      <Icon name="car" size={16} /> Медичне перевезення по Україні та за кордон
-    </a>
+    {transport && (
+      <a class="utility__item utility__link" href={transport}>
+        <Icon name="car" size={16} /> Медичне перевезення по Україні та за кордон
+      </a>
+    )}
   </div>
 </div>
 

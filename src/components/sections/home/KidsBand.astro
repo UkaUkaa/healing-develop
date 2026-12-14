@@ -1,7 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 import Icon from '@/components/ui/Icon.astro';
-import { servicesIn, serviceUrl } from '@/data/services';
+import { kidsCategory, servicesIn, serviceUrl } from '@/data/services';
 import type { HomeContent } from '@/data/home';
 import { rich } from '@/lib/rich';
 import { homeImage, homeVars } from '@/lib/content';
@@ -10,7 +10,9 @@ interface Props { data: HomeContent['kids'] }
 const { data } = Astro.props;
 const vars = homeVars();
 const sign = homeImage(data.image);
-const kids = servicesIn('kids');
+// Services of the children's category, whatever it is called in the admin panel.
+const kidsCat = kidsCategory();
+const kids = kidsCat ? servicesIn(kidsCat.id) : [];
 ---
 <section class="section kids" aria-labelledby="kids-title">
   <div class="container kids__grid">

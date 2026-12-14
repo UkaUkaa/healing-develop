@@ -466,10 +466,100 @@ export const SERVICES: ServiceMeta[] = [
 
 /** First address of a service → its current one, for services renamed in the admin panel (filled by src/server/store.ts). */
 export const SERVICE_ALIASES: Record<string, string> = {};
+
+/**
+ * The services the code ships with, kept before the database list replaces SERVICES.
+ * Code and default texts name services by these addresses (/services/neurology/ …); when the
+ * services in the database have other addresses (made in the admin panel or carried over from
+ * the old site), each built-in one is matched to the current service with the same name.
+ */
+const BUILT_IN = SERVICES.map((s) => ({ slug: s.slug, layout: s.layout, names: [s.title, s.menuTitle ?? ''] }));
+/** Lower case, without remarks in brackets or quotes, Latin look-alikes as Cyrillic (3T → 3Т). */
+const normName = (t: string) =>
+  t.toLowerCase().replace(/\([^)]*\)|«[^»]*»/g, ' ').replace(/t/g, 'т').replace(/[’'`]/g, '').replace(/[^0-9a-zа-яіїєґ,]+/g, ' ').trim();
+let builtInMatch: Map<string, string> | null = null;
+/** Call after SERVICES changes, so that built-in addresses are matched again. */
+export const resetServiceLookup = () => { builtInMatch = null; };
+function matchBuiltIn(slug: string): string | undefined {
+  if (!builtInMatch) {
+    builtInMatch = new Map();
+    const current = SERVICES.map((s) => ({ slug: s.slug, layout: s.layout, names: [s.title, s.menuTitle ?? ''].map(normName).filter(Boolean) }));
+    const prefix = (a: string, b: string) => a.length >= 4 && (b.startsWith(`${a} `) || b.startsWith(`${a},`));
+    for (const b of BUILT_IN) {
+      if (current.some((s) => s.slug === b.slug)) continue;
+      const names = b.names.map(normName).filter(Boolean);
+      // A layout only one service has (medical transport) identifies it whatever it is called.
+      const sameLayout = current.filter((s) => s.layout === b.layout);
+      const byLayout = BUILT_IN.filter((x) => x.layout === b.layout).length === 1 && sameLayout.length === 1 ? sameLayout[0] : undefined;
+      const found =
+        current.find((s) => s.names.some((n) => names.includes(n))) ??
+        current.find((s) => s.names.some((n) => names.some((m) => prefix(n, m) || prefix(m, n)))) ??
+        byLayout;
+      if (found) builtInMatch.set(b.slug, found.slug);
+    }
+  }
+  return builtInMatch.get(slug);
+}
+
+/** The published service at this address, or at the address it had before, or the one a built-in address stands for. */
 export const serviceBySlug = (slug: string) => {
   const current = SERVICE_ALIASES[slug] ?? slug;
-  return SERVICES.find((s) => s.slug === current);
+  return SERVICES.find((s) => s.slug === current) ?? SERVICES.find((s) => s.slug === matchBuiltIn(slug));
 };
+/** Link to the service a built-in or old address stands for; null when no such service is published. */
+export const serviceLink = (slug: string) => {
+  const s = serviceBySlug(slug);
+  return s ? serviceUrl(s.slug) : null;
+};
+/** Rewrites a link to /services/<address>/ to the service's current address; any other link is returned as it is. */
+export const liveServiceHref = (href: string) => {
+  const m = /^\/services\/([^/?#]+)\/?(.*)$/.exec(href);
+  const s = m && serviceBySlug(m[1]);
+  return s && m ? `${serviceUrl(s.slug)}${m[2].replace(/^\//, '')}` : href;
+};
+/** Every link to a service inside a block of content (home page, about page), rewritten to the current address. */
+export function relinkServices<T>(value: T): T {
+  // A link field ("/services/x/") or a link inside text ("[МРТ](/services/x/)").
+  // A link to a service that is not published leads to the catalogue rather than to a missing page.
+  if (typeof value === 'string') {
+    return value.replace(/(^|\]\()\/services\/([^/?#)\s]+)\//g, (_all, before: string, slug: string) => {
+      const s = serviceBySlug(slug);
+      return `${before}${s ? serviceUrl(s.slug) : '/services/'}`;
+    }) as T;
+  }
+  if (Array.isArray(value)) return value.map(relinkServices) as T;
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, relinkServices(v)])) as T;
+  }
+  return value;
+}
+
+/**
+ * The category for children: the built-in "kids", or the one an administrator named for children
+ * ("Дітям", "Дитячий центр" …), or the one where most services have the children's layout.
+ */
+export function kidsCategory(): Category | undefined {
+  return CATEGORIES.find((c) => c.id === 'kids')
+    ?? CATEGORIES.find((c) => /(^|\s)(діт|дит)/i.test(`${c.title} ${c.short}`))
+    ?? CATEGORIES.find((c) => {
+      const list = SERVICES.filter((s) => s.category === c.id);
+      return list.length > 0 && list.filter((s) => s.layout === 'kids').length * 2 > list.length;
+    });
+}
+
+/** Sign for a category: by the built-in id, otherwise by what its title says. */
+export function categoryIcon(c: Category): 'scan' | 'scalpel' | 'stethoscope' | 'child' | 'car' | 'plus' {
+  const byId: Record<string, 'scan' | 'scalpel' | 'stethoscope' | 'child' | 'car'> = { diagnostics: 'scan', surgery: 'scalpel', specialists: 'stethoscope', kids: 'child', support: 'car' };
+  if (byId[c.id]) return byId[c.id];
+  const t = `${c.title} ${c.short}`.toLowerCase();
+  if (c.id === kidsCategory()?.id) return 'child';
+  if (/діагност|мрт|томограф|узд|рентген|аналіз/.test(t)) return 'scan';
+  if (/хірург|операц/.test(t)) return 'scalpel';
+  if (/консульт|спеціаліст|лікар|дорослим/.test(t)) return 'stethoscope';
+  if (/перевез|транспорт|супровід/.test(t)) return 'car';
+  return 'plus';
+}
+
 export const servicesIn = (cat: CategoryId) => SERVICES.filter((s) => s.category === cat);
 /** Categories the public site lists: one with no published service has nothing to show yet. */
 export const liveCategories = () => CATEGORIES.filter((c) => SERVICES.some((s) => s.category === c.id));
