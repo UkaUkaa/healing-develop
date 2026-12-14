@@ -42,6 +42,12 @@ if (Astro.request.method === 'POST') {
     if (v && !shape.test(v)) problems.push(`${label}: ідентифікатор має вигляд ${example}.`);
     return v;
   };
+  /** Conversion label from Google Ads; a pasted "AW-123/label" (the whole send_to) is cut down to the label. */
+  const conversion = (key: string, label: string) => {
+    const v = str(form, key, 80).replace(/^AW-\d+\//i, '');
+    if (v && !/^[A-Za-z0-9_-]{6,40}$/.test(v)) problems.push(`${label}: мітка конверсії має вигляд AbC-D_efG12 (частина після «AW-…/»).`);
+    return v;
+  };
 
   const next: SiteSettings = {
     phones: {
@@ -65,6 +71,8 @@ if (Astro.request.method === 'POST') {
       gtm: counter('gtm', 'Google Tag Manager', /^GTM-[A-Z0-9]{4,12}$/, 'GTM-XXXXXXX'),
       ga4: counter('ga4', 'Google Analytics', /^G-[A-Z0-9]{6,14}$/, 'G-XXXXXXXXXX'),
       ads: counter('ads', 'Google Ads', /^AW-\d{6,14}$/, 'AW-1234567890'),
+      adsBooking: conversion('adsBooking', 'Конверсія «Заявка»'),
+      adsPhone: conversion('adsPhone', 'Конверсія «Дзвінок»'),
     },
   };
   cfg = next;
@@ -192,7 +200,18 @@ const notice = Astro.url.searchParams.has('saved') ? 'Зміни збереже�
             <input class="adm-input" id="ads" name="ads" value={cfg.analytics.ads} placeholder="AW-1234567890" spellcheck="false" autocapitalize="characters" />
           </div>
         </div>
-        <p class="adm-hint">Сайт повідомляє лічильнику про три події: надіслану заявку (booking_sent), натискання на телефон (phone_click) і на Viber (viber_click). Імена й номери відвідувачів туди не передаються.</p>
+        <div class="adm-row">
+          <div class="adm-field">
+            <label for="adsBooking">Конверсія Ads «Заявка»</label>
+            <input class="adm-input" id="adsBooking" name="adsBooking" value={cfg.analytics.adsBooking} placeholder="AbC-D_efG12" spellcheck="false" autocapitalize="off" />
+          </div>
+          <div class="adm-field">
+            <label for="adsPhone">Конверсія Ads «Дзвінок»</label>
+            <input class="adm-input" id="adsPhone" name="adsPhone" value={cfg.analytics.adsPhone} placeholder="AbC-D_efG12" spellcheck="false" autocapitalize="off" />
+          </div>
+        </div>
+        <p class="adm-hint">Мітка конверсії — частина після «AW-…/» у коді конверсії з кабінету Google Ads. Працює, коли Tag Manager не заповнено; з Tag Manager конверсії налаштовують у ньому.</p>
+        <p class="adm-hint">Сайт повідомляє лічильнику про чотири події: натискання кнопки запису (booking_click, з місцем кнопки в source), надіслану заявку (booking_sent), натискання на телефон (phone_click, з номером центру) і на Viber (viber_click). Кожна дія рахується один раз. Імена й номери відвідувачів туди не передаються.</p>
       </section>
     </form>
 
