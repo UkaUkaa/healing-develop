@@ -5,7 +5,7 @@
  */
 import { desc, lt } from 'drizzle-orm';
 import { formEvents, getDb } from './db';
-import { mailError, mailReady, sendMail } from './mail';
+import { mailError, mailReady, readMailConfig, sendMail } from './mail';
 import { extraFieldName, getBookingSettings, getDoctor } from '@/lib/content';
 import { serviceBySlug } from '@/data/services';
 import { PHONES } from '@/data/site';
@@ -88,7 +88,8 @@ export async function handleBooking(input: Record<string, unknown>, ip: string):
   if (!allowed(ip)) return { status: 429, body: { ok: false, message: `Забагато заявок за короткий час. ${CALL}` } };
 
   // No mail settings on the server (local copy, demo): nothing is sent and the form says so.
-  if (!mailReady()) return { status: 200, body: { ok: true, demo: true } };
+  const mail = await readMailConfig();
+  if (!mailReady(mail)) return { status: 200, body: { ok: true, demo: true } };
 
   if (!cfg.recipients.length) {
     await journal(false, 'Не вказано, кому надсилати заявки');
@@ -118,7 +119,7 @@ export async function handleBooking(input: Record<string, unknown>, ip: string):
       text: `Нова заявка на прийом із сайту.\n\n${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\nЗаявка ніде на сайті не зберігається — це єдина копія.`,
       html: `<p>Нова заявка на прийом із сайту.</p><table cellpadding="6" style="border-collapse:collapse">${rows.map(([k, v]) =>
         `<tr><td style="color:#666;vertical-align:top">${esc(k)}</td><td><b>${k === 'Телефон' ? `<a href="tel:${esc(v)}">${esc(v)}</a>` : esc(v).replace(/\n/g, '<br>')}</b></td></tr>`).join('')}</table><p style="color:#666">Заявка ніде на сайті не зберігається — це єдина копія.</p>`,
-    });
+    }, mail);
   } catch (e) {
     await journal(false, mailError(e));
     return { status: 502, body: { ok: false, message: `Не вдалося передати заявку. Спробуйте ще раз за хвилину або зателефонуйте: ${PHONES.main.display}.` } };
@@ -129,7 +130,7 @@ export async function handleBooking(input: Record<string, unknown>, ip: string):
 
 /** "Надіслати тестовий лист" in the admin panel. Returns an error text or null. */
 export async function sendTestMail(to: string[]): Promise<string | null> {
-  if (!mailReady()) return 'На сервері не налаштовано пошту (змінні SMTP_*).';
+  if (!mailReady(await readMailConfig())) return 'Спершу вкажіть поштову скриньку сайту, з якої надсилатимуться листи.';
   if (!to.length) return 'Спершу вкажіть і збережіть адресу отримувача.';
   try {
     await sendMail({ to, subject: 'Перевірка форми запису на сайті', text: 'Це тестовий лист із керування сайтом ХІЛІНГ. Якщо ви його бачите — заявки з форми запису надходитимуть на цю адресу.' });

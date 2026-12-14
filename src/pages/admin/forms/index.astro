@@ -4,7 +4,7 @@ import AdminLayout from '@/components/admin/AdminLayout.astro';
 import Icon from '@/components/ui/Icon.astro';
 import { formatWhen, str } from '@/server/admin';
 import { recentFormEvents, sendTestMail } from '@/server/booking';
-import { mailReady, mailSender } from '@/server/mail';
+import { checkMailbox, mailReady, readMailConfig, saveMailConfig } from '@/server/mail';
 import { fieldsToList, parseEmails, readBookingSettings, readExtraFields, saveBookingSettings } from '@/server/settings';
 import { DEFAULT_BOOKING, EXTRA_FIELD_TYPES, MAX_EXTRA_FIELDS } from '@/lib/content';
 import ListField from '@/components/admin/ListField.astro';
@@ -18,10 +18,41 @@ const self = '/admin/forms/';
 let cfg = await readBookingSettings();
 let recipients = cfg.recipients.join('\n');
 let error = '';
+let mail = await readMailConfig();
+/** What was typed into the mailbox fields, kept when they come back with an error. */
+let mailForm = { host: mail.host, port: mail.port, user: mail.user, from: mail.source === 'admin' && mail.from !== mail.user ? mail.from : '' };
+let mailProblem = '';
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
-  if (form.get('_action') === 'test') {
+  if (form.get('_action') === 'mail') {
+    if (mail.source === 'env') error = 'Поштову скриньку задано на хостингу (змінні SMTP_*) — змінити її тут неможливо.';
+    else {
+      const host = str(form, 'smtp_host', 120).toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/\/.*$/, '');
+      const port = Number(form.get('smtp_port')) === 587 ? 587 : 465;
+      const login = str(form, 'smtp_user', 120);
+      const from = str(form, 'smtp_from', 120).toLowerCase();
+      const password = String(form.get('smtp_password') ?? '').slice(0, 200);
+      mailForm = { host, port, user: login, from };
+      const email = /^[^\s@,;<>]+@[^\s@,;<>]+\.[a-z]{2,}$/i;
+      if (form.get('clear') === '1') {
+        await saveMailConfig({ host: '', port: 465, user: '', password: '', from: '' }, user.id);
+        return Astro.redirect(`${self}?mailoff=1`);
+      }
+      if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) mailProblem = 'Вкажіть адресу поштового сервера, наприклад smtp.gmail.com.';
+      else if (!login) mailProblem = 'Вкажіть логін — зазвичай це адреса скриньки.';
+      else if (!(from || login).includes('@') || !email.test(from || login)) mailProblem = 'Вкажіть адресу відправника: логін не схожий на адресу пошти.';
+      else if (!password && !(mail.source === 'admin' && mail.password)) mailProblem = 'Вкажіть пароль скриньки.';
+      else {
+        await saveMailConfig({ host, port, user: login, password, from: from || login }, user.id);
+        mail = await readMailConfig();
+        // Signing in right away tells whether the address, port, login and password fit together.
+        const problem = await checkMailbox(mail);
+        if (!problem) return Astro.redirect(`${self}?mailok=1`);
+        mailProblem = `Збережено, але увійти в скриньку не вдалося: ${problem}. Перевірте сервер, порт, логін і пароль.`;
+      }
+    }
+  } else if (form.get('_action') === 'test') {
     const problem = await sendTestMail(cfg.recipients);
     if (!problem) return Astro.redirect(`${self}?tested=1`);
     error = problem;
@@ -50,9 +81,11 @@ if (Astro.request.method === 'POST') {
 }
 
 const events = await recentFormEvents();
-const ready = mailReady();
+const ready = mailReady(mail);
 const q = Astro.url.searchParams;
-const notice = q.has('saved') ? 'Зміни збережено. Форма на сайті вже працює по-новому.'
+const notice = q.has('mailok') ? 'Скриньку збережено, вхід у неї працює. Надішліть тестовий лист, щоб перевірити доставку.'
+  : q.has('mailoff') ? 'Скриньку прибрано. Форма працює в демонстраційному режимі.'
+  : q.has('saved') ? 'Зміни збережено. Форма на сайті вже працює по-новому.'
   : q.has('tested') ? `Тестовий лист надіслано на ${cfg.recipients.join(', ')}. Перевірте пошту (і папку «Спам»).` : undefined;
 const lastFailed = events[0] && !events[0].ok;
 ---
@@ -61,7 +94,7 @@ const lastFailed = events[0] && !events[0].ok;
 
   {!ready ? (
     <p class="adm-note adm-note--warn adm-note--block"><Icon name="info" size={18} />
-      <span><b>Зараз форма працює в демонстраційному режимі: заявки нікуди не надсилаються.</b> Щоб увімкнути надсилання, на сервері треба вказати поштову скриньку сайту (змінні SMTP_* у налаштуваннях хостингу) — це робить розробник.</span></p>
+      <span><b>Зараз форма працює в демонстраційному режимі: заявки нікуди не надсилаються.</b> Щоб увімкнути надсилання, вкажіть нижче поштову скриньку, з якої сайт надсилатиме листи.</span></p>
   ) : !cfg.recipients.length ? (
     <p class="adm-note adm-note--bad"><Icon name="alert" size={18} /> Не вказано, кому надсилати заявки, тому відвідувачі бачать помилку. Додайте адресу нижче.</p>
   ) : lastFailed && (
@@ -69,6 +102,59 @@ const lastFailed = events[0] && !events[0].ok;
   )}
 
   <div class="adm-edit">
+    <div class="adm-fields">
+    <form method="post" class="adm-panel adm-panel--pad adm-fields" autocomplete="off">
+      <input type="hidden" name="_action" value="mail" />
+      <div>
+        <h2>Поштова скринька сайту</h2>
+        <p class="adm-hint">З цієї скриньки сайт надсилає заявки. Це може бути скринька на хостингу, Gmail чи ukr.net. Пароль зберігається лише на сервері й тут не показується.</p>
+      </div>
+      {mailProblem && <p class="adm-note adm-note--bad" style="margin:0"><Icon name="alert" size={18} /> {mailProblem}</p>}
+      {mail.source === 'env' ? (
+        <p class="adm-saved">Скриньку задано на хостингу: <b>{mail.from}</b> через {mail.host}:{mail.port}. Змінити її можна лише там (змінні SMTP_*).</p>
+      ) : (
+        <>
+          <div class="adm-row">
+            <div class="adm-field">
+              <label for="smtp_host">Поштовий сервер (SMTP)</label>
+              <input class="adm-input" id="smtp_host" name="smtp_host" value={mailForm.host} maxlength="120" placeholder="smtp.gmail.com" spellcheck="false" autocapitalize="off" />
+            </div>
+            <div class="adm-field">
+              <label for="smtp_port">Порт</label>
+              <select class="adm-select" id="smtp_port" name="smtp_port">
+                <option value="465" selected={mailForm.port !== 587}>465 — SSL</option>
+                <option value="587" selected={mailForm.port === 587}>587 — STARTTLS</option>
+              </select>
+            </div>
+          </div>
+          <div class="adm-row">
+            <div class="adm-field">
+              <label for="smtp_user">Логін</label>
+              <input class="adm-input" id="smtp_user" name="smtp_user" value={mailForm.user} maxlength="120" placeholder="no-reply@healing.zt.ua" spellcheck="false" autocapitalize="off" autocomplete="off" />
+            </div>
+            <div class="adm-field">
+              <label for="smtp_password">Пароль</label>
+              <input class="adm-input" id="smtp_password" name="smtp_password" type="password" maxlength="200" autocomplete="new-password"
+                placeholder={mail.source === 'admin' && mail.password ? '•••••••• (збережено)' : ''} />
+            </div>
+          </div>
+          <div class="adm-field">
+            <label for="smtp_from">Адреса відправника <span class="adm-hint">— за бажанням</span></label>
+            <input class="adm-input" id="smtp_from" name="smtp_from" value={mailForm.from} maxlength="120" placeholder={mailForm.user || 'як логін'} spellcheck="false" autocapitalize="off" />
+            <span class="adm-hint">Якщо порожньо, листи йдуть від імені логіна.</span>
+          </div>
+          <details class="adm-hint">
+            <summary>Де взяти ці дані</summary>
+            <p><b>Скринька на хостингу</b> — сервер і порт указано в панелі хостингу, у розділі пошти. <b>Gmail</b>: smtp.gmail.com, порт 465, логін — адреса Gmail, пароль — «пароль застосунку» з налаштувань безпеки Google (звичайний пароль не підійде). <b>Ukr.net</b>: smtp.ukr.net, порт 465, пароль — «пароль для зовнішніх програм» з налаштувань скриньки.</p>
+          </details>
+          <div style="display:flex;flex-wrap:wrap;gap:var(--s-2)">
+            <button class="adm-btn" type="submit">Зберегти й перевірити вхід</button>
+            {mail.source === 'admin' && <button class="adm-btn adm-btn--quiet" type="submit" name="clear" value="1" data-confirm-clear>Прибрати скриньку</button>}
+          </div>
+          <span class="adm-hint">Пароль залиште порожнім, щоб не змінювати збережений.</span>
+        </>
+      )}
+    </form>
     <form method="post" id="booking" class="adm-fields">
       <section class="adm-panel adm-panel--pad adm-fields">
         <div>
@@ -160,6 +246,7 @@ const lastFailed = events[0] && !events[0].ok;
         </div>
       </section>
     </form>
+    </div>
 
     <aside class="adm-edit__rail">
       <section class="adm-panel adm-panel--pad adm-fields">
@@ -171,7 +258,7 @@ const lastFailed = events[0] && !events[0].ok;
           <form method="post" class="adm-fields">
             <input type="hidden" name="_action" value="test" />
             <button class="adm-btn adm-btn--quiet adm-btn--wide" type="submit" disabled={!cfg.recipients.length}>Надіслати тестовий лист</button>
-            <span class="adm-hint">На збережені адреси. Листи йдуть зі скриньки {mailSender()}.</span>
+            <span class="adm-hint">На збережені адреси. Листи йдуть зі скриньки {mail.from}.</span>
           </form>
         )}
       </section>
@@ -193,3 +280,9 @@ const lastFailed = events[0] && !events[0].ok;
     </aside>
   </div>
 </AdminLayout>
+
+<script>
+  document.querySelector<HTMLButtonElement>('[data-confirm-clear]')?.addEventListener('click', (e) => {
+    if (!confirm('Прибрати скриньку? Форма перейде в демонстраційний режим і заявки перестануть надходити.')) e.preventDefault();
+  });
+</script>
