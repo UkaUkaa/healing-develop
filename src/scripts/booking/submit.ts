@@ -15,6 +15,8 @@ export interface BookingPayload {
   source?: string;
   /** Hidden field that only robots fill in. */
   website?: string;
+  /** Answers to the extra fields set in the admin panel. */
+  [extra: `extra_${number}`]: string;
 }
 
 export type BookingResult =

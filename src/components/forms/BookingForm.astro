@@ -6,7 +6,7 @@
  */
 import Icon from '@/components/ui/Icon.astro';
 import { liveCategories, servicesIn } from '@/data/services';
-import { getBookingSettings, getDoctors } from '@/lib/content';
+import { extraFieldName, getBookingSettings, getDoctors } from '@/lib/content';
 import { PHONES } from '@/data/site';
 
 interface Props {
@@ -20,6 +20,7 @@ const { id, service, doctor, compact = false } = Astro.props;
 const doctors = getDoctors();
 const f = (name: string) => `${id}-${name}`;
 const cfg = getBookingSettings();
+const L = cfg.labels;
 ---
 <form
   class:list={['booking', { 'booking--compact': compact }]}
@@ -37,12 +38,12 @@ const cfg = getBookingSettings();
     </div>
     <div class="booking__row">
       <div class="field" data-field="name">
-        <label class="field__label" for={f('name')}>Ваше ім’я<span class="req" aria-hidden="true">*</span></label>
+        <label class="field__label" for={f('name')}>{L.name}<span class="req" aria-hidden="true">*</span></label>
         <input class="input" id={f('name')} name="name" type="text" autocomplete="name" required minlength="2" maxlength="60" aria-describedby={f('name-err')} />
         <p class="field__error" id={f('name-err')} data-error hidden></p>
       </div>
       <div class="field" data-field="phone">
-        <label class="field__label" for={f('phone')}>Телефон<span class="req" aria-hidden="true">*</span></label>
+        <label class="field__label" for={f('phone')}>{L.phone}<span class="req" aria-hidden="true">*</span></label>
         <input class="input tabular" id={f('phone')} name="phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="+38 (0__) ___-__-__" aria-describedby={`${f('phone-hint')} ${f('phone-err')}`} data-phone-mask />
         <p class="field__hint" id={f('phone-hint')}>{cfg.phoneHint}</p>
         <p class="field__error" id={f('phone-err')} data-error hidden></p>
@@ -51,7 +52,7 @@ const cfg = getBookingSettings();
 
     <div class="booking__row">
       <div class="field" data-field="service">
-        <label class="field__label" for={f('service')}>Напрям або послуга<span class="req" aria-hidden="true">*</span></label>
+        <label class="field__label" for={f('service')}>{L.service}<span class="req" aria-hidden="true">*</span></label>
         <select class="select" id={f('service')} name="service" required aria-describedby={f('service-err')} data-service-select>
           <option value="">Оберіть зі списку</option>
           <option value="unsure">Не знаю — допоможіть обрати</option>
@@ -64,7 +65,7 @@ const cfg = getBookingSettings();
         <p class="field__error" id={f('service-err')} data-error hidden></p>
       </div>
       {cfg.showDoctor && <div class="field" data-field="doctor">
-        <label class="field__label" for={f('doctor')}>Лікар <span class="opt">— за бажанням</span></label>
+        <label class="field__label" for={f('doctor')}>{L.doctor} <span class="opt">— за бажанням</span></label>
         <select class="select" id={f('doctor')} name="doctor" data-doctor-select>
           <option value="">Будь-який лікар</option>
           {doctors.filter((d) => d.slug === doctor).map((d) => (
@@ -74,12 +75,44 @@ const cfg = getBookingSettings();
       </div>}
     </div>
 
+    {cfg.fields.length > 0 && <div class="booking__extra">
+      {cfg.fields.map((x, i) => {
+        const name = extraFieldName(i);
+        const hint = x.hint ? f(`${name}-hint`) : '';
+        const describedBy = [hint, f(`${name}-err`)].filter(Boolean).join(' ');
+        return (
+          <div class:list={['field', { 'booking__extra-check': x.type === 'check' }]} data-field={name} data-required={x.required ? '' : undefined} data-kind={x.type}>
+            {x.type === 'check' ? (
+              <label class="check">
+                <input type="checkbox" name={name} required={x.required} aria-describedby={describedBy} />
+                <span>{x.label}{x.required && <span class="req" aria-hidden="true">*</span>}</span>
+              </label>
+            ) : (
+              <>
+                <label class="field__label" for={f(name)}>{x.label}{x.required ? <span class="req" aria-hidden="true">*</span> : <span class="opt"> — за бажанням</span>}</label>
+                {x.type === 'select' ? (
+                  <select class="select" id={f(name)} name={name} required={x.required} aria-describedby={describedBy}>
+                    <option value="">Оберіть зі списку</option>
+                    {x.options.map((o) => <option value={o}>{o}</option>)}
+                  </select>
+                ) : (
+                  <input class="input" id={f(name)} name={name} type="text" maxlength="200" required={x.required} aria-describedby={describedBy} />
+                )}
+              </>
+            )}
+            {x.hint && <p class="field__hint" id={hint}>{x.hint}</p>}
+            <p class="field__error" id={f(`${name}-err`)} data-error hidden></p>
+          </div>
+        );
+      })}
+    </div>}
+
     {cfg.showComment && <div class="booking__comment" data-comment>
       <button type="button" class="booking__comment-toggle" aria-expanded="false" aria-controls={f('comment-wrap')} data-comment-toggle>
-        <Icon name="plus" size={16} /> Додати коментар
+        <Icon name="plus" size={16} /> Додати {L.comment.toLowerCase()}
       </button>
       <div class="field" id={f('comment-wrap')} data-comment-field>
-        <label class="field__label" for={f('comment')}>Коментар <span class="opt">— за бажанням</span></label>
+        <label class="field__label" for={f('comment')}>{L.comment} <span class="opt">— за бажанням</span></label>
         <textarea class="textarea" id={f('comment')} name="comment" maxlength="500" rows="3" placeholder="Зручний час для дзвінка, адреса центру, наявне направлення…"></textarea>
         {cfg.commentHint && <p class="field__hint">{cfg.commentHint}</p>}
       </div>
@@ -124,6 +157,11 @@ const cfg = getBookingSettings();
   .booking__row { display: grid; gap: var(--s-5); }
   @media (min-width: 40rem) {
     .booking:not(.booking--compact) .booking__row { grid-template-columns: 1fr 1fr; }
+  }
+  .booking__extra { display: grid; gap: var(--s-5); }
+  @media (min-width: 40rem) {
+    .booking:not(.booking--compact) .booking__extra { grid-template-columns: 1fr 1fr; }
+    .booking__extra-check { grid-column: 1 / -1; }
   }
   .booking__comment-toggle {
     display: inline-flex;

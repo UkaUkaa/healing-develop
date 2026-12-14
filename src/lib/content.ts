@@ -112,14 +112,33 @@ export interface SeoData {
   noindex?: boolean;
 }
 
+/** An extra question of the booking form, added in the admin panel. Its answer goes into the e-mail only. */
+export interface BookingExtraField {
+  label: string;
+  /** One line of text, one choice from a list, or a single "yes" tick. */
+  type: 'text' | 'select' | 'check';
+  /** Choices of a "select" field. */
+  options: string[];
+  required: boolean;
+  hint: string;
+}
+export const EXTRA_FIELD_TYPES: Record<BookingExtraField['type'], string> = { text: 'Рядок тексту', select: 'Вибір зі списку', check: 'Позначка «так»' };
+export const MAX_EXTRA_FIELDS = 5;
+/** Form name of an extra field: by its place in the list. */
+export const extraFieldName = (i: number) => `extra_${i}`;
+
 /** Booking form settings from the admin panel ("Форма запису"). */
 export interface BookingSettings {
   /** Mailboxes that receive requests. Used on the server only. */
   recipients: string[];
   showDoctor: boolean;
   showComment: boolean;
+  /** Names of the built-in fields as visitors see them. */
+  labels: { name: string; phone: string; service: string; doctor: string; comment: string };
   phoneHint: string;
   commentHint: string;
+  /** Extra questions, in the order they are shown, after the built-in ones. */
+  fields: BookingExtraField[];
   /** Shown after a request has been sent. */
   successText: string;
 }
@@ -127,10 +146,18 @@ export const DEFAULT_BOOKING: BookingSettings = {
   recipients: [],
   showDoctor: true,
   showComment: true,
+  labels: { name: 'Ваше ім’я', phone: 'Телефон', service: 'Напрям або послуга', doctor: 'Лікар', comment: 'Коментар' },
   phoneHint: 'Адміністратор зателефонує, щоб узгодити час.',
   commentHint: 'Будь ласка, не описуйте тут діагнози чи результати обстежень — лікар уточнить усе на прийомі.',
+  fields: [],
   successText: 'Адміністратор центру зателефонує вам найближчим часом, щоб узгодити час візиту.',
 };
+/** Saved settings over the defaults; a setting added later still has a value. */
+export const mergeBooking = (saved: Partial<BookingSettings> | undefined): BookingSettings => ({
+  ...DEFAULT_BOOKING, ...saved,
+  labels: { ...DEFAULT_BOOKING.labels, ...saved?.labels },
+  fields: Array.isArray(saved?.fields) ? saved.fields : [],
+});
 
 /** Text page created in the admin panel, shown at "/<slug>/". */
 export interface PageContent {

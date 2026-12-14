@@ -12,6 +12,8 @@ export interface ListColumn {
   placeholder?: string;
   /** Takes the whole row width. */
   wide?: boolean;
+  /** Name of the empty choice of a select (default "Не вибрано"). */
+  none?: string;
 }
 interface Props {
   name: string;
@@ -42,7 +44,7 @@ const groupsOf = (c: ListColumn) => [...new Set((c.options ?? []).map((o) => o.g
               <textarea class="adm-textarea" data-key={c.key} maxlength={c.max ?? 600} placeholder={c.placeholder} style="min-height:4.25rem"></textarea>
             ) : c.type === 'select' ? (
               <select class="adm-select" data-key={c.key}>
-                <option value="">Не вибрано</option>
+                <option value="">{c.none ?? 'Не вибрано'}</option>
                 {groupsOf(c).map((g) => g
                   ? <optgroup label={g}>{c.options!.filter((o) => o.group === g).map((o) => <option value={o.value}>{o.label}</option>)}</optgroup>
                   : c.options!.filter((o) => !o.group).map((o) => <option value={o.value}>{o.label}</option>))}
