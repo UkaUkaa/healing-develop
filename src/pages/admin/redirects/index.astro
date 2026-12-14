@@ -4,6 +4,7 @@ import AdminLayout from '@/components/admin/AdminLayout.astro';
 import Icon from '@/components/ui/Icon.astro';
 import { addRedirect, deleteRedirect, importRedirects, listRedirects, MAX_IMPORT_LINES } from '@/server/redirects';
 import { formatWhen, pluralUk, str } from '@/server/admin';
+import { addressTable, HOW_LABEL } from '@/server/address-table';
 
 export const prerender = false;
 
@@ -50,6 +51,8 @@ if (Astro.request.method === 'POST') {
 }
 
 const list = await listRedirects();
+const table = await addressTable();
+const problems = table.filter((r) => !r.ok);
 /** Stored without the closing slash; pages (not files like old.html) are shown with it. */
 const shown = (path: string) => (path.split('/').at(-1)!.includes('.') ? path : `${path}/`);
 const q = Astro.url.searchParams;
@@ -60,6 +63,29 @@ const notice = bulkNotice ? bulkNotice
 ---
 <AdminLayout title="Перенаправлення" section="redirects" notice={notice} error={error || undefined}>
   <p slot="lead">Стара адреса сама веде на нову.</p>
+
+  <section class="adm-panel adm-panel--pad adm-fields" style="margin-bottom: var(--s-5)">
+    <div>
+      <h2>Таблиця відповідності адрес</h2>
+      <p class="adm-hint">Усі відомі адреси старого сайту: куди кожна веде тепер, як (301 чи та сама адреса) і чи відкривається сторінка, на яку вона веде. Відкривається в Excel і Google Таблицях.</p>
+    </div>
+    {table.length > 0 && (problems.length ? (
+      <div class="adm-note adm-note--warn adm-note--block" style="margin-bottom:0">
+        <Icon name="alert" size={18} />
+        <div>
+          <b>{problems.length} {pluralUk(problems.length, ['адреса потребує', 'адреси потребують', 'адрес потребують'])} уваги</b> — вони не ведуть на сторінку, яку бачать відвідувачі.
+          <ul class="adm-address-problems">
+            {problems.slice(0, 30).map((r) => <li><code>{r.from}</code> — {r.how === 'missing' ? 'перенаправлення немає' : <>{HOW_LABEL[r.how]} на <code>{r.to}</code></>}{r.page ? `, ${r.page}` : ''}: {r.state.toLowerCase()}</li>)}
+            {problems.length > 30 && <li>… і ще {problems.length - 30} — див. таблицю.</li>}
+          </ul>
+        </div>
+      </div>
+    ) : (
+      <p class="adm-note adm-note--ok" style="margin-bottom:0"><Icon name="check" size={18} /> {table.length === 1 ? 'Єдина відома стара адреса веде на сторінку, яка є на сайті.'
+        : `Усі ${table.length} ${pluralUk(table.length, ['стара адреса веде', 'старі адреси ведуть', 'старих адрес ведуть'])} на сторінки, які є на сайті.`}</p>
+    ))}
+    <a class="adm-btn adm-btn--quiet" href="/admin/redirects/table.csv" download style="justify-self:start"><Icon name="doc" size={18} /> Завантажити таблицю (.csv)</a>
+  </section>
 
   <form method="post" class="adm-panel adm-panel--pad adm-fields" style="margin-bottom: var(--s-5)">
     <div>
@@ -120,6 +146,11 @@ const notice = bulkNotice ? bulkNotice
   </div>
   {list.length > 0 && <p class="adm-hint" style="margin-top: var(--s-3)">Усього: {list.length} {pluralUk(list.length, ['перенаправлення', 'перенаправлення', 'перенаправлень'])}.</p>}
 </AdminLayout>
+
+<style>
+  .adm-address-problems { margin: var(--s-2) 0 0; padding-left: 1.1rem; font-weight: 400; display: grid; gap: 0.2rem; }
+  .adm-address-problems code { font-size: 0.9em; }
+</style>
 
 <script>
   for (const form of document.querySelectorAll<HTMLFormElement>('form[data-confirm]')) {
