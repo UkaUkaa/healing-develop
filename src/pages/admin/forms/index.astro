@@ -5,8 +5,9 @@ import Icon from '@/components/ui/Icon.astro';
 import { formatWhen, str } from '@/server/admin';
 import { recentFormEvents, sendTestMail } from '@/server/booking';
 import { mailReady, mailSender } from '@/server/mail';
-import { parseEmails, readBookingSettings, saveBookingSettings } from '@/server/settings';
-import { DEFAULT_BOOKING } from '@/lib/content';
+import { fieldsToList, parseEmails, readBookingSettings, readExtraFields, saveBookingSettings } from '@/server/settings';
+import { DEFAULT_BOOKING, EXTRA_FIELD_TYPES, MAX_EXTRA_FIELDS } from '@/lib/content';
+import ListField from '@/components/admin/ListField.astro';
 
 export const prerender = false;
 
@@ -27,15 +28,20 @@ if (Astro.request.method === 'POST') {
   } else {
     recipients = str(form, 'recipients', 700);
     const emails = parseEmails(recipients);
+    const extra = readExtraFields(form, 'fields');
+    const label = (key: keyof typeof DEFAULT_BOOKING.labels) => str(form, `label_${key}`, 60) || DEFAULT_BOOKING.labels[key];
     cfg = {
       recipients: emails.list,
       showDoctor: form.get('showDoctor') === 'on',
       showComment: form.get('showComment') === 'on',
+      labels: { name: label('name'), phone: label('phone'), service: label('service'), doctor: label('doctor'), comment: label('comment') },
+      fields: extra.fields,
       phoneHint: str(form, 'phoneHint', 200),
       commentHint: str(form, 'commentHint', 300),
       successText: str(form, 'successText', 400) || DEFAULT_BOOKING.successText,
     };
     if (emails.bad) error = `«${emails.bad}» не схоже на адресу електронної пошти. Перевірте й збережіть ще раз.`;
+    else if (extra.problem) error = extra.problem;
     else {
       await saveBookingSettings(cfg, user.id);
       return Astro.redirect(`${self}?saved=1`);
@@ -67,7 +73,7 @@ const lastFailed = events[0] && !events[0].ok;
       <section class="adm-panel adm-panel--pad adm-fields">
         <div>
           <h2>Кому надходять заявки</h2>
-          <p class="adm-hint">Кожна заявка приходить окремим листом: ім’я, телефон, напрям, лікар і коментар.</p>
+          <p class="adm-hint">Кожна заявка приходить окремим листом: ім’я, телефон, напрям, лікар, коментар і відповіді на додаткові поля.</p>
         </div>
         <div class="adm-field">
           <label for="recipients">Електронна пошта</label>
@@ -79,24 +85,74 @@ const lastFailed = events[0] && !events[0].ok;
       <section class="adm-panel adm-panel--pad adm-fields">
         <div>
           <h2>Поля форми</h2>
-          <p class="adm-hint">Ім’я, телефон, напрям і згода на обробку даних є завжди — без них записати людину неможливо.</p>
+          <p class="adm-hint">Ім’я, телефон, напрям і згода на обробку даних є завжди — без них записати людину неможливо. Їхні назви можна змінити.</p>
         </div>
-        <label class="adm-check">
-          <input type="checkbox" name="showDoctor" checked={cfg.showDoctor} />
-          <span>Вибір лікаря <span class="adm-hint">— необов’язкове поле; показує лікарів обраного напряму.</span></span>
-        </label>
-        <label class="adm-check">
-          <input type="checkbox" name="showComment" checked={cfg.showComment} />
-          <span>Коментар <span class="adm-hint">— відвідувач може дописати зручний час або адресу центру.</span></span>
-        </label>
+        <div class="adm-row">
+          <div class="adm-field">
+            <label for="label_name">Назва поля «Ім’я»</label>
+            <input class="adm-input" id="label_name" name="label_name" value={cfg.labels.name} maxlength="60" placeholder={DEFAULT_BOOKING.labels.name} />
+          </div>
+          <div class="adm-field">
+            <label for="label_phone">Назва поля «Телефон»</label>
+            <input class="adm-input" id="label_phone" name="label_phone" value={cfg.labels.phone} maxlength="60" placeholder={DEFAULT_BOOKING.labels.phone} />
+          </div>
+        </div>
         <div class="adm-field">
           <label for="phoneHint">Підказка під телефоном</label>
           <input class="adm-input" id="phoneHint" name="phoneHint" value={cfg.phoneHint} maxlength="200" />
         </div>
         <div class="adm-field">
+          <label for="label_service">Назва поля «Напрям»</label>
+          <input class="adm-input" id="label_service" name="label_service" value={cfg.labels.service} maxlength="60" placeholder={DEFAULT_BOOKING.labels.service} />
+        </div>
+        <label class="adm-check">
+          <input type="checkbox" name="showDoctor" checked={cfg.showDoctor} />
+          <span>Вибір лікаря <span class="adm-hint">— необов’язкове поле; показує лікарів обраного напряму.</span></span>
+        </label>
+        <div class="adm-field">
+          <label for="label_doctor">Назва поля «Лікар»</label>
+          <input class="adm-input" id="label_doctor" name="label_doctor" value={cfg.labels.doctor} maxlength="60" placeholder={DEFAULT_BOOKING.labels.doctor} />
+        </div>
+        <label class="adm-check">
+          <input type="checkbox" name="showComment" checked={cfg.showComment} />
+          <span>Коментар <span class="adm-hint">— відвідувач може дописати зручний час або адресу центру.</span></span>
+        </label>
+        <div class="adm-field">
+          <label for="label_comment">Назва поля «Коментар»</label>
+          <input class="adm-input" id="label_comment" name="label_comment" value={cfg.labels.comment} maxlength="60" placeholder={DEFAULT_BOOKING.labels.comment} />
+        </div>
+        <div class="adm-field">
           <label for="commentHint">Підказка під коментарем</label>
           <textarea class="adm-textarea" id="commentHint" name="commentHint" maxlength="300" style="min-height:4.5rem">{cfg.commentHint}</textarea>
         </div>
+      </section>
+
+      <section class="adm-panel adm-panel--pad adm-fields">
+        <div>
+          <h2>Додаткові поля</h2>
+          <p class="adm-hint">Ваші запитання до відвідувача — до {MAX_EXTRA_FIELDS} полів. Вони стоять після напряму й лікаря, а відповіді приходять у листі із заявкою і ніде на сайті не зберігаються.</p>
+        </div>
+        <p class="adm-note adm-note--warn adm-note--block" style="margin:0"><Icon name="info" size={18} />
+          <span>Питайте лише те, що потрібно, щоб записати людину: зручний час, адресу центру, вік дитини. Не питайте про діагнози, симптоми й результати обстежень — це медичні дані, які не варто пересилати поштою.</span></p>
+        <ListField
+          name="fields"
+          items={fieldsToList(cfg.fields)}
+          max={MAX_EXTRA_FIELDS}
+          add="+ Додати поле"
+          empty="Додаткових полів немає."
+          columns={[
+            { key: 'label', label: 'Назва поля', max: 80, placeholder: 'Зручний час для дзвінка' },
+            { key: 'type', label: 'Вид', type: 'select', none: EXTRA_FIELD_TYPES.text, options: [
+              { value: 'select', label: EXTRA_FIELD_TYPES.select }, { value: 'check', label: EXTRA_FIELD_TYPES.check },
+            ] },
+            { key: 'required', label: 'Заповнювати', type: 'select', none: 'За бажанням', options: [{ value: 'yes', label: 'Обов’язково' }] },
+            { key: 'hint', label: 'Підказка під полем', max: 200 },
+            { key: 'options', label: 'Варіанти — для вибору зі списку, кожен з нового рядка', type: 'area', max: 1500, placeholder: 'Зранку\nУдень\nУвечері', wide: true },
+          ]}
+        />
+      </section>
+
+      <section class="adm-panel adm-panel--pad adm-fields">
         <div class="adm-field">
           <label for="successText">Що бачить людина після надсилання</label>
           <textarea class="adm-textarea" id="successText" name="successText" maxlength="400" style="min-height:4.5rem">{cfg.successText}</textarea>

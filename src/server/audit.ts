@@ -87,7 +87,8 @@ const LABELS: Record<string, string> = {
   social: 'Соцмережі', instagram: 'Instagram', facebook: 'Facebook', analytics: 'Лічильники', gtm: 'Google Tag Manager', ga4: 'Google Analytics', ads: 'Google Ads', adsBooking: 'Конверсія Ads «Заявка»', adsPhone: 'Конверсія Ads «Дзвінок»',
   street: 'адреса', hours: 'години роботи', mapQuery: 'пошук на карті', number: 'номер',
   recipients: 'Кому надсилати заявки', showDoctor: 'Поле «Лікар»', showComment: 'Поле «Коментар»', phoneHint: 'Підказка до телефону',
-  commentHint: 'Підказка до коментаря', successText: 'Текст після надсилання', getcall: 'Віджет GetCall', calltracking: 'Віджет Call Tracking',
+  commentHint: 'Підказка до коментаря', labels: 'Назви полів', 'labels.name': 'ім’я', 'labels.phone': 'телефон', 'labels.service': 'напрям',
+  'labels.doctor': 'лікар', 'labels.comment': 'коментар', fields: 'Додаткові поля', type: 'вид', options: 'варіанти', required: 'обов’язкове', hint: 'підказка', successText: 'Текст після надсилання', getcall: 'Віджет GetCall', calltracking: 'Віджет Call Tracking',
 };
 /** Containers that only add noise to the name of a field. */
 const SILENT = new Set(['data', 'content']);
@@ -99,7 +100,7 @@ const TECHNICAL = new Set(['source', 'sourceLead', 'sourceDateLabel', 'locations
 /** Values that must never reach the journal: only "changed" is recorded. */
 const SECRET = /secret|password|token/i;
 /** How the items of a list are counted in a field name; "№" for the rest. */
-const UNIT: Record<string, string> = { body: 'блок', faq: 'запитання', steps: 'крок', columns: 'колонка', units: 'апарат' };
+const UNIT: Record<string, string> = { fields: 'поле', body: 'блок', faq: 'запитання', steps: 'крок', columns: 'колонка', units: 'апарат' };
 
 const MAX_CHANGES = 80;
 const MAX_TEXT = 4000;

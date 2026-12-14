@@ -10,7 +10,7 @@
  */
 import { and, eq, isNull, lte, or } from 'drizzle-orm';
 import { entries, getDb, redirects, serviceDoctors, settings, type EntryType } from './db';
-import { DEFAULT_BOOKING, getImage, setContent, type BookingSettings, type ContentState, type DoctorContent, type NewsContent, type PageContent, type Promo, type PromoContent, type SeoData, type ServiceContent } from '@/lib/content';
+import { mergeBooking, getImage, setContent, type BookingSettings, type ContentState, type DoctorContent, type NewsContent, type PageContent, type Promo, type PromoContent, type SeoData, type ServiceContent } from '@/lib/content';
 import { FOOTER_LINKS, MAIN_NAV, type NavItem } from '@/data/navigation';
 import { mergeHome, type HomeContent } from '@/data/home';
 import { mergeAbout, type AboutContent } from '@/data/about';
@@ -126,7 +126,7 @@ async function load() {
     home,
     about,
     heads,
-    booking: { ...DEFAULT_BOOKING, ...(setting('booking') as Partial<BookingSettings> | undefined) },
+    booking: mergeBooking(setting('booking') as Partial<BookingSettings> | undefined),
     seo,
     doctorAliases: aliases.doctor,
     services: {},

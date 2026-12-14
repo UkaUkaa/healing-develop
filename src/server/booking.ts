@@ -6,7 +6,7 @@
 import { desc, lt } from 'drizzle-orm';
 import { formEvents, getDb } from './db';
 import { mailError, mailReady, sendMail } from './mail';
-import { getBookingSettings, getDoctor } from '@/lib/content';
+import { extraFieldName, getBookingSettings, getDoctor } from '@/lib/content';
 import { serviceBySlug } from '@/data/services';
 import { PHONES } from '@/data/site';
 
@@ -65,6 +65,21 @@ export async function handleBooking(input: Record<string, unknown>, ip: string):
   const service = serviceSlug === 'unsure' ? undefined : serviceBySlug(serviceSlug);
   if (serviceSlug !== 'unsure' && !service) errors.service = 'Оберіть напрям або «Не знаю — допоможіть обрати».';
 
+  // Extra questions from the admin panel: a text is cut to one line, a choice must be one of the list.
+  const extras: [string, string][] = [];
+  cfg.fields.forEach((field, i) => {
+    const key = extraFieldName(i);
+    const raw = input[key];
+    let value = '';
+    if (field.type === 'check') value = raw === true || raw === 'on' || raw === 'true' ? 'так' : '';
+    else if (field.type === 'select') {
+      value = text(raw, 80);
+      if (value && !field.options.includes(value)) { errors[key] = 'Оберіть варіант зі списку.'; return; }
+    } else value = oneLine(text(raw, 200));
+    if (field.required && !value) errors[key] = field.type === 'check' ? 'Позначте, щоб продовжити.' : field.type === 'select' ? 'Оберіть варіант.' : 'Заповніть це поле.';
+    else if (value) extras.push([field.label, value]);
+  });
+
   const consent = input.consent === true || input.consent === 'on' || input.consent === 'true';
   if (!consent) errors.consent = 'Потрібна згода на обробку даних, щоб ми могли вам зателефонувати.';
 
@@ -90,6 +105,7 @@ export async function handleBooking(input: Record<string, unknown>, ip: string):
   const rows: [string, string][] = [
     ['Ім’я', name], ['Телефон', phone], ['Напрям', serviceTitle],
     ...(doctor ? [['Лікар', doctor.name] as [string, string]] : []),
+    ...extras,
     ...(comment ? [['Коментар', comment] as [string, string]] : []),
     ['Надіслано', `${when} (за Києвом)`],
     ...(page.startsWith('/') ? [['Зі сторінки', page] as [string, string]] : []),

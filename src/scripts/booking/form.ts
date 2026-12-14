@@ -23,11 +23,19 @@ const phoneDigits = (v: string) => {
   return d.startsWith('380') ? d.slice(3) : d.startsWith('38') ? d.slice(2) : d.replace(/^0/, '');
 };
 
-type FieldName = 'name' | 'phone' | 'service' | 'consent';
+/** Built-in fields, and the extra ones from the admin panel ("extra_0", …). */
+type FieldName = string;
 
 function validate(form: HTMLFormElement): Partial<Record<FieldName, string>> {
   const fd = new FormData(form);
   const errors: Partial<Record<FieldName, string>> = {};
+  // Required extra fields: the same check and wording as on the server (src/server/booking.ts).
+  form.querySelectorAll<HTMLElement>('[data-field][data-required]').forEach((field) => {
+    const name = field.dataset.field!;
+    if (String(fd.get(name) ?? '').trim()) return;
+    const kind = field.dataset.kind;
+    errors[name] = kind === 'check' ? 'Позначте, щоб продовжити.' : kind === 'select' ? 'Оберіть варіант.' : 'Заповніть це поле.';
+  });
   const name = String(fd.get('name') ?? '').trim();
   if (!name) errors.name = 'Вкажіть, як до вас звертатися.';
   else if (name.length < 2 || !/^[\p{L}\s'’ʼ.-]+$/u.test(name)) errors.name = 'Ім’я має містити лише літери.';
@@ -169,7 +177,8 @@ function enhanceForm(form: HTMLFormElement) {
     const errors = validate(form);
     showErrors(form, errors);
     const status = form.querySelector<HTMLElement>('[data-status]')!;
-    const firstInvalid = Object.keys(errors)[0] as FieldName | undefined;
+    // The first field with a problem, in the order the visitor sees them.
+    const firstInvalid = [...form.querySelectorAll<HTMLElement>('[data-field]')].map((f) => f.dataset.field!).find((n) => errors[n]);
     if (firstInvalid) {
       status.textContent = `Перевірте форму: ${Object.keys(errors).length} ${Object.keys(errors).length === 1 ? 'поле потребує' : 'поля потребують'} уваги.`;
       form.querySelector<HTMLElement>(`[data-field="${firstInvalid}"] input, [data-field="${firstInvalid}"] select`)?.focus();
@@ -197,6 +206,7 @@ function enhanceForm(form: HTMLFormElement) {
       comment: String(fd.get('comment') ?? '').trim() || undefined,
       consent: Boolean(fd.get('consent')),
       website: String(fd.get('website') ?? ''),
+      ...Object.fromEntries([...fd].filter(([k]) => k.startsWith('extra_')).map(([k, v]) => [k, String(v).trim()])),
       page: location.pathname,
       source: form.dataset.source,
     });
