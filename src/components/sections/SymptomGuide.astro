@@ -57,7 +57,7 @@ const groups = [
               // A hidden service simply drops out of the answer.
               return s && (
                 <li>
-                  <a href={serviceUrl(slug)}>
+                  <a href={serviceUrl(s.slug)}>
                     <span class="guide__link-t">{s.title}</span>
                     <span class="guide__link-d">{s.summary}</span>
                     <Icon name="arrow-right" size={18} />
