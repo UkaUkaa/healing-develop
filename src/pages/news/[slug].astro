@@ -27,7 +27,7 @@ const mentioned = getDoctors().filter((d) => {
   return fullText.includes(surname.length > 5 ? surname.slice(0, -1) : surname);
 });
 
-const description = truncate(n.seoDescription || n.excerpt, 158);
+const description = n.seoDescription || truncate(n.excerpt, 158);
 const crumbs = [
   { name: 'Головна', href: '/' },
   { name: 'Новини', href: '/news/' },

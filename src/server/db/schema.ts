@@ -60,6 +60,19 @@ export const entries = mysqlTable('entries', {
   updatedBy: int('updated_by').references(() => users.id, { onDelete: 'set null' }),
 }, (t) => [uniqueIndex('entries_type_slug').on(t.type, t.slug)]);
 
+/**
+ * Wrong passwords per login + address, for the pause after several misses. Kept in the database
+ * because on serverless hosting every request may land in a fresh process with an empty memory.
+ */
+export const loginFails = mysqlTable('login_fails', {
+  /** SHA-256 of "login|address". */
+  key: varchar('key', { length: 64 }).primaryKey(),
+  count: int('count').notNull(),
+  /** Sign-in is refused until this moment (UTC). Null = not paused. */
+  until: datetime('until'),
+  lastAt: datetime('last_at').notNull(),
+});
+
 /** Which doctors work in which services (shown on both pages). */
 export const serviceDoctors = mysqlTable('service_doctors', {
   serviceId: int('service_id').notNull().references(() => entries.id, { onDelete: 'cascade' }),

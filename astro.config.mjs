@@ -57,7 +57,9 @@ export default defineConfig({
   security: {
     allowedDomains: allowedHosts.map((hostname) => ({ hostname })),
   },
-  trailingSlash: 'always',
+  // Both /x and /x/ reach the middleware, which sends an old address straight to its new one
+  // and adds the closing slash itself (src/middleware.ts) — one redirect instead of two.
+  trailingSlash: 'ignore',
   build: {
     format: 'directory',
     // Inline all CSS: removes render-blocking requests (≈20 KB gz per page, faster LCP on 4G)

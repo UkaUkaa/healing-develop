@@ -39,7 +39,7 @@ const crumbs = [
   { name: 'Лікарі', href: '/doctors/' },
   { name: d.name, href: doctorUrl(d.slug) },
 ];
-const description = truncate(d.summary || `${d.name} — ${d.specialty.toLowerCase()} медичного центру «ХІЛІНГ» у Житомирі.`, 158);
+const description = d.seoDescription || truncate(d.summary || `${d.name} — ${d.specialty.toLowerCase()} медичного центру «ХІЛІНГ» у Житомирі.`, 158);
 ---
 <BaseLayout
   title={`${d.name} — ${prettySpecialty(d.specialty).toLowerCase()}`}
@@ -121,7 +121,7 @@ const description = truncate(d.summary || `${d.name} — ${d.specialty.toLowerCa
         {priceCount > 0 && (
           <section class="doc__block" aria-labelledby="doc-prices">
             <h2 id="doc-prices" class="doc__block-t">Вартість</h2>
-            <PriceList groups={d.prices} note={d.priceNote} sourceUrl={d.source} />
+            <PriceList groups={d.prices} note={d.priceNote} />
           </section>
         )}
 
