@@ -4,7 +4,8 @@ import { addressCsv, addressTable } from '@/server/address-table';
 
 export const prerender = false;
 
-export const GET: APIRoute = async ({ site }) => {
+export const GET: APIRoute = async ({ site, locals }) => {
+  if (locals.user?.role !== 'admin') return new Response('Forbidden', { status: 403 });
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(new Date());
   return new Response(addressCsv(await addressTable(), site), {
     headers: {

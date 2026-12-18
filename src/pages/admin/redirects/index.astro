@@ -9,6 +9,8 @@ import { addressTable, HOW_LABEL } from '@/server/address-table';
 export const prerender = false;
 
 const user = Astro.locals.user!;
+// Technical setting: an editor changes a page's address in its editor, the table itself is the administrator's.
+if (user.role !== 'admin') return Astro.redirect('/admin/');
 const self = '/admin/redirects/';
 let error = '';
 let from = '';

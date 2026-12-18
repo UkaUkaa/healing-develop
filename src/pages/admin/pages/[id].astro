@@ -56,7 +56,7 @@ if (Astro.request.method === 'POST') {
     const ok = await restoreFromForm(entry, form, user.id);
     return Astro.redirect(`${list}${entry.id}/?${ok ? 'restored' : 'missing'}=1`);
   }
-  if (entry && !sys && action === 'delete') {
+  if (entry && !sys && user.role === 'admin' && action === 'delete') {
     await deleteEntry(entry, user.id);
     return Astro.redirect(`${list}?deleted=1`);
   }
@@ -222,7 +222,7 @@ const publicHref = sys ? sys.path : entry && v?.key === 'published' ? `/${entry.
       : <EntryRail form="page" status={status} updatedAt={entry?.updatedAt ?? new Date()} history={history} what="сторінку"
           allowDraft schedule={dateToKyivInput(publishAt)}
           previewHref={entry ? `/admin/preview/pages/${entry.id}/` : undefined}
-          deleteQuestion={entry ? `Видалити сторінку «${title}» назавжди? Повернути її буде неможливо.` : undefined} />}
+          deleteQuestion={entry && user.role === 'admin' ? `Видалити сторінку «${title}» назавжди? Повернути її буде неможливо.` : undefined} />}
   </div>
 </AdminLayout>
 

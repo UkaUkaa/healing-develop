@@ -51,7 +51,7 @@ if (Astro.request.method === 'POST') {
     const ok = await restoreFromForm(entry, form, user.id);
     return Astro.redirect(`${list}${entry.id}/?${ok ? 'restored' : 'missing'}=1`);
   }
-  if (entry && action === 'delete') {
+  if (entry && user.role === 'admin' && action === 'delete') {
     await deleteEntry(entry, user.id);
     return Astro.redirect(`${list}?deleted=1`);
   }
@@ -198,7 +198,7 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
     <EntryRail form="post" status={status} updatedAt={entry?.updatedAt ?? new Date()} history={history} what={k.one}
       allowDraft schedule={dateToKyivInput(publishAt)}
       previewHref={entry ? `/admin/preview/${kind}/${entry.id}/` : undefined}
-      deleteQuestion={entry ? `Видалити ${k.one} «${title}» назавжди? Повернути її буде неможливо.` : undefined} />
+      deleteQuestion={entry && user.role === 'admin' ? `Видалити ${k.one} «${title}» назавжди? Повернути її буде неможливо.` : undefined} />
   </div>
 </AdminLayout>
 

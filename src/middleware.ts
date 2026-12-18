@@ -63,6 +63,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
     const response = await next();
     response.headers.set('Cache-Control', 'no-store');
     response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    response.headers.set('X-Content-Type-Options', 'nosniff');
+    if (context.url.protocol === 'https:') response.headers.set('Strict-Transport-Security', 'max-age=15552000');
     // The preview is shown inside the editor, in a frame of the admin panel itself.
     response.headers.set('X-Frame-Options', path.startsWith('/admin/preview/') ? 'SAMEORIGIN' : 'DENY');
     return response;
@@ -76,6 +78,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const response = await next();
   response.headers.set('X-Content-Type-Options', 'nosniff');
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  // Once opened over HTTPS, browsers keep to it for half a year.
+  if (context.url.protocol === 'https:') response.headers.set('Strict-Transport-Security', 'max-age=15552000');
   // Demo / staging: keep the whole site out of search engines (SITE_INDEXING=true switches it on).
   if (!INDEXING) response.headers.set('X-Robots-Tag', 'noindex, nofollow');
   return compressed(context.request, response);
