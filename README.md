@@ -1,6 +1,6 @@
 # Медичний центр «ХІЛІНГ» — демо-версія нового сайту
 
-Демонстраційний редизайн сайту [healing.zt.ua](https://healing.zt.ua/): статичний багатосторінковий сайт на **Astro + TypeScript**, що розгортається на звичайному shared-хостингу (Apache / LiteSpeed) без Node.js на сервері.
+Новий сайт [healing.zt.ua](https://healing.zt.ua/) з адмінпанеллю: один застосунок на **Astro + TypeScript** (Node.js), вміст у базі MySQL/MariaDB.
 
 > За замовчуванням збірка має `noindex, nofollow` (meta, заголовок `X-Robots-Tag`, закритий `robots.txt`), щоб демо не конкурувало з чинним сайтом у пошуку.
 
@@ -8,22 +8,20 @@
 
 ## Швидкий старт
 
-Потрібно: **Node.js 22.23+** (вимога Astro 7; перевірено на 24.14) і npm — лише для збірки, не на хостингу.
+Потрібно: **Node.js 22.23+** (вимога Astro 7; перевірено на 24.14), npm і база MySQL/MariaDB (локально — Docker, див. «Адмінпанель»).
 
 ```bash
 npm install          # залежності
 npm run dev          # локальна розробка → http://localhost:4321
-npm run build        # перевірка TypeScript + збірка в dist/ + перевірка всіх внутрішніх посилань
+npm run build        # перевірка TypeScript + збірка в dist/
 npm run preview      # перегляд готової збірки → http://localhost:4321
 ```
 
-Інші команди: `npm run check` (лише типи), `npm run build:fast` (збірка без перевірок), `npm run check:links` (посилання в `dist/`).
+Інші команди: `npm run check` (лише типи), `npm run build:fast` (збірка без перевірок).
 
 ## Адмінпанель (`/admin`)
 
 Сайт і керування ним — один застосунок на Node.js (`@astrojs/node`): сторінки формуються на сервері з вмісту в базі MySQL/MariaDB, тому зміни з `/admin` видно на сайті одразу, без повторної збірки.
-
-> Розділи нижче про статичну збірку, `.htaccess` і завантаження `dist/` через FTP описують попередню демо-версію і вже не діють: сайт запускається командою `npm start`.
 
 ```bash
 docker compose up -d      # локальна база даних (MariaDB, порт 3307)
@@ -60,7 +58,7 @@ npm run dev               # http://localhost:4321/admin/
 
 Домен сайту береться з `SITE_URL` під час збірки. Якщо сайт має відкриватися ще за якоюсь адресою (наприклад, тимчасовий домен хостингу), додайте її в `ALLOWED_HOSTS` — на інших адресах форми адмінпанелі відхиляються.
 
-Ролі: **адміністратор** (усе, включно з користувачами) і **редактор** (лише вміст). Заблокований користувач одразу втрачає доступ на всіх пристроях.
+Ролі: **адміністратор** (усе, включно з користувачами, технічними налаштуваннями, перенаправленнями й остаточним видаленням сторінок) і **редактор** (вміст: створює, редагує, приховує, планує публікацію). Заблокований користувач одразу втрачає доступ на всіх пристроях.
 
 Як вміст потрапляє на сторінки: `src/server/store.ts` тримає в пам’яті все, що зараз опубліковано, оновлює цю копію після кожного збереження в адмінпанелі та щонайменше раз на 30 секунд. Зменшені зображення кешуються на диску в `.cache/images` (`IMAGE_CACHE_DIR`). Файли в `src/content/` потрібні лише для початкового імпорту.
 
@@ -74,81 +72,58 @@ npm run dev               # http://localhost:4321/admin/
 | `SITE_INDEXING` | `false` | `true` — сайт індексується. Будь-яке інше значення — демо-режим (`noindex`). |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | порожньо | Необов’язково. Поштову скриньку, з якої сайт надсилає заявки, зазвичай задають в адмінпанелі («Форма запису» → «Поштова скринька сайту»). Якщо задано `SMTP_HOST`, ці змінні мають перевагу, і в адмінпанелі скриньку змінити не можна. Без скриньки форма працює в демо-режимі й нічого не надсилає. |
 
-## Розгортання на shared-хостингу
+## Розгортання
 
-1. `npm run build`
-2. Завантажте **вміст** папки `dist/` (не саму папку) у корінь сайту на хостингу (`public_html/`, `www/` тощо) через FTP або файловий менеджер. Обов’язково з прихованими файлами: `dist/.htaccess` і `dist/_astro/.htaccess`.
-3. Більше нічого не потрібно: Node.js, база даних і SSH не використовуються.
+Сайт — серверний застосунок, йому потрібні Node.js і база даних.
 
-Що робить згенерований `.htaccess`:
-- чисті URL `/services/mrt-3t/` → `services/mrt-3t/index.html` (`DirectoryIndex`), редирект `/services/mrt-3t` → `/services/mrt-3t/`, прибирання `index.html` з адреси;
-- власна сторінка 404 (`ErrorDocument 404 /404.html`);
-- MIME-типи для AVIF/WebP/WOFF2, gzip (`mod_deflate`), кешування (`mod_expires`; файли з `_astro/` — `immutable` на рік);
-- базові заголовки безпеки; у демо-режимі — `X-Robots-Tag: noindex, nofollow`.
+1. Задайте змінні з `.env.example` (щонайменше `SITE_URL`, `DATABASE_URL`, `SITE_INDEXING`).
+2. `npm run db:migrate`, потім `npm run build`.
+3. `npm start` (змінні `HOST`, `PORT`). HTTPS забезпечує хостинг або проксі перед застосунком; коли сайт відкрито через HTTPS, він сам додає заголовок `Strict-Transport-Security`.
+4. Порожню базу один раз наповніть: `npm run content:import`, `npm run admin:create`.
 
-Усі директиви обгорнуті в `<IfModule>` — якщо модуль вимкнено на хостингу, сайт однаково працює.
+На Netlify (`NETLIFY=true`) збірка сама обирає інший адаптер: сторінки стають функціями, фото зберігаються в Netlify Blobs (див. `netlify.toml`). Обмеження кількості спроб входу й заявок рахуються в пам’яті процесу, тому на функціях вони менш надійні, ніж на звичайному сервері.
 
 ## Перехід із демо на робочий сайт
 
-1. У `.env`: `SITE_INDEXING=true`, `SITE_URL=https://healing.zt.ua`.
-2. Увімкніть надсилання заявок: створіть поштову скриньку сайту й укажіть її в адмінпанелі («Форма запису» → «Поштова скринька сайту»; або в `SMTP_*`, див. `.env.example`), там само — адресу, на яку мають приходити заявки, і надішліть тестовий лист. Заявки приймає сам сайт (`src/pages/api/booking.ts`, `src/server/booking.ts`): перевіряє на сервері, надсилає листом і ніде не зберігає.
-3. Налаштуйте 301-редиректи зі старих адрес (`/ua/nevrologiia` → `/services/neurology/`, `/likar/…` → `/doctors/…/`, `/news/…` → `/news/…/`) — slug-и лікарів і новин збережені такими ж, як на чинному сайті.
-4. `npm run build` і завантажте `dist/`. Після запуску `robots.txt` відкриється й міститиме посилання на `sitemap-index.xml`.
+1. `SITE_INDEXING=true`, `SITE_URL=https://healing.zt.ua`. Після цього `robots.txt` відкриється й міститиме посилання на `sitemap.xml`.
+2. Увімкніть надсилання заявок: в адмінпанелі «Форма запису» вкажіть поштову скриньку сайту (або `SMTP_*` на хостингу) й отримувача, надішліть тестовий лист. Заявки перевіряються на сервері, надсилаються листом і ніде не зберігаються; журнал тримає лише час і результат доставки.
+3. Перевірте перенаправлення зі старих адрес: «Перенаправлення» → «Завантажити таблицю адрес» (CSV) — рядки «Потрібна увага» мають зникнути.
+4. У «Налаштуваннях» вкажіть лічильники Google (GTM або GA4 / Ads), у «Дзвінках» — коди віджетів Binotel.
 5. Узгодьте з клінікою тексти політики конфіденційності та актуальність цін.
 
 ## Структура проєкту
 
 ```text
 src/
-  pages/                 маршрути (кожна сторінка → папка з index.html)
-    index.astro          головна
-    services/            каталог і шаблон послуги [slug]
-    doctors/             каталог і профіль лікаря [slug]
-    news/                список і стаття [slug]
-    about/ contacts/ appointment/ privacy/  404.astro  robots.txt.ts
-  layouts/BaseLayout.astro   <head>, SEO, Open Graph, Schema.org, шапка/підвал, діалог запису
-  components/
-    layout/              Header, Footer, MobileBar
-    navigation/          MegaMenu, MobileMenu, Breadcrumbs, Toc (зміст сторінки)
-    sections/            секції головної, ContentSections (рендер довгих текстів), SymptomGuide, BookingSection
-    forms/               BookingForm, BookingDialog
-    cards/               DoctorCard, NewsCard, LocationCard
-    ui/                  Icon, Logo, BookButton, SiteSearch, Faq, PriceList, Blocks, MapEmbed
-  content/               КОНТЕНТ (JSON): services/, doctors/, news/, privacy.json
-  data/                  site.ts (контакти, адреси, індексація), services.ts (каталог), doctors.ts (групи),
-                         guide.ts («до кого звернутися»), navigation.ts
-  lib/                   content.ts (типізоване читання JSON і зображень), schema.ts, search.ts, sections.ts
-  scripts/               main.ts, navigation.ts, search.ts, booking/form.ts, booking/submit.ts
-  styles/                tokens.css (дизайн-токени), fonts.css, global.css
-  assets/                фото (оптимізуються під час збірки: WebP/AVIF, кілька розмірів)
-public/                  фавікони (favicon.svg + PNG), og-default.jpg; логотип — inline SVG у src/components/ui/Logo.astro
-integrations/htaccess.mjs  генерація .htaccess під час збірки
-scripts/check-links.mjs    перевірка внутрішніх посилань у dist/
-docs/                    приклад PHP-обробника заявок (не потрапляє в збірку)
+  pages/                 публічні сторінки, admin/ (адмінпанель), api/booking.ts, sitemap.xml.ts, robots.txt.ts
+  server/                база, вхід і ролі, записи та історія, перенаправлення, пошта, журнал дій
+  layouts/BaseLayout.astro   <head>, SEO, Open Graph, Schema.org, лічильники, шапка/підвал, діалог запису
+  components/            admin/ (поля редакторів), layout/, navigation/, sections/, forms/, cards/, ui/
+  content/               початковий вміст (JSON) — лише для `npm run content:import`
+  data/                  значення за замовчуванням: контакти, каталог, навігація (поверх них лягають дані з бази)
+  lib/                   content.ts (вміст для сторінок), schema.ts, search.ts, sections.ts
+  scripts/               браузерні скрипти: навігація, пошук, форма запису, події аналітики
+  styles/                tokens.css, fonts.css, global.css, admin.css
+drizzle/                 міграції бази
+scripts/                 migrate.ts, create-admin.ts, import-content.ts
 ```
 
 ## Як редагувати контент
 
-- **Послуга**: опис, розділи, ціни, FAQ — `src/content/services/<slug>.json`; назва, категорія, короткий опис, адреса, пов’язані лікарі та напрями — `src/data/services.ts`.
-- **Лікар**: `src/content/doctors/<slug>.json` (ім’я, спеціальність, фото, біографія); група у фільтрі — `src/data/doctors.ts`; фото — `src/assets/doctors/<slug>.jpg`.
-- **Новина**: новий файл `src/content/news/<slug>.json` (+ необов’язкова обкладинка в `src/assets/news/`).
-- **Контакти, телефони, адреси**: `src/data/site.ts` — змінюються одразу на всіх сторінках.
+Усе редагується в адмінпанелі (`/admin`), зміни видно на сайті одразу:
 
-Текст зберігається блоками (`p` — абзац, `ul` — список, `h` — підзаголовок). Шаблон сам обирає подачу за змістом розділу: «Коли звертатися» — чипи, «Як проходить» — кроки, «Підготовка» — виділений блок, «Поширені запитання» — акордеон.
+- **Послуги** — опис, ціни, FAQ, пов’язані лікарі, адреси; **Лікарі** — профіль, фото, графік, послуги.
+- **Новини, акції, сторінки** — текст, обкладинка; акція після дати завершення зникає або позначається як завершена.
+- У кожному редакторі: стан («Чернетка», «На сайті», «Приховано»), «Опублікувати пізніше» (київський час), «Перегляд», поля для пошукових систем, «Історія змін» із відновленням версії.
+- **Налаштування** (адміністратор) — телефони, адреси, пошта, лічильники.
 
 ## Технічні рішення
 
-- **Astro 7, `output: 'static'`**, `trailingSlash: 'always'`, `build.format: 'directory'` — 99 HTML-сторінок, жодного серверного коду.
-- **Без UI-фреймворків**: інтерактивність — ванільний TypeScript (~11 КБ JS на сторінку, без сторонніх бібліотек).
-- **Шрифти** — власний хостинг (Onest + Source Serif 4, лише кирилиця й латиниця), preload, `font-display`.
-- **CSS** вбудовується в HTML (без блокуючих запитів), дизайн-токени в `tokens.css`, `clamp()`-типографіка, mobile-first.
-- **Зображення**: `astro:assets` → WebP/AVIF, `srcset`, `width/height`, lazy loading нижче першого екрана, `fetchpriority` для головного зображення.
-- **SEO**: унікальні title/description, canonical, Open Graph, breadcrumbs, sitemap, Schema.org (`MedicalClinic`, `Physician`, `MedicalProcedure`, `NewsArticle`, `BreadcrumbList`, `FAQPage` — лише там, де FAQ видно на сторінці). Рейтингів, відгуків і цін у розмітці немає.
-- **Доступність**: семантичні елементи, skip-link, видимий focus, нативні `<dialog>` (Escape, повернення фокусу), `<details>` для FAQ, ARIA-combobox для пошуку, `aria-live` для статусів, `prefers-reduced-motion`.
-- **Карти Google** завантажуються лише після натискання (без сторонніх запитів і cookies до дії користувача).
-
-## Демонстраційні обмеження
-
-- Форма запису **нічого не надсилає і не зберігає** (повідомлення про це показується після відправки); дані очищуються з форми одразу.
-- Ціни, тексти та біографії перенесено з чинного сайту без перевірки актуальності.
-- Дати новин на чинному сайті показані лише відносно («1 тиждень тому», «3 роки тому») — у демо вони наближені до місяця/року.
+- **Astro 7, `output: 'server'`**, `trailingSlash: 'always'`: сторінки формуються на запит із копії вмісту в пам’яті (`src/server/store.ts`).
+- **Без UI-фреймворків**: інтерактивність — ванільний TypeScript.
+- **Шрифти** — власний хостинг (Onest + Source Serif 4), preload.
+- **CSS** вбудовується в HTML; відповіді стискаються (brotli / gzip) у `src/middleware.ts`.
+- **Зображення**: завантажені фото перекодовуються у WebP, зменшені версії кешуються.
+- **SEO**: title/description, canonical, Open Graph, breadcrumbs, sitemap, Schema.org (`MedicalClinic`, `Physician`, `MedicalProcedure`, `NewsArticle`, `BreadcrumbList`, `FAQPage`).
+- **Доступність**: семантичні елементи, skip-link, видимий focus, нативні `<dialog>`, `<details>` для FAQ, `aria-live`, `prefers-reduced-motion`.
+- **Карти Google** завантажуються лише після натискання.

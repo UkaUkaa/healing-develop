@@ -2,7 +2,7 @@
 import AdminLayout from '@/components/admin/AdminLayout.astro';
 import Icon from '@/components/ui/Icon.astro';
 import { listEntries } from '@/server/entries';
-import { pluralUk, STATUS_LABEL } from '@/server/admin';
+import { pluralUk, visibility } from '@/server/admin';
 import { eq } from 'drizzle-orm';
 import { entries, getDb, serviceDoctors } from '@/server/db';
 import { invalidateContent } from '@/server/store';
@@ -104,7 +104,7 @@ const hidden = services.filter((s) => s.status !== 'published').length;
                       {s.doctors > 0 ? `${s.doctors} ${pluralUk(s.doctors, ['лікар', 'лікарі', 'лікарів'])}` : 'лікарів не вказано'}
                     </span>
                   </span>
-                  <span class:list={['adm-status', `adm-status--${s.status}`]}>{STATUS_LABEL[s.status]}</span>
+                  <span class:list={['adm-status', `adm-status--${s.status}`]}>{visibility(s).label}</span>
                   <span class="adm-item__go"><Icon name="chevron-right" size={18} /></span>
                 </a>
               </li>

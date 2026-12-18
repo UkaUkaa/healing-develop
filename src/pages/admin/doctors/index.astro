@@ -3,7 +3,7 @@ import { Image } from 'astro:assets';
 import AdminLayout from '@/components/admin/AdminLayout.astro';
 import Icon from '@/components/ui/Icon.astro';
 import { listEntries } from '@/server/entries';
-import { pluralUk, STATUS_LABEL } from '@/server/admin';
+import { pluralUk, STATUS_LABEL, visibility } from '@/server/admin';
 import { getImage } from '@/lib/content';
 import { doctorGroupId } from '@/data/doctors';
 import { readDoctorGroups } from '@/server/doctor-groups';
@@ -52,7 +52,7 @@ const initials = (name: string) => name.split(' ').slice(0, 2).map((p) => p[0]).
                 <span class="adm-item__title" style="display:block">{d.title}</span>
                 <span class="adm-item__sub" style="display:block">{data.specialty}</span>
               </span>
-              <span class:list={['adm-status', `adm-status--${d.status}`]}>{STATUS_LABEL[d.status]}</span>
+              <span class:list={['adm-status', `adm-status--${d.status}`]}>{visibility(d).label}</span>
               <span class="adm-item__go"><Icon name="chevron-right" size={18} /></span>
             </a>
           </li>

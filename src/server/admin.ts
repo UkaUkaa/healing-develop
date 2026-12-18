@@ -14,7 +14,7 @@ export const STATUS_HINT: Record<Status, string> = {
 export const ROLE_LABEL: Record<Role, string> = { admin: 'Адміністратор', editor: 'Редактор' };
 export const ROLE_HINT: Record<Role, string> = {
   admin: 'Повний доступ: вміст, користувачі та технічні налаштування.',
-  editor: 'Редагує вміст сайту. Не бачить користувачів і технічних налаштувань.',
+  editor: 'Редагує вміст сайту. Не бачить користувачів і технічних налаштувань, не видаляє сторінки назавжди.',
 };
 export const TYPE_LABEL: Record<EntryType, string> = {
   doctor: 'Лікар', service: 'Послуга', news: 'Новина', promo: 'Акція', page: 'Сторінка',

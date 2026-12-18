@@ -7,7 +7,7 @@ import BodyEditor from '@/components/admin/BodyEditor.astro';
 import SeoFields from '@/components/admin/SeoFields.astro';
 import Icon from '@/components/ui/Icon.astro';
 import { createEntry, deleteEntry, getEntry, getLinks, listEntries, listRevisions, restoreFromForm, saveEntry } from '@/server/entries';
-import { ints, str } from '@/server/admin';
+import { dateToKyivInput, ints, kyivInputToDate, str } from '@/server/admin';
 import { STATUSES, type Status } from '@/server/db';
 import { readCategories } from '@/server/categories';
 import { LOCATIONS } from '@/data/site';
@@ -72,6 +72,7 @@ let error = '';
 let data = (entry?.data ?? { category: CATEGORIES[0].id, layout: 'consultation', related: [], keywords: [], locations: [] }) as ServiceData;
 let title = entry?.title ?? '';
 let status: Status = entry?.status ?? 'draft';
+let publishAt = entry?.publishAt ?? null;
 let links = entry ? await getLinks(entry) : [];
 let blocks = toFlat(data.content ?? {});
 
@@ -81,7 +82,7 @@ if (Astro.request.method === 'POST') {
     const ok = await restoreFromForm(entry, form, user.id);
     return Astro.redirect(`${list}${entry.id}/?${ok ? 'restored' : 'missing'}=1`);
   }
-  if (entry && form.get('_action') === 'delete') {
+  if (entry && user.role === 'admin' && form.get('_action') === 'delete') {
     await deleteEntry(entry, user.id);
     return Astro.redirect(`${list}?deleted=1`);
   }
@@ -89,6 +90,7 @@ if (Astro.request.method === 'POST') {
   title = str(form, 'title', 160);
   const rawStatus = str(form, 'status', 16) as Status;
   status = STATUSES.includes(rawStatus) ? rawStatus : status;
+  publishAt = kyivInputToDate(str(form, 'publishAt', 20));
   links = ints(form, 'doctors');
   const category = str(form, 'category', 32);
   const menuTitle = str(form, 'menuTitle', 60);
@@ -139,7 +141,7 @@ if (Astro.request.method === 'POST') {
     entry ??= await createEntry('service', title, user.id);
     const slug = address?.ok ? address.slug : entry.slug;
     const moved = slug !== entry.slug;
-    await saveEntry(entry, { title, status, data, links, slug }, user.id, created ? 'Створено' : moved ? 'Змінено адресу сторінки' : '');
+    await saveEntry(entry, { title, status, data, links, publishAt, slug }, user.id, created ? 'Створено' : moved ? 'Змінено адресу сторінки' : '');
     return Astro.redirect(`${list}${entry.id}/?${created ? 'created' : 'saved'}=1${moved && entry.status !== 'draft' ? '&moved=1' : ''}`);
   }
 }
@@ -289,8 +291,9 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
     </form>
 
     <EntryRail form="service" status={status} updatedAt={entry?.updatedAt ?? new Date()} history={history} what="послугу"
+      schedule={dateToKyivInput(publishAt)}
       previewHref={entry ? `/admin/preview/services/${entry.id}/` : undefined}
-      deleteQuestion={entry ? `Видалити послугу «${title}» назавжди? Разом із цінами та сторінкою на сайті, повернути її буде неможливо.` : undefined} />
+      deleteQuestion={entry && user.role === 'admin' ? `Видалити послугу «${title}» назавжди? Разом із цінами та сторінкою на сайті, повернути її буде неможливо.` : undefined} />
   </div>
 </AdminLayout>
 
