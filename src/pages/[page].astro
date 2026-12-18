@@ -12,7 +12,7 @@ const p = Astro.locals.preview?.page ?? getPage(Astro.params.page ?? '');
 if (!p) return new Response(null, { status: 404 });
 
 const seo = Astro.locals.preview?.seo ?? getSeo(Astro.url.pathname);
-const description = truncate(p.seoDescription || p.summary || blocksToText([...p.intro, ...p.sections.flatMap((s) => s.blocks)]) || p.title, 158);
+const description = p.seoDescription || truncate(p.summary || blocksToText([...p.intro, ...p.sections.flatMap((s) => s.blocks)]) || p.title, 158);
 const crumbs = [
   { name: 'Головна', href: '/' },
   { name: p.title, href: pageUrl(p.slug) },

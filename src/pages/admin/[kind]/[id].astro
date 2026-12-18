@@ -109,7 +109,7 @@ const history = entry ? await listRevisions(entry.id, 8) : [];
 const services = isNews ? [] : await listEntries('service');
 const q = Astro.url.searchParams;
 const v = entry ? visibility({ status: entry.status, publishAt: entry.publishAt, expiresAt: entry.expiresAt }) : null;
-const notice = q.has('created') ? `Створено. ${v?.key === 'published' ? 'Уже на сайті.' : v?.key === 'scheduled' ? `${v.label}.` : 'Поки що це чернетка — на сайті її не видно.'}`
+const notice = q.has('created') ? `Створено. ${v?.key === 'published' ? 'Уже на сайті.' : v?.key === 'scheduled' ? `${v.label}.` : v?.key === 'ended' ? 'На сайті позначена як завершена.' : 'Поки що це чернетка — на сайті її не видно.'}`
   : q.has('moved') ? 'Зміни збережено. Адресу сторінки змінено — стара адреса сама веде на нову.'
   : q.has('saved') ? `Зміни збережено. ${v?.key === 'published' ? 'На сайті вже нова версія.' : v?.key === 'scheduled' ? `${v.label}.` : v?.key === 'ended' ? (data.afterEnd === 'show' ? 'Акція завершилась — на сайті вона позначена як завершена.' : 'Акція завершилась і на сайті не показується.') : 'На сайті не показується.'}`
   : q.has('restored') ? 'Попередню версію відновлено.' : undefined;

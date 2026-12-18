@@ -6,8 +6,8 @@
 import Icon from './Icon.astro';
 import type { PriceGroup } from '@/lib/content';
 
-interface Props { groups: PriceGroup[]; note?: string; sourceUrl: string }
-const { groups, note, sourceUrl } = Astro.props;
+interface Props { groups: PriceGroup[]; note?: string }
+const { groups, note } = Astro.props;
 const total = groups.reduce((n, g) => n + g.items.length, 0);
 const COLLAPSE_AFTER = 8;
 ---
@@ -52,7 +52,7 @@ const COLLAPSE_AFTER = 8;
   <p class="prices__empty" data-price-empty hidden>Нічого не знайдено. Уточніть вартість у адміністратора.</p>
   <p class="prices__disclaimer">
     <Icon name="info" size={16} />
-    <span>Ціни перенесено з чинного сайту <a href={sourceUrl} target="_blank" rel="noopener">healing.zt.ua</a> і можуть змінюватися. Остаточну вартість уточнюйте під час запису.</span>
+    <span>Ціни можуть змінюватися. Остаточну вартість уточнюйте під час запису.</span>
   </p>
 </div>
 

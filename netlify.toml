@@ -7,5 +7,10 @@
   command = "npm run db:migrate && npm run build:fast"
   publish = "dist"
 
+[[headers]]
+  for = "/site.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"
+
 [build.environment]
   NODE_VERSION = "24"

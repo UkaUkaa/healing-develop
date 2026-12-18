@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { AstroCookies } from 'astro';
 import { and, eq, gt, lt } from 'drizzle-orm';
-import { getDb, sessions, users, type Role } from './db';
+import { getDb, loginFails, sessions, users, type Role } from './db';
 import { hashPassword, verifyPassword } from './password';
 import { logAction } from './audit';
 
@@ -16,7 +16,6 @@ const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
 // ——— Brute-force protection: 5 wrong passwords → 15 minutes pause for that login + address ———
 const MAX_FAILS = 5;
 const LOCK_MS = 15 * 60_000;
-const fails = new Map<string, { count: number; until: number }>();
 
 // A real hash to compare against when the login does not exist, so both cases take the same time.
 let dummyHash: Promise<string> | undefined;
@@ -35,23 +34,25 @@ async function journalFail(login: string, ip: string, note: string, userId: numb
 export type LoginResult = { ok: true; user: SessionUser } | { ok: false; reason: 'invalid' | 'blocked' | 'locked' };
 
 export async function signIn(cookies: AstroCookies, login: string, password: string, ip: string): Promise<LoginResult> {
-  const key = `${login.toLowerCase()}|${ip}`;
+  const key = sha256(`${login.toLowerCase()}|${ip}`);
   const now = Date.now();
-  const state = fails.get(key);
-  if (state && state.until > now) return { ok: false, reason: 'locked' };
-
   const db = getDb();
+  const [state] = await db.select().from(loginFails).where(eq(loginFails.key, key)).limit(1);
+  if (state?.until && state.until.getTime() > now) return { ok: false, reason: 'locked' };
+
   const [user] = await db.select().from(users).where(eq(users.login, login.toLowerCase())).limit(1);
   const valid = await verifyPassword(password, user?.passwordHash ?? (await (dummyHash ??= hashPassword(randomBytes(16).toString('hex')))));
 
   if (!user || !valid) {
-    const count = (state && now - state.until < LOCK_MS ? state.count : 0) + 1;
-    fails.set(key, { count, until: count >= MAX_FAILS ? now + LOCK_MS : 0 });
-    if (fails.size > 5000) fails.clear();
+    // Misses older than the pause itself are forgotten.
+    const count = (state && now - state.lastAt.getTime() < LOCK_MS ? state.count : 0) + 1;
+    const row = { count, until: count >= MAX_FAILS ? new Date(now + LOCK_MS) : null, lastAt: new Date(now) };
+    await db.insert(loginFails).values({ key, ...row }).onDuplicateKeyUpdate({ set: row });
+    await db.delete(loginFails).where(lt(loginFails.lastAt, new Date(now - 86_400_000)));
     await journalFail(login, ip, count >= MAX_FAILS ? 'Неправильний логін або пароль; вхід призупинено на 15 хвилин' : 'Неправильний логін або пароль');
     return { ok: false, reason: 'invalid' };
   }
-  fails.delete(key);
+  if (state) await db.delete(loginFails).where(eq(loginFails.key, key));
   if (user.blocked) {
     await journalFail(user.name, ip, 'Обліковий запис заблоковано', user.id);
     return { ok: false, reason: 'blocked' };

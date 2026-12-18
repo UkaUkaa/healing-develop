@@ -19,7 +19,7 @@ export function organizationSchema(site: URL): JsonLd {
     logo: new URL('/icon-512.png', site).href,
     image: new URL('/og-default.jpg', site).href,
     description: SITE.shortDescription,
-    telephone: '+380970817777',
+    telephone: PHONES.main.href.replace('tel:', ''),
     email: SITE.emails.main,
     sameAs: SITE.social.map((s) => s.href),
     medicalSpecialty: [
@@ -43,7 +43,7 @@ export function organizationSchema(site: URL): JsonLd {
       addressCountry: 'UA',
     },
     contactPoint: [
-      { '@type': 'ContactPoint', telephone: '+380970817777', contactType: 'customer service', availableLanguage: ['uk'] },
+      { '@type': 'ContactPoint', telephone: PHONES.main.href.replace('tel:', ''), contactType: 'customer service', availableLanguage: ['uk'] },
       { '@type': 'ContactPoint', telephone: PHONES.second.href.replace('tel:', ''), contactType: 'customer service', availableLanguage: ['uk'] },
     ],
   };

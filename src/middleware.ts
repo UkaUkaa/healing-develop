@@ -51,12 +51,17 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // Uploaded originals (/media/…) need no content and no session.
   if (path.startsWith('/media/')) return next();
 
+  const reading = context.request.method === 'GET' || context.request.method === 'HEAD';
+  // Pages live at addresses with a closing slash; files (robots.txt, table.csv) have none.
+  const slashless = reading && !path.endsWith('/') && !path.split('/').at(-1)!.includes('.');
+
   // ——— Admin panel: signed-in users only ———
   if (path.startsWith('/admin')) {
+    if (slashless) return context.redirect(`${path}/${context.url.search}`, 301);
     const user = await getSessionUser(context.cookies);
     context.locals.user = user;
 
-    const onLogin = path === LOGIN || path === '/admin/login';
+    const onLogin = path === LOGIN;
     if (!user && !onLogin) return context.redirect(LOGIN);
     if (user && onLogin) return context.redirect('/admin/');
 
@@ -75,6 +80,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // Old addresses (previous site, renamed pages) go to the new ones for good.
   const moved = findRedirect(path);
   if (moved) return context.redirect(moved.includes('#') || !context.url.search ? moved : moved + context.url.search, 301);
+  if (slashless) return context.redirect(`${path}/${context.url.search}`, 301);
   const response = await next();
   response.headers.set('X-Content-Type-Options', 'nosniff');
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');

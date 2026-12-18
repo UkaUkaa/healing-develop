@@ -47,7 +47,7 @@ const toc = [
   { id: 'booking', label: 'Запис' },
 ];
 
-const description = truncate(c.seoDescription || `${s.summary} ${blocksToText(intro)}`, 158);
+const description = c.seoDescription || truncate(`${s.summary} ${blocksToText(intro)}`, 158);
 const crumbs = [
   { name: 'Головна', href: '/' },
   { name: 'Послуги', href: '/services/' },
@@ -155,7 +155,7 @@ if (c.faq.length) schemas.push(faqSchema(c.faq.map((f) => ({ q: f.q, a: blocksTo
       {priceCount > 0 && (
         <section class="svc-block" id="prices" aria-labelledby="prices-h">
           <h2 id="prices-h" class="svc-block__title">Вартість</h2>
-          <PriceList groups={c.prices} note={c.priceNote} sourceUrl={c.source} />
+          <PriceList groups={c.prices} note={c.priceNote} />
         </section>
       )}
 

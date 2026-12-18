@@ -15,7 +15,7 @@ const p = Astro.locals.preview?.promo ?? getPromo(Astro.params.slug!);
 if (!p) return new Response(null, { status: 404 });
 
 const service = p.service ? serviceBySlug(p.service) : undefined;
-const description = truncate(p.seoDescription || p.summary, 158);
+const description = p.seoDescription || truncate(p.summary, 158);
 const crumbs = [
   { name: 'Головна', href: '/' },
   { name: 'Акції', href: '/promo/' },
