@@ -23,8 +23,7 @@ export interface Location {
   /** Only confirmed facts. */
   hours?: string;
   phones: Phone[];
-  /** What the source explicitly places at this address. */
-  confirmedServices: string[];
+  /** What Google Maps is asked for: an address, a place name or coordinates. */
   mapQuery: string;
   reviewUrl: string;
 }
@@ -46,13 +45,8 @@ export const LOCATIONS: Location[] = [
     city: 'Житомир',
     postalLocality: 'м. Житомир',
     phones: [PHONES.main, PHONES.second, { ...tel('067 261 81 29'), note: 'Рентген' }],
-    confirmedServices: [
-      'mrt-3t', 'ultrasound', 'x-ray', 'eeg', 'enmg', 'orthopedics', 'phlebology', 'gastroenterology',
-      'dermatology', 'pulmonology', 'ent', 'infectious-diseases', 'pediatrics', 'pediatric-surgery',
-      'pediatric-neurology', 'pediatric-orthopedics', 'child-psychology', 'speech-therapy', 'pediatric-gastroenterology',
-    ],
     mapQuery: 'Житомир, вулиця Велика Бердичівська, 77',
-    reviewUrl: 'https://g.page/r/CeGZFYFdAXqpEBM/review',
+    reviewUrl: 'https://g.page/r/Cfhmb3zwSfthEAE/review',
   },
   {
     id: 'chudnivske',
@@ -62,9 +56,9 @@ export const LOCATIONS: Location[] = [
     postalLocality: 'м. Житомир',
     hours: 'Цілодобово, без вихідних',
     phones: [PHONES.main, { ...tel('067 261 87 33'), note: 'Неврологія, ревматологія' }],
-    confirmedServices: ['mrt-1-5t', 'neurology', 'rheumatology'],
-    mapQuery: 'Житомир, Чуднівське шосе, 1',
-    reviewUrl: 'https://g.page/r/Cfhmb3zwSfthEAE/review',
+    // Coordinates of the clinic's own Google card: the plain address is shared with its neighbours (vertebrology centre, sports base).
+    mapQuery: '50.2347078, 28.596435',
+    reviewUrl: 'https://g.page/r/CeGZFYFdAXqpEBM/review',
   },
 ];
 

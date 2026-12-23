@@ -53,12 +53,22 @@ export const DEFAULT_SITE: SiteSettings = {
   analytics: { gtm: '', ga4: '', ads: '', adsBooking: '', adsPhone: '' },
 };
 
+/**
+ * The map search the code used to ship with. "Save" in the admin panel stores every field, so this text may sit in
+ * the database without anyone having chosen it; it leads to a neighbour's building, so the new default replaces it.
+ */
+const OLD_MAP_QUERY = 'Житомир, Чуднівське шосе, 1';
+
 /** Saved values over the defaults, section by section, so a setting added later still has a value. */
 export function mergeSite(saved: Partial<SiteSettings> | undefined): SiteSettings {
   const d = DEFAULT_SITE;
   return {
     phones: { ...d.phones, ...saved?.phones },
-    locations: Object.fromEntries(Object.entries(d.locations).map(([id, loc]) => [id, { ...loc, ...saved?.locations?.[id as Location['id']] }])) as SiteSettings['locations'],
+    locations: Object.fromEntries(Object.entries(d.locations).map(([id, loc]) => {
+      const merged = { ...loc, ...saved?.locations?.[id as Location['id']] };
+      if (merged.mapQuery === OLD_MAP_QUERY) merged.mapQuery = loc.mapQuery;
+      return [id, merged];
+    })) as SiteSettings['locations'],
     emails: { ...d.emails, ...saved?.emails },
     social: { ...d.social, ...saved?.social },
     analytics: { ...d.analytics, ...saved?.analytics },

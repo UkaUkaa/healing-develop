@@ -193,6 +193,7 @@ if (q.has('missing')) error = 'Цю версію не знайдено. Онов
                 <input type="checkbox" name="locations" value={l.id} checked={data.locations?.includes(l.id)} /> <span>{l.name}</span>
               </label>
             ))}
+            <span class="adm-hint">Послуга з’явиться у списку під цією адресою на сторінках «Контакти» і «Про центр».</span>
           </fieldset>
         </div>
         <ImageField name="cover" label="Фото послуги" current={getImage('services', data.content?.cover)}

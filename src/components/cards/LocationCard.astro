@@ -1,12 +1,13 @@
 ---
 import Icon from '@/components/ui/Icon.astro';
 import { mapsDirections, type Location } from '@/data/site';
-import { serviceBySlug, serviceUrl } from '@/data/services';
+import { SERVICES, serviceUrl } from '@/data/services';
 
 interface Props { location: Location; index: number; showServices?: boolean; headingLevel?: 'h2' | 'h3' }
 const { location: l, index, showServices = true, headingLevel = 'h3' } = Astro.props;
 const H = headingLevel;
-const services = l.confirmedServices.map((s) => serviceBySlug(s)).filter((s) => s !== undefined);
+// The addresses ticked for each service in the admin panel (“Де надається”).
+const services = SERVICES.filter((s) => s.locations.includes(l.id));
 ---
 <article class="loc" id={`loc-${l.id}`}>
   <p class="loc__n tabular">Адреса {index}</p>
@@ -28,7 +29,7 @@ const services = l.confirmedServices.map((s) => serviceBySlug(s)).filter((s) => 
 
   {showServices && services.length > 0 && (
     <div class="loc__svc">
-      <p class="loc__svc-k">За цією адресою, за даними сайту центру:</p>
+      <p class="loc__svc-k">Послуги за цією адресою:</p>
       <ul role="list">
         {services.map((s) => <li><a href={serviceUrl(s.slug)}>{s.menuTitle ?? s.title}</a></li>)}
       </ul>
