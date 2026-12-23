@@ -135,7 +135,7 @@ const doctorCount = getDoctors().length;
     line-height: 1.25;
   }
   .hero__cap-n { font-weight: 600; font-size: clamp(0.72rem, 0.6rem + 0.35vw, 0.9rem); }
-  .hero__cap-s { font-size: clamp(0.65rem, 0.55rem + 0.3vw, 0.78rem); color: rgba(255, 255, 255, 0.78); }
+  .hero__cap-s { font-size: clamp(0.7rem, 0.6rem + 0.3vw, 0.78rem); color: rgba(255, 255, 255, 0.78); }
   .hero__team-link {
     position: absolute;
     left: 0;
@@ -155,14 +155,9 @@ const doctorCount = getDoctors().length;
   .hero__team-link span { color: var(--pine-500); }
   .hero__team-link:hover { border-color: var(--pine-500); }
   @media (max-width: 63.99rem) {
-    .hero__visual { order: -1; margin-top: var(--s-2); }
-    .hero__mosaic { max-width: 34rem; }
     .hero__tile-link { aspect-ratio: 3 / 4; }
     .hero__tile--1 { margin-top: 10%; }
     .hero__tile--3 { margin-top: 20%; }
     .hero__team-link { display: none; }
-  }
-  @media (max-width: 39.99rem) {
-    .hero__visual { order: 0; }
   }
 </style>

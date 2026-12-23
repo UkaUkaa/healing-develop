@@ -48,7 +48,7 @@ const others = MAIN_NAV.filter((n) => !n.mega);
       <a href={PHONES.main.href} class="mm__phone tabular"><Icon name="phone" size={20} /> {PHONES.main.display}</a>
       <a href={PHONES.second.href} class="mm__phone mm__phone--2 tabular">{PHONES.second.display}</a>
       {LOCATIONS.map((l) => (
-        <p class="mm__addr"><Icon name="pin" size={16} /> {l.postalLocality}, {l.street}{l.hours && <span> · {l.hours.toLowerCase()}</span>}</p>
+        <p class="mm__addr"><Icon name="pin" size={16} /> <span>{l.postalLocality}, {l.street}{l.hours && ` · ${l.hours.toLowerCase()}`}</span></p>
       ))}
     </div>
   </nav>

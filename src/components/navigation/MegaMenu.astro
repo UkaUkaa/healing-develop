@@ -57,11 +57,11 @@ const transport = serviceLink('medical-transport');
   @keyframes mega-in { from { opacity: 0; transform: translateY(-6px); } }
   .mega__inner {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 19rem;
-    gap: var(--s-7);
+    grid-template-columns: minmax(0, 1fr) 15rem;
+    gap: var(--s-5);
     padding-block: var(--s-6) var(--s-7);
   }
-  .mega__cols { display: grid; grid-template-columns: repeat(var(--mega-cols, 4), minmax(0, 1fr)); gap: var(--s-6); }
+  .mega__cols { display: grid; grid-template-columns: repeat(var(--mega-cols, 4), minmax(0, 1fr)); gap: var(--s-4); }
   .mega__index { font-size: var(--fs-xs); color: var(--text-subtle); margin-bottom: var(--s-2); }
   .mega__title {
     font-family: var(--font-sans);
@@ -79,7 +79,7 @@ const transport = serviceLink('medical-transport');
   .mega__list a {
     display: block;
     padding: 0.35rem 0;
-    font-size: 0.975rem;
+    font-size: 0.9rem;
     color: var(--text);
     text-decoration: none;
     transition: color var(--t-fast), transform var(--t-fast) var(--ease);
@@ -134,4 +134,11 @@ const transport = serviceLink('medical-transport');
   .mega__mini strong { color: var(--ink); font-weight: 600; }
   .mega__mini :global(svg) { color: var(--pine); flex: none; margin-top: 0.15rem; }
   .mega__mini:hover { border-color: var(--pine-500); }
+
+  /* Five columns with names like “Електроенцефалографія” need the room: on small laptops the side cards give way */
+  .mega__title, .mega__list a { hyphens: auto; overflow-wrap: anywhere; }
+  @media (max-width: 79.99rem) {
+    .mega__inner { grid-template-columns: minmax(0, 1fr); }
+    .mega__aside { display: none; }
+  }
 </style>

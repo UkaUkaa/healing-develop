@@ -72,6 +72,7 @@ em.accent, .accent-serif { font-style: italic; font-weight: 400; color: var(--pi
 .small { font-size: var(--fs-small); }
 .muted { color: var(--text-muted); }
 .tabular { font-variant-numeric: tabular-nums; }
+a.tabular[href^='tel:'] { white-space: nowrap; }
 
 /* Eyebrow: index + label, a hairline-led section marker */
 .eyebrow {

@@ -85,7 +85,7 @@ const year = new Date().getFullYear();
   .site-footer__social a:hover { background: rgba(255, 255, 255, 0.08); text-decoration: none; }
   .site-footer__nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-6) var(--s-5); }
   @media (min-width: 48rem) {
-    .site-footer__nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .site-footer__nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
   .site-footer__h {
     font-family: var(--font-sans);
@@ -98,6 +98,8 @@ const year = new Date().getFullYear();
   }
   .site-footer__nav ul, .site-footer__links { display: grid; gap: 0.15rem; }
   .site-footer__nav li a, .site-footer__links a { display: inline-block; padding: 0.3rem 0; }
+  /* Two narrow columns on a small phone: long names (“Електроенцефалографія”) break with a hyphen, not past the screen */
+  .site-footer__nav li { hyphens: auto; overflow-wrap: anywhere; }
   .site-footer__more { color: var(--sage-300) !important; }
   .site-footer__mid { display: grid; gap: var(--s-6); padding-block: var(--s-7); border-bottom: 1px solid var(--line-dark); }
   @media (min-width: 48rem) {

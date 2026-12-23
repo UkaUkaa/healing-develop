@@ -37,7 +37,7 @@ const crumbs = [
         </ul>
         <ul role="list" class="ap__locs">
           {LOCATIONS.map((l) => (
-            <li><Icon name="pin" size={16} /> {l.postalLocality}, {l.street}{l.hours && <span> — {l.hours.toLowerCase()}</span>}</li>
+            <li><Icon name="pin" size={16} /> <span>{l.postalLocality}, {l.street}{l.hours && ` — ${l.hours.toLowerCase()}`}</span></li>
           ))}
         </ul>
       </div>

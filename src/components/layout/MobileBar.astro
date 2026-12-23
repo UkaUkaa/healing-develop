@@ -28,6 +28,11 @@ import { PHONES } from '@/data/site';
   .mobile-bar.is-hidden { transform: translateY(110%); }
   .mobile-bar :global(.btn) { min-height: 3.25rem; padding-inline: 0.75rem; }
   .mobile-bar__call { background: var(--white); }
+  /* Small phones: both labels must fit on one line side by side */
+  @media (max-width: 24rem) {
+    .mobile-bar { grid-template-columns: auto minmax(0, 1fr); }
+    .mobile-bar :global(.btn) { padding-inline: 0.6rem; gap: 0.4em; font-size: 0.9rem; }
+  }
   @media (min-width: 64rem) {
     .mobile-bar { display: none; }
   }
