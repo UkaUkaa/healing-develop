@@ -37,6 +37,16 @@
 .adm-brand strong { display: block; font-weight: 650; letter-spacing: 0.04em; }
 .adm-brand small { display: block; font-size: var(--fs-xs); color: var(--on-dark-muted); }
 
+/* Wide screens: the sections and the footer sit straight in the side column. */
+.adm-menu { display: contents; }
+.adm-burger {
+  display: none; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.9rem;
+  border: 1px solid rgba(238, 242, 238, 0.28); border-radius: var(--r-md); background: none; color: var(--white); font-weight: 600; cursor: pointer;
+}
+.adm-burger:hover { background: rgba(238, 242, 238, 0.1); }
+.adm-burger[aria-expanded='false'] .adm-burger__close, .adm-burger[aria-expanded='true'] .adm-burger__open { display: none; }
+.adm-burger > span { display: inline-flex; align-items: center; gap: 0.5rem; }
+
 /* On a short screen the list of sections scrolls; the logo above and "open site / log out" below stay in view. */
 .adm-brand, .adm-side__foot { flex: none; }
 .adm-nav {
@@ -109,7 +119,7 @@
 .adm-btn--wide { width: 100%; }
 
 /* ——— Forms ——— */
-.adm-field { display: grid; gap: 0.4rem; align-content: start; }
+.adm-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; align-content: start; }
 .adm-field > label, .adm-label { font-weight: 600; font-size: var(--fs-small); color: var(--ink); }
 .adm-hint { font-size: var(--fs-small); color: var(--text-subtle); }
 .adm-input, .adm-select, .adm-textarea {
@@ -254,12 +264,22 @@ details[open] > .adm-gap > svg { rotate: 180deg; }
 }
 @media (max-width: 52rem) {
   .adm { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .adm-side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); padding: var(--s-3) var(--s-4); }
-  .adm-brand small, .adm-site span, .adm-me__who { display: none; }
-  .adm-build { order: -1; padding: 0; white-space: nowrap; }
-  .adm-nav { order: 3; flex: none; width: 100%; margin-inline: 0; padding-inline: 0; grid-auto-flow: column; grid-auto-columns: max-content; overflow: auto hidden; }
-  .adm-side__foot { margin: 0 0 0 auto; display: flex; align-items: center; }
-  .adm-me { border: 0; padding: 0; }
+  /* A bar that stays at the top; "Меню" opens the full list of sections under it. */
+  html:has(> .adm) { --adm-bar: 3.75rem; scroll-padding-top: calc(var(--adm-bar) + var(--s-3)); }
+  .adm-side { z-index: 20; height: var(--adm-bar); flex-direction: row; align-items: center; justify-content: space-between; gap: var(--s-3); padding: 0 var(--s-4); }
+  .adm-brand { padding: 0; }
+  .adm-brand small { display: none; }
+  .adm-burger { display: inline-flex; }
+  .adm-menu {
+    display: none; position: fixed; z-index: 1; top: var(--adm-bar); right: 0; bottom: 0; width: 22rem;
+    flex-direction: column; gap: var(--s-4); padding: var(--s-3) var(--s-4) max(var(--s-3), env(safe-area-inset-bottom));
+    background: var(--ink); border-top: 1px solid var(--line-dark); overflow-y: auto; overscroll-behavior: contain;
+  }
+  .adm-side.is-open .adm-menu { display: flex; }
+  .adm-side.is-open::before { content: ''; position: fixed; inset: var(--adm-bar) 0 0; background: rgba(17, 41, 27, 0.5); }
+  html:has(.adm-side.is-open) { overflow: hidden; }
+  .adm-nav { flex: none; overflow: visible; }
+  .adm .adm-body__tools, .adm .adm-tabs { top: var(--adm-bar); }
   .adm-item { grid-template-columns: auto minmax(0, 1fr) auto; }
   .adm-item__go { display: none; }
   .adm-login { grid-template-columns: minmax(0, 1fr); }
@@ -361,7 +381,8 @@ details[open] > .adm-gap > svg { rotate: 180deg; }
 .adm-danger-zone { display: grid; gap: var(--s-2); }
 
 /* ——— Photo field ——— */
-.adm-image { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-4); align-items: start; }
+.adm-image { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-4); align-items: start; min-width: 0; }
+.adm-image > * { min-width: 0; }
 .adm-image__view { border-radius: var(--r-md); overflow: hidden; background: var(--sage-100); border: 1px solid var(--line); }
 .adm-image--portrait .adm-image__view { width: 6.5rem; aspect-ratio: 4 / 5; }
 .adm-image--wide .adm-image__view { width: 12rem; aspect-ratio: 16 / 10; }
@@ -395,7 +416,14 @@ details[open] > .adm-gap > svg { rotate: 180deg; }
 .adm-redirect code { font: inherit; overflow-wrap: anywhere; }
 .adm-redirect small { display: block; color: var(--text-subtle); font-size: var(--fs-small); }
 .adm-redirect > svg { color: var(--text-subtle); }
-@media (max-width: 40rem) { .adm-redirect { grid-template-columns: minmax(0, 1fr) auto; } .adm-redirect > svg { display: none; } }
+@media (max-width: 40rem) {
+  /* Old address, the new one under it, the remove button beside both. */
+  .adm-redirect { grid-template-columns: minmax(0, 1fr) auto; padding-inline: var(--s-4); }
+  .adm-redirect > svg { display: none; }
+  .adm-redirect > a { grid-column: 1; grid-row: 2; }
+  .adm-redirect > a::before { content: '→ '; color: var(--text-subtle); }
+  .adm-redirect > form { grid-column: 2; grid-row: 1 / span 2; }
+}
 .adm-note--block { align-items: flex-start; margin: 0 0 var(--s-5); font-size: inherit; }
 .adm-note--block svg { flex: none; margin-top: 0.2rem; }
 
@@ -710,3 +738,17 @@ details[open] > summary.adm-log__head time::after { rotate: 225deg; margin-botto
 @keyframes adm-saving-pop { 50% { scale: 1.12; } }
 @keyframes adm-saving-draw { to { stroke-dashoffset: 0; } }
 @keyframes adm-saving-in { from { opacity: 0; } }
+
+/* ——— Phones: names in full with the status under them, facts in two lines ——— */
+@media (max-width: 40rem) {
+  .adm-item__title, .adm-item__sub, .adm-catrow__name b { white-space: normal; overflow-wrap: break-word; }
+  .adm-item { grid-template-columns: auto minmax(0, 1fr); gap: 0.3rem var(--s-3); }
+  .adm-item--plain { grid-template-columns: minmax(0, 1fr); }
+  .adm-item:not(.adm-item--plain) > :first-child { grid-row: 1 / span 2; }
+  .adm-item > .adm-status { grid-column: -2 / -1; justify-self: start; }
+  .adm-fact-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .adm-fact-row > :nth-child(2) { grid-column: 1; grid-row: 2; }
+  .adm-fact-row > :nth-child(3) { grid-column: 2; grid-row: 1 / span 2; }
+  .adm-fact-row + .adm-fact-row { margin-top: var(--s-3); }
+}
+@media (max-width: 30rem) { .adm-menu { width: 100%; } }

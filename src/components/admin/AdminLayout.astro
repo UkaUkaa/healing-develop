@@ -55,6 +55,11 @@ const GROUPS = ['', 'Вміст', 'Сайт'];
           <small>Керування сайтом</small>
         </span>
       </a>
+      <button class="adm-burger" type="button" aria-expanded="false" aria-controls="adm-menu">
+        <span class="adm-burger__open"><Icon name="menu" size={20} /> Меню</span>
+        <span class="adm-burger__close"><Icon name="close" size={20} /> Закрити</span>
+      </button>
+      <div class="adm-menu" id="adm-menu">
       <nav class="adm-nav" aria-label="Розділи">
         {nav.map((item, i) => (
           <>
@@ -83,6 +88,7 @@ const GROUPS = ['', 'Вміст', 'Сайт'];
         </div>
         {BUILD && <p class="adm-build">Збірка {BUILD}</p>}
       </div>
+      </div>
     </aside>
 
     <main class="adm-main" id="main">
@@ -107,8 +113,23 @@ const GROUPS = ['', 'Вміст', 'Сайт'];
         if (here) {
           const a = here.getBoundingClientRect(), b = nav.getBoundingClientRect();
           if (a.bottom > b.bottom || a.top < b.top) nav.scrollTop += a.top - b.top - (b.height - a.height) / 2;
-          if (a.right > b.right || a.left < b.left) nav.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
         }
+
+        // Phones and tablets: "Меню" opens the list of sections; Esc, a tap outside or a wider screen closes it.
+        const side = document.querySelector('.adm-side');
+        const burger = side.querySelector('.adm-burger');
+        const setMenu = (open) => {
+          side.classList.toggle('is-open', open);
+          burger.setAttribute('aria-expanded', String(open));
+          document.getElementById('main').inert = open;
+        };
+        burger.addEventListener('click', () => setMenu(!side.classList.contains('is-open')));
+        side.addEventListener('click', (e) => { if (e.target === side) setMenu(false); });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && side.classList.contains('is-open')) { setMenu(false); burger.focus(); }
+        });
+        matchMedia('(max-width: 52rem)').addEventListener('change', () => setMenu(false));
+        addEventListener('pagehide', () => setMenu(false));
 
         // ——— Help texts: a "?" next to the label instead of a paragraph under every field ———
         const clean = (el) => {
@@ -181,7 +202,7 @@ const GROUPS = ['', 'Вміст', 'Сайт'];
             b.type = 'button';
             b.setAttribute('role', 'tab');
             b.textContent = name;
-            b.addEventListener('click', () => { show(name); if (bar.getBoundingClientRect().top <= 0) form.scrollIntoView(); });
+            b.addEventListener('click', () => { show(name); if (bar.getBoundingClientRect().top <= parseFloat(getComputedStyle(bar).top) + 1) form.scrollIntoView(); });
             bar.append(b);
           }
           form.prepend(bar);
